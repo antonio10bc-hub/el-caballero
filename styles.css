@@ -3036,3 +3036,8 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .tile-kind-heal { outline: 3px solid #98d694; outline-offset: -3px; }
 .tile-kind-ice { outline: 3px solid #a6dcf2; outline-offset: -3px; }
 .tile-kind-spring { outline: 3px solid #f5c26b; outline-offset: -3px; }
+/* Jugador desconectado: atenuado (su sitio se guarda) */
+.radar-medallion-offline { position: relative; opacity: 0.45; filter: grayscale(0.6); }
+.radar-medallion-offline::after { content: '⚡'; position: absolute; top: -6px; right: -4px; font-size: 11px; }
+.player-row-offline { opacity: 0.55; }
+.player-row-offline .player-tags { color: #c8281f; }

@@ -66,13 +66,10 @@ export class RoomNetwork {
 
     this.onStatus?.('connecting', `Conectando (${broker.name})...`);
 
-    // Última voluntad (LWT): si un móvil cierra la pestaña de golpe, avisa automáticamente
-    const willTopic = this.isHost ? topics.broadcast : topics.host;
-    const willPayload = JSON.stringify(
-      this.isHost
-        ? { type: 'HOST_CLOSED', from: this.clientId }
-        : { type: 'LEAVE', from: this.clientId }
-    );
+    // Última voluntad (LWT): si un móvil se cae de golpe (recarga, sin cobertura), avisa automáticamente.
+    // Se envía a los dos canales: quien sea anfitrión en ese momento la recibe por to-host y el resto por broadcast.
+    const willTopic = topics.broadcast;
+    const willPayload = JSON.stringify({ type: 'DROPPED', from: this.clientId });
 
     const mqttClientId = `ec_${this.roomCode}_${this.clientId}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -117,6 +114,7 @@ export class RoomNetwork {
 
       const subs = [topics.broadcast, topics.direct];
       if (this.isHost) subs.push(topics.host);
+      this._subscribedHost = this.isHost;
 
       client.subscribe(subs, { qos: 0 }, (err) => {
         if (err) {
@@ -193,6 +191,11 @@ export class RoomNetwork {
       },
     };
     this.client = fake;
+    // Como la ultima voluntad de MQTT: al cerrar o recargar la pestana se avisa a la mesa
+    const onHide = () => {
+      if (this.client === fake && !this._closing) fake.publish(topics.broadcast, JSON.stringify({ type: 'DROPPED', from: clientId }));
+    };
+    window.addEventListener('pagehide', onHide, { once: true });
     setTimeout(() => this.onStatus?.('connected', 'Conectado · local'), 0);
   }
 

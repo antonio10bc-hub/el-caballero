@@ -385,6 +385,7 @@ let rollAnimTimer = null;
 let joinRetryTimer = null;
 let joinTimeoutTimer = null;
 let pingIntervalTimer = null;
+let presenceTimer = null;
 let toastTimer = null;
 const pendingStepTimers = new Set();
 // Ultimas vidas vistas de cada jugador (para animar las que se pierden)
@@ -831,6 +832,8 @@ function clearSessionTimers() {
   clearInterval(joinRetryTimer);
   clearTimeout(joinTimeoutTimer);
   clearInterval(pingIntervalTimer);
+  clearInterval(presenceTimer);
+  presenceTimer = null;
   joinRetryTimer = null;
   joinTimeoutTimer = null;
   pingIntervalTimer = null;
@@ -930,6 +933,7 @@ function createRoom() {
   setHomeError('');
 
   appState.isHost = true;
+  lastSeen.clear();
   appState.roomCode = generateRoomCode();
   appState.myName = resolvePlayerName();
   appState.joinedConfirmed = true;
@@ -962,6 +966,7 @@ function createRoom() {
   wakeLock.enable();
   openLobbyView();
   connectNetwork();
+  saveSession();
 }
 
 function joinRoom() {
@@ -976,10 +981,16 @@ function joinRoom() {
     return;
   }
 
-  appState.isHost = false;
+  enterRoomAsClient(code, resolvePlayerName());
+  saveSession();
+}
+
+// Entra (o vuelve) a una sala como jugador; el anfitrion confirma con un STATE
+function enterRoomAsClient(code, name, snapshot = null, asHost = false) {
+  appState.isHost = asHost;
   appState.roomCode = code;
-  appState.myName = resolvePlayerName();
-  appState.joinedConfirmed = false;
+  appState.myName = name;
+  appState.joinedConfirmed = asHost;
   appState.clockOffsetMs = 0;
   appState.bestRttMs = Infinity;
   appState.activeKnight = null;
@@ -1000,6 +1011,8 @@ function joinRoom() {
     lastRoll: null,
     winnerId: null,
   };
+  if (snapshot) appState.room = snapshot;
+  lastHostMsgAt = Date.now();
 
   wakeLock.enable();
   openLobbyView();
@@ -1014,6 +1027,7 @@ function openLobbyView() {
 
 function leaveRoom(reasonToast = '') {
   clearSessionTimers();
+  clearSavedSession();
   network.disconnect();
   wakeLock.disable();
   closeSettingsMenu();
@@ -1044,6 +1058,7 @@ function connectNetwork() {
           startJoinHandshake();
           startClockSync();
         }
+        startPresenceLoop();
       }
     },
     onMessage: handleNetworkMessage,
@@ -1085,7 +1100,270 @@ function startClockSync() {
 
   sendPing();
   clearInterval(pingIntervalTimer);
-  pingIntervalTimer = setInterval(sendPing, 9000);
+  // El PING sirve tambien de latido: el anfitrion sabe que seguimos en la mesa
+  pingIntervalTimer = setInterval(sendPing, HEARTBEAT_MS);
+}
+
+// ==================== PRESENCIA, RELEVO DEL ANFITRION Y VUELTA A LA SALA ====================
+// - Cada jugador manda un latido (PING) cada pocos segundos; el anfitrion manda HOST_BEAT.
+// - Quien deja de dar senales queda "desconectado": su sitio y sus fichas siguen, pero se salta su turno.
+// - Si el anfitrion desaparece, el siguiente jugador conectado (en orden de mesa) toma el relevo
+//   con el ultimo estado que tenia, y la partida sigue.
+// - Al recargar la pestana se vuelve solo a la misma sala (y el anfitrion recupera la suya).
+const HEARTBEAT_MS = 3000;
+const PRESENCE_TICK_MS = 2000;
+const OFFLINE_AFTER_MS = 10000;
+const LOBBY_REMOVE_AFTER_MS = 30000;
+const SKIP_TURN_GRACE_MS = 6000;
+const HOST_SILENCE_MS = 10000;
+const HOST_DROPPED_GRACE_MS = 6000;
+const MIGRATION_STEP_MS = 2500;
+const SESSION_KEY = 'ec_session';
+const SNAPSHOT_KEY = 'ec_room_snapshot';
+
+const lastSeen = new Map();
+let lastHostMsgAt = 0;
+let hostDroppedAt = 0;
+
+function currentHostId() {
+  return appState.room?.players?.find((p) => p.isHost)?.id || null;
+}
+
+function noticeAll(text) {
+  network.broadcast({ type: 'NOTICE', text });
+  showToast(text);
+}
+
+function markPlayerSeen(id) {
+  lastSeen.set(id, Date.now());
+  const p = appState.room?.players?.find((pl) => pl.id === id);
+  if (p && p.connected === false) {
+    p.connected = true;
+    p.offSince = null;
+    noticeAll(`${p.name} ha vuelto a la mesa`);
+    broadcastState();
+    renderCurrentView();
+  }
+}
+
+function markPlayerOffline(id) {
+  const p = appState.room?.players?.find((pl) => pl.id === id);
+  if (!p || p.id === myClientId || p.connected === false) return;
+  p.connected = false;
+  p.offSince = Date.now();
+  noticeAll(`${p.name} se ha desconectado`);
+  broadcastState();
+  renderCurrentView();
+}
+
+function startPresenceLoop() {
+  clearInterval(presenceTimer);
+  presenceTimer = setInterval(presenceTick, PRESENCE_TICK_MS);
+}
+
+function presenceTick() {
+  if (!appState.room || appState.view === 'home') return;
+  if (appState.isHost) hostPresenceTick();
+  else clientPresenceTick();
+}
+
+function hostPresenceTick() {
+  const room = appState.room;
+  const now = Date.now();
+  network.broadcast({ type: 'HOST_BEAT', epoch: room.hostEpoch || 0 });
+
+  room.players.forEach((p) => {
+    if (p.id === myClientId) return;
+    if (!lastSeen.has(p.id)) lastSeen.set(p.id, now);
+    if (p.connected !== false && now - lastSeen.get(p.id) > OFFLINE_AFTER_MS) markPlayerOffline(p.id);
+  });
+
+  // En el lobby, quien lleva mucho rato fuera deja su sitio
+  if (room.phase === 'lobby') {
+    const gone = room.players.filter((p) => p.connected === false && !p.isHost && now - (p.offSince || now) > LOBBY_REMOVE_AFTER_MS);
+    if (gone.length) {
+      room.players = room.players.filter((p) => !gone.includes(p));
+      gone.forEach((p) => {
+        if (room.animalVotes) delete room.animalVotes[p.id];
+      });
+      normalizeBoardIndices();
+      broadcastState();
+      renderCurrentView();
+    }
+    return;
+  }
+
+  if (room.phase !== 'playing') return;
+  // Turno de alguien desconectado: tras un margen se salta
+  const cur = currentTurnPlayer();
+  const waitingOnTurnPlayer = ['waiting_draw', 'choosing_target', 'waiting_roll'].includes(room.turnState);
+  if (cur && cur.connected === false && waitingOnTurnPlayer && now - (cur.offSince || now) > SKIP_TURN_GRACE_MS) {
+    stopTurnTimers();
+    room.drawnTile = null;
+    noticeAll(`Se salta el turno de ${cur.name} (desconectado)`);
+    beginTurn(getNextAliveTurnIndex(room.turnIndex));
+    hostSync();
+    return;
+  }
+  // Le han lanzado una ficha y no esta: se coloca sola a la derecha
+  const pend = room.pendingTiles;
+  if (room.turnState === 'placing_received' && pend) {
+    const target = room.players.find((p) => p.id === pend.targetId);
+    if (target && target.connected === false && now - (target.offSince || now) > SKIP_TURN_GRACE_MS) {
+      hostHandlePlaceReceived(target.id, 'right');
+    }
+  }
+}
+
+function clientPresenceTick() {
+  if (!appState.joinedConfirmed) return;
+  const now = Date.now();
+  const silence = hostDroppedAt
+    ? Math.max(now - lastHostMsgAt, now - hostDroppedAt + (HOST_SILENCE_MS - HOST_DROPPED_GRACE_MS))
+    : now - lastHostMsgAt;
+  if (silence < HOST_SILENCE_MS) return;
+  // Relevo por orden de mesa entre los conectados: el primero espera menos
+  const hostId = currentHostId();
+  const candidates = appState.room.players.filter((p) => p.id !== hostId && p.connected !== false && !p.spectator);
+  const spectators = appState.room.players.filter((p) => p.id !== hostId && p.connected !== false && p.spectator);
+  const rank = [...candidates, ...spectators].findIndex((p) => p.id === myClientId);
+  if (rank < 0) return;
+  if (silence >= HOST_SILENCE_MS + rank * MIGRATION_STEP_MS) becomeHost();
+}
+
+// Dos anfitriones a la vez: cede el de relevo mas antiguo (o, empatados, el de id mayor)
+function shouldYieldHostTo(msg) {
+  const theirEpoch = msg.type === 'STATE' ? msg.room?.hostEpoch || 0 : msg.epoch || 0;
+  const myEpoch = appState.room.hostEpoch || 0;
+  if (theirEpoch !== myEpoch) return theirEpoch > myEpoch;
+  return String(msg.from) < String(myClientId);
+}
+
+function stepDownAsHost() {
+  stopHostLoop();
+  stopTurnTimers();
+  appState.isHost = false;
+  network.setHostRole(false);
+  appState.joinedConfirmed = true;
+  lastHostMsgAt = Date.now();
+  hostDroppedAt = 0;
+  startClockSync();
+  saveSession();
+}
+
+function becomeHost({ resumed = false } = {}) {
+  const room = appState.room;
+  const oldHostId = currentHostId();
+  stopTurnTimers();
+  clearPendingSteps();
+  clearInterval(pingIntervalTimer);
+  clearInterval(joinRetryTimer);
+  clearTimeout(joinTimeoutTimer);
+
+  appState.isHost = true;
+  appState.joinedConfirmed = true;
+  appState.clockOffsetMs = 0;
+  network.setHostRole(true);
+  const now = Date.now();
+  room.players.forEach((p) => {
+    lastSeen.set(p.id, now);
+    if (p.id === oldHostId && p.id !== myClientId) {
+      p.isHost = false;
+      p.connected = false;
+      p.offSince = now;
+    }
+    if (p.id === myClientId) {
+      p.isHost = true;
+      p.connected = true;
+      p.offSince = null;
+    }
+  });
+  // Un relevo sube la "epoca"; el anfitrion que vuelve tras recargar conserva la suya, asi que
+  // si mientras tanto otro tomo el relevo (epoca mayor), es el que vuelve quien cede.
+  if (!resumed) room.hostEpoch = (room.hostEpoch || 0) + 1;
+
+  recoverTurnState();
+  saveSession();
+  broadcastState();
+  startPresenceLoop();
+  renderCurrentView();
+  if (oldHostId && oldHostId !== myClientId) {
+    noticeAll(`${appState.myName} es ahora el anfitrión`);
+  } else {
+    showToast('Has vuelto a tu sala');
+  }
+}
+
+// El nuevo anfitrion no tiene los temporizadores del anterior: deja el turno en un punto seguro
+function recoverTurnState() {
+  const room = appState.room;
+  if (room.phase !== 'playing') return;
+  normalizeBoardIndices();
+  const state = room.turnState;
+  if (state === 'opening') {
+    room.knightGlobalIndex = -1;
+    runOpeningSequence();
+    return;
+  }
+  if (room.knightGlobalIndex < 0 || state === 'roulette') {
+    const track = buildTrack(room.players);
+    const slot = track[Math.floor(Math.random() * track.length)];
+    if (slot) triggerHostStep(slot.globalIndex, { appear: true });
+    beginTurn(getNextAliveTurnIndex(room.turnIndex));
+    return;
+  }
+  if (['rolling', 'knight_ready', 'moving_knight'].includes(state)) {
+    // La tirada se queda a medias: el caballo se queda donde esta y pasa el turno
+    finishTurnAfterLanding();
+  }
+}
+
+function saveSession() {
+  try {
+    sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ code: appState.roomCode, isHost: appState.isHost, name: appState.myName, v: URL_PARAMS.get('v') || '' })
+    );
+  } catch (_) {
+    // Sin almacenamiento: no se podra volver al recargar
+  }
+}
+
+function clearSavedSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SNAPSHOT_KEY);
+  } catch (_) {
+    // Ignorar
+  }
+}
+
+function saveRoomSnapshot() {
+  try {
+    sessionStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ code: appState.roomCode, room: appState.room }));
+  } catch (_) {
+    // Ignorar
+  }
+}
+
+// Al recargar: vuelve a la misma sala. El antiguo anfitrion escucha primero por si otro
+// ya ha tomado el relevo; si nadie contesta, recupera la sala desde su copia.
+function resumeSavedSession() {
+  let ses = null;
+  let snap = null;
+  try {
+    ses = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    snap = JSON.parse(sessionStorage.getItem(SNAPSHOT_KEY) || 'null');
+  } catch (_) {
+    return false;
+  }
+  if (!ses || !ses.code || ses.v !== (URL_PARAMS.get('v') || '')) return false;
+  const snapshot = snap && snap.code === ses.code ? snap.room : null;
+  const asHost = Boolean(ses.isHost && snapshot);
+  enterRoomAsClient(ses.code, ses.name || resolvePlayerName(), asHost ? snapshot : null, asHost);
+  if (asHost) becomeHost({ resumed: true });
+  else showToast(`Volviendo a la sala ${ses.code}…`);
+  return true;
 }
 
 // ==================== MENSAJES DE RED ====================
@@ -1093,8 +1371,30 @@ function handleNetworkMessage(msg) {
   if (!msg || !msg.type) return;
 
   if (appState.isHost) {
+    if (msg.from && msg.from !== myClientId) {
+      if (msg.type === 'STATE' || msg.type === 'HOST_BEAT') {
+        // Hay otro anfitrion (p. ej. tras una migracion): uno de los dos cede
+        if (shouldYieldHostTo(msg)) {
+          stepDownAsHost();
+          handleClientMessage(msg);
+        } else {
+          broadcastState();
+        }
+        return;
+      }
+      if (msg.type !== 'DROPPED' && msg.type !== 'LEAVE') markPlayerSeen(msg.from);
+    }
     handleHostMessage(msg);
   } else {
+    // Cualquier mensaje del anfitrion (estado, pasos, latido...) demuestra que sigue vivo
+    if (msg.type === 'DROPPED') {
+      if (msg.from === currentHostId()) hostDroppedAt = Date.now();
+      return;
+    }
+    if (msg.type !== 'HOST_CLOSED') {
+      lastHostMsgAt = Date.now();
+      hostDroppedAt = 0;
+    }
     handleClientMessage(msg);
   }
 }
@@ -1107,11 +1407,21 @@ function handleHostMessage(msg) {
         existing.name = (msg.name || existing.name).slice(0, 16);
       } else {
         const seatIdx = appState.room.players.length;
-        appState.room.players.push(
-          makePlayerRecord(msg.from, msg.name, false, seatIdx, pickFreePlayerColor(appState.room.players))
-        );
-        showToast(`${msg.name || 'Un jugador'} se ha unido`);
+        const rec = makePlayerRecord(msg.from, msg.name, false, seatIdx, pickFreePlayerColor(appState.room.players));
+        if (appState.room.phase === 'playing') {
+          // Partida empezada: mira desde fuera y entra en la siguiente ronda
+          rec.spectator = true;
+          rec.lives = 0;
+          rec.out = true;
+          rec.outAnnounced = true;
+          appState.room.players.push(rec);
+          showToast(`${rec.name} mira la partida (juega en la próxima)`);
+        } else {
+          appState.room.players.push(rec);
+          showToast(`${msg.name || 'Un jugador'} se ha unido`);
+        }
       }
+      lastSeen.set(msg.from, Date.now());
       broadcastState();
       renderCurrentView();
       break;
@@ -1178,9 +1488,17 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'DROPPED': {
+      markPlayerOffline(msg.from);
+      break;
+    }
+
     case 'LEAVE': {
       const idx = appState.room.players.findIndex((pl) => pl.id === msg.from);
-      if (idx !== -1 && !appState.room.players[idx].isHost) {
+      if (idx !== -1 && appState.room.phase === 'playing') {
+        // En partida su sitio (y sus fichas) se quedan en la mesa; se salta su turno
+        markPlayerOffline(msg.from);
+      } else if (idx !== -1 && !appState.room.players[idx].isHost) {
         const leftName = appState.room.players[idx].name;
         appState.room.players.splice(idx, 1);
         if (appState.room.animalVotes) delete appState.room.animalVotes[msg.from];
@@ -1316,7 +1634,13 @@ function handleClientMessage(msg) {
     }
 
     case 'HOST_CLOSED': {
-      leaveRoom('El anfitrión cerró la sala');
+      // El anfitrion se ha ido a proposito: otro jugador toma el relevo sin esperar
+      if (msg.from === currentHostId()) lastHostMsgAt = 0;
+      break;
+    }
+
+    case 'NOTICE': {
+      if (msg.text) showToast(msg.text);
       break;
     }
   }
@@ -1329,6 +1653,7 @@ function broadcastState() {
     type: 'STATE',
     room: appState.room,
   });
+  saveRoomSnapshot();
 }
 
 function normalizeBoardIndices() {
@@ -1362,9 +1687,13 @@ function normalizeBoardIndices() {
 function getNextAliveTurnIndex(fromIndex) {
   const players = appState.room.players;
   if (players.length === 0) return 0;
-  for (let offset = 1; offset <= players.length; offset++) {
-    const candidate = (fromIndex + offset) % players.length;
-    if (players[candidate].lives > 0) return candidate;
+  // Primero quien sigue conectado; si nadie lo esta, cualquiera con vidas
+  for (const needConnected of [true, false]) {
+    for (let offset = 1; offset <= players.length; offset++) {
+      const candidate = (fromIndex + offset) % players.length;
+      const p = players[candidate];
+      if (p.lives > 0 && (!needConnected || p.connected !== false)) return candidate;
+    }
   }
   return 0;
 }
@@ -1389,7 +1718,8 @@ function startNewRoundAsHost(resolveVotes = false) {
   }
 
   appState.room.players.forEach((p, idx) => {
-    p.lives = INITIAL_LIVES;
+    p.lives = maxLives();
+    p.spectator = false;
     p.out = false;
     p.outAnnounced = false;
     p.tileColors = [idx % 2 === 0 ? 'sand' : 'terracotta'];
@@ -2492,7 +2822,7 @@ function setSoundMuted(muted) {
   els.soundStatusBadge.className = `settings-badge ${muted ? 'settings-badge-off' : 'settings-badge-on'}`;
 }
 
-function bindSimBridge() {
+function bindSimBridge(resumed = false) {
   if (!SIM_SLOT) return;
   // Gancho para pruebas automaticas del simulador
   window.__ec = { appState, TILE_KINDS, buildTrack };
@@ -2505,6 +2835,7 @@ function bindSimBridge() {
     if (msg.type === 'mute') setSoundMuted(Boolean(msg.muted));
   });
   realSetTimeout(() => {
+    if (resumed) return reportToSim();
     if (URL_PARAMS.get('autocreate') === '1') createRoom();
     const code = (URL_PARAMS.get('join') || '').trim().toUpperCase().slice(0, 4);
     if (code.length === 4) {
@@ -2649,6 +2980,10 @@ function renderLobby() {
         : p.isHost
           ? 'Anfitrión'
           : 'Jugador';
+      if (p.connected === false) {
+        li.classList.add('player-row-offline');
+        tagsEl.textContent = 'Desconectado…';
+      }
 
       nameWrap.append(nameEl, tagsEl);
       left.append(seatNum, nameWrap);
@@ -2878,7 +3213,7 @@ function renderBagInfo() {
 function renderGameSummary(room) {
   const order = [room.winnerId, ...[...(room.outOrder || [])].reverse()];
   room.players.forEach((p) => {
-    if (!order.includes(p.id)) order.push(p.id);
+    if (!order.includes(p.id) && !p.spectator) order.push(p.id);
   });
   const rows = order
     .map((id) => room.players.find((p) => p.id === id))
@@ -2928,9 +3263,9 @@ function renderGameOver() {
   }
   if (showOut) {
     stopConfetti();
-    els.gameOverTitle.textContent = '¡Eliminado!';
-    els.gameOverTitle.classList.add('lost');
-    els.gameOverLabel.textContent = 'Te has quedado sin vidas';
+    els.gameOverTitle.textContent = me.spectator ? 'Mirando' : '¡Eliminado!';
+    els.gameOverTitle.classList.toggle('lost', !me.spectator);
+    els.gameOverLabel.textContent = me.spectator ? 'La partida ya había empezado: juegas en la próxima' : 'Te has quedado sin vidas';
     els.gameOverWinner.hidden = true;
     els.gameOver.querySelector('.game-over-card').style.setProperty('--win-light', '#fffdf7');
     els.gameOver.querySelector('.game-over-card').style.setProperty('--win-border', '#e9d9bd');
@@ -3020,6 +3355,10 @@ function renderBoard() {
     }
     if (p.lives <= 0) {
       node.classList.add('radar-medallion-dead');
+    }
+    if (p.connected === false) {
+      node.classList.add('radar-medallion-offline');
+      node.title = `${p.name}: desconectado`;
     }
     applyPlayerColor(node, p.color);
 
@@ -3713,7 +4052,8 @@ function init() {
 
   bindEvents();
   start3DLoop();
-  bindSimBridge();
+  const resumed = resumeSavedSession();
+  bindSimBridge(resumed);
 }
 
 init();
