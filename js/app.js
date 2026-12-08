@@ -41,6 +41,12 @@ const CROWN_SVG = `
   </svg>
 `;
 
+const EDIT_PENCIL_SVG = `
+  <svg viewBox="0 0 24 24" class="edit-pencil-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+    <path d="M16.5 3.5l4 4L8 20H4v-4L16.5 3.5z"/>
+  </svg>
+`;
+
 const DIE_ANIMAL_SVG = `
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <polygon points="4,20 20,20 18,16 6,16"/>
@@ -171,6 +177,7 @@ let boardPeanaCanvas = null;
 let peanaHopStart = 0;
 let peanaParticles = [];
 let rafId = null;
+let isEditingMyName = false;
 
 let hostLoopTimer = null;
 let turnMoveTimer = null;
@@ -290,8 +297,8 @@ function ensureLobbyPeanaGridBuilt() {
 
     const canvas = document.createElement('canvas');
     canvas.className = 'peana-vote-canvas';
-    canvas.width = 112;
-    canvas.height = 112;
+    canvas.width = 160;
+    canvas.height = 160;
 
     const badge = document.createElement('span');
     badge.className = 'peana-vote-badge';
@@ -301,8 +308,8 @@ function ensureLobbyPeanaGridBuilt() {
     label.className = 'peana-vote-name';
     label.textContent = item.label;
 
-    wrap.append(aura, rays, canvas, sparks);
-    btn.append(wrap, badge, label);
+    wrap.append(aura, rays, canvas, sparks, badge);
+    btn.append(wrap, label);
 
     btn.addEventListener('click', () => {
       sound.unlock();
@@ -320,12 +327,28 @@ function ensureLobbyPeanaGridBuilt() {
     lobbyPeanaSlots.set(item.id, {
       id: item.id,
       btn,
+      wrap,
       canvas,
       badge,
       phase: idx * 0.72,
       hopStart: 0,
       particles: [],
     });
+  });
+}
+
+function updateLobbyPeanaSizing() {
+  if (appState.view !== 'lobby' || lobbyPeanaSlots.size === 0) return;
+  const rect = els.lobbyPeanaGrid.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+
+  const cellW = (rect.width - 8) / 3;
+  const cellH = (rect.height - 4) / 3;
+  const size = Math.max(58, Math.floor(Math.min(cellW - 2, cellH - 10)));
+
+  lobbyPeanaSlots.forEach((slot) => {
+    slot.wrap.style.width = `${size}px`;
+    slot.wrap.style.height = `${size}px`;
   });
 }
 
@@ -462,12 +485,15 @@ function setHomeError(msg) {
 
 function switchView(viewName) {
   appState.view = viewName;
+  isEditingMyName = false;
   closeSettingsMenu();
   Object.entries(els.views).forEach(([key, node]) => {
     node.classList.toggle('view-active', key === viewName);
   });
   if (viewName === 'board') {
     requestAnimationFrame(updateTileSizing);
+  } else if (viewName === 'lobby') {
+    requestAnimationFrame(updateLobbyPeanaSizing);
   }
 }
 
@@ -784,6 +810,17 @@ function handleHostMessage(msg) {
         broadcastState();
         renderCurrentView();
         showToast(`Peana cambiada a ${getAnimalLabel(msg.animal)}`);
+      }
+      break;
+    }
+
+    case 'RENAME': {
+      const target = appState.room.players.find((pl) => pl.id === msg.from);
+      const clean = String(msg.name || '').trim().slice(0, 16);
+      if (target && clean) {
+        target.name = clean;
+        broadcastState();
+        renderCurrentView();
       }
       break;
     }
@@ -1404,23 +1441,45 @@ function renderCurrentView() {
   if (appState.view === 'board') renderBoard();
 }
 
+function submitMyRename(rawName) {
+  isEditingMyName = false;
+  const clean = String(rawName || '').trim().slice(0, 16);
+  if (!clean || clean === appState.myName) {
+    renderLobby();
+    return;
+  }
+
+  appState.myName = clean;
+  localStorage.setItem('ec_player_name', clean);
+  els.inputName.value = clean;
+
+  if (appState.isHost) {
+    const me = appState.room.players.find((p) => p.id === myClientId);
+    if (me) me.name = clean;
+    broadcastState();
+    renderLobby();
+  } else {
+    network.sendToHost({ type: 'RENAME', name: clean });
+    renderLobby();
+  }
+  showToast('Nombre actualizado');
+}
+
 function renderLobby() {
   const players = appState.room.players;
   const myIndex = players.findIndex((p) => p.id === myClientId);
   const myVote = appState.room.animalVotes?.[myClientId] || null;
-  const { counts, totalVotes, maxVotes, leaders } = tallyAnimalVotes(appState.room);
+  const { counts, totalVotes, leaders } = tallyAnimalVotes(appState.room);
 
-  // Tarjeta limpia: solo numero grande y rol (Anfitrion o Jugador)
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.lobbyMyRole.textContent = appState.isHost ? 'Anfitrión' : 'Jugador';
 
-  // Resumen discreto junto al titulo y actualizacion de las 6 peanas flotantes
-  if (totalVotes === 0) {
-    els.lobbyVoteSummary.textContent = 'Por defecto: Caballo';
-  } else if (leaders.length === 1) {
-    els.lobbyVoteSummary.textContent = `Gana: ${getAnimalLabel(leaders[0])}`;
+  // Solo muestra texto bajo el titulo cuando hay empate (altura reservada fija, sin mover nada)
+  if (totalVotes > 0 && leaders.length > 1) {
+    const tiedNames = leaders.map(getAnimalLabel).join(' / ');
+    els.lobbyVoteSummary.textContent = `Empate (${tiedNames}): sorteo al empezar`;
   } else {
-    els.lobbyVoteSummary.textContent = 'Empate (sorteo al empezar)';
+    els.lobbyVoteSummary.textContent = '';
   }
 
   ensureLobbyPeanaGridBuilt();
@@ -1447,8 +1506,17 @@ function renderLobby() {
     }
   });
 
+  requestAnimationFrame(updateLobbyPeanaSizing);
+
   els.lobbyPlayerCount.textContent = String(players.length);
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
+
+  els.btnStartGame.hidden = !appState.isHost;
+  els.btnStartGame.disabled = players.length === 0;
+  els.lobbyWaitHost.hidden = appState.isHost;
+
+  // No interrumpir el input de edicion de nombre si llegan votos mientras escribes
+  if (isEditingMyName) return;
 
   els.lobbyPlayerList.innerHTML = '';
   if (players.length === 0) {
@@ -1458,8 +1526,10 @@ function renderLobby() {
     els.lobbyPlayerList.appendChild(li);
   } else {
     players.forEach((p, idx) => {
+      const isMe = p.id === myClientId;
       const li = document.createElement('li');
-      li.className = `player-row ${p.id === myClientId ? 'player-row-me' : ''}`;
+      li.className = `player-row ${isMe ? 'player-row-me' : ''}`;
+      if (isMe) li.title = 'Pulsa para cambiar tu nombre';
 
       const left = document.createElement('div');
       left.className = 'player-left';
@@ -1477,14 +1547,17 @@ function renderLobby() {
         nameEl.insertAdjacentHTML('beforeend', CROWN_SVG);
       }
       const nameSpan = document.createElement('span');
-      nameSpan.textContent = p.name + (p.id === myClientId ? ' (tú)' : '');
+      nameSpan.textContent = p.name + (isMe ? ' (tú)' : '');
       nameEl.appendChild(nameSpan);
+      if (isMe) {
+        nameEl.insertAdjacentHTML('beforeend', EDIT_PENCIL_SVG);
+      }
 
       const tagsEl = document.createElement('div');
       tagsEl.className = 'player-tags';
       const voteForPlayer = appState.room.animalVotes?.[p.id];
       tagsEl.textContent = voteForPlayer
-        ? `${p.isHost ? 'Anfitrión' : 'Jugador'} · Voto: ${getAnimalLabel(voteForPlayer)}`
+        ? `${p.isHost ? 'Anfitrión' : 'Jugador'} · ${getAnimalLabel(voteForPlayer)}`
         : p.isHost
           ? 'Anfitrión'
           : 'Jugador';
@@ -1501,26 +1574,78 @@ function renderLobby() {
         upBtn.setAttribute('aria-label', 'Subir puesto');
         upBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M18 15l-6-6-6 6"/></svg>';
         upBtn.disabled = idx === 0;
-        upBtn.addEventListener('click', () => reorderPlayer(idx, -1));
+        upBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          reorderPlayer(idx, -1);
+        });
 
         const downBtn = document.createElement('button');
         downBtn.className = 'reorder-btn';
         downBtn.setAttribute('aria-label', 'Bajar puesto');
         downBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M6 9l6 6 6-6"/></svg>';
         downBtn.disabled = idx === players.length - 1;
-        downBtn.addEventListener('click', () => reorderPlayer(idx, 1));
+        downBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          reorderPlayer(idx, 1);
+        });
 
         right.append(upBtn, downBtn);
+      }
+
+      if (isMe) {
+        li.addEventListener('click', () => {
+          if (isEditingMyName) return;
+          isEditingMyName = true;
+          sound.playClick();
+
+          nameWrap.innerHTML = '';
+          const form = document.createElement('form');
+          form.className = 'inline-edit-form';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'inline-name-input';
+          input.maxLength = 16;
+          input.value = p.name;
+          input.setAttribute('aria-label', 'Nuevo nombre');
+
+          const okBtn = document.createElement('button');
+          okBtn.type = 'submit';
+          okBtn.className = 'btn btn-gold btn-xs';
+          okBtn.textContent = 'OK';
+
+          form.append(input, okBtn);
+          nameWrap.appendChild(form);
+
+          form.addEventListener('click', (ev) => ev.stopPropagation());
+          form.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            sound.playClick();
+            submitMyRename(input.value);
+          });
+          input.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') {
+              isEditingMyName = false;
+              renderLobby();
+            }
+          });
+          input.addEventListener('blur', () => {
+            setTimeout(() => {
+              if (isEditingMyName && document.activeElement !== okBtn) {
+                submitMyRename(input.value);
+              }
+            }, 120);
+          });
+
+          input.focus();
+          input.select();
+        });
       }
 
       li.append(left, right);
       els.lobbyPlayerList.appendChild(li);
     });
   }
-
-  els.btnStartGame.hidden = !appState.isHost;
-  els.btnStartGame.disabled = players.length === 0;
-  els.lobbyWaitHost.hidden = appState.isHost;
 }
 
 function renderBoard() {
@@ -1885,9 +2010,15 @@ function bindEvents() {
     showToast('Vidas restauradas a 3');
   });
 
-  window.addEventListener('resize', updateTileSizing);
+  window.addEventListener('resize', () => {
+    updateTileSizing();
+    updateLobbyPeanaSizing();
+  });
   window.addEventListener('orientationchange', () => {
-    setTimeout(updateTileSizing, 120);
+    setTimeout(() => {
+      updateTileSizing();
+      updateLobbyPeanaSizing();
+    }, 120);
   });
 
   window.addEventListener('beforeunload', () => {

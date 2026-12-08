@@ -598,7 +598,7 @@ body.rotate-bypassed .rotate-overlay {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1.04fr 0.96fr;
+  grid-template-columns: 1.28fr 0.72fr;
   gap: 12px;
 }
 
@@ -607,18 +607,19 @@ body.rotate-bypassed .rotate-overlay {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .seat-banner {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   background: linear-gradient(180deg, #fffdf7 0%, #f4ead6 100%);
   border: 2px solid #d6b286;
   border-radius: 6px;
-  padding: 12px 16px;
+  padding: 7px 14px;
   box-shadow: inset 2px 2px 0 #ffffff, 0 4px 0 #c7a57a;
+  flex-shrink: 0;
 }
 
 .seat-banner-clean {
@@ -626,25 +627,25 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .seat-badge-hero {
-  min-width: 72px;
-  height: 72px;
-  padding: 0 10px;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 8px;
   background: linear-gradient(180deg, #ffe588 0%, #f2b434 100%);
   border: 2.5px solid #d49019;
   border-radius: 6px;
   color: #3d210a;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 2.05rem;
+  font-size: 1.65rem;
   font-weight: 900;
   display: grid;
   place-items: center;
-  box-shadow: inset 2px 2px 0 rgba(255, 253, 240, 0.85), 0 4px 0 #b87a14;
+  box-shadow: inset 2px 2px 0 rgba(255, 253, 240, 0.85), 0 3px 0 #b87a14;
   flex-shrink: 0;
 }
 
 .seat-role-title {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 1.45rem;
+  font-size: 1.28rem;
   font-weight: 900;
   color: #4a2d18;
   letter-spacing: 0.03em;
@@ -654,33 +655,43 @@ body.rotate-bypassed .rotate-overlay {
   padding: 10px 12px 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .peana-vote-header {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   flex-shrink: 0;
 }
 
 .peana-vote-title {
   margin: 0;
+  width: 100%;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 1.02rem;
+  font-size: 1.08rem;
   font-weight: 900;
   color: #4a2d18;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 
 .peana-vote-sub {
-  font-size: 0.7rem;
+  min-height: 17px;
+  line-height: 17px;
+  font-size: 0.74rem;
   font-weight: 700;
-  color: #96724c;
+  color: #c26a14;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .peana-vote-grid {
@@ -689,16 +700,17 @@ body.rotate-bypassed .rotate-overlay {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 0px 6px;
+  gap: 2px 4px;
   align-items: center;
   justify-items: center;
+  overflow: hidden;
 }
 
 .peana-vote-slot {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 54px;
+  min-height: 0;
   padding: 0;
   background: transparent;
   border: none;
@@ -713,23 +725,24 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .peana-vote-slot:active {
-  transform: scale(0.94);
+  transform: scale(0.95);
 }
 
 .peana-vote-canvas-wrap {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 112px;
+  height: 112px;
   display: grid;
   place-items: center;
   transition: transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+  flex-shrink: 0;
 }
 
 .peana-vote-canvas {
   position: relative;
   z-index: 3;
-  width: 58px;
-  height: 58px;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   display: block;
@@ -738,10 +751,11 @@ body.rotate-bypassed .rotate-overlay {
 .peana-vote-name {
   position: relative;
   z-index: 4;
-  margin-top: -5px;
-  font-size: 0.64rem;
+  margin-top: -8px;
+  font-size: 0.7rem;
   font-weight: 700;
   color: #7a5c42;
+  line-height: 1.1;
   transition: color 0.15s ease;
 }
 
@@ -753,20 +767,21 @@ body.rotate-bypassed .rotate-overlay {
 .peana-vote-badge {
   position: absolute;
   top: 2px;
-  right: 4px;
+  right: 2px;
   z-index: 8;
-  min-width: 22px;
-  height: 22px;
+  min-width: 24px;
+  height: 24px;
   padding: 0 5px;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffe588 0%, #f2b434 100%);
   border: 2px solid #4a2d18;
   color: #3a1f08;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 900;
   display: grid;
   place-items: center;
   box-shadow: 0 2px 6px rgba(96, 56, 14, 0.32);
+  pointer-events: none;
   animation: vote-pop 0.24s cubic-bezier(0.22, 1.5, 0.36, 1) both;
 }
 
@@ -934,6 +949,40 @@ body.rotate-bypassed .rotate-overlay {
 .player-row-me {
   border-color: #e5a428;
   background: #fff6dc;
+  cursor: pointer;
+}
+
+.player-row-me:hover {
+  background: #ffefc2;
+}
+
+.inline-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.inline-name-input {
+  width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border: 2px solid #e5a428;
+  border-radius: 4px;
+  padding: 4px 7px;
+  color: #3d281a;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  outline: none;
+  box-shadow: inset 1px 1px 0 rgba(188, 152, 108, 0.2);
+}
+
+.edit-pencil-svg {
+  width: 13px;
+  height: 13px;
+  color: #b87a14;
+  flex-shrink: 0;
 }
 
 .player-left {
