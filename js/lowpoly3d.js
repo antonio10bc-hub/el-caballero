@@ -1,4 +1,4 @@
-// Motor 3D Low-Poly estilo PS1/N64 en Canvas 2D puro
+// Motor 3D Low-Poly en Canvas 2D puro (nitido en pantallas HiDPI)
 // Con normales exteriores corregidas, backface culling e iluminacion calida luminosa
 
 export const ANIMALS = [
@@ -18,7 +18,18 @@ export function getAnimalLabel(id) {
   return found ? found.label : 'Caballo';
 }
 
+let boxCounter = 0;
+const BOX_BOUNDS = new Map();
+const LOGICAL = 160;
+const MAX_DPR = 2;
+
 function makeBox(cx, cy, cz, sx, sy, sz, color) {
+  const group = ++boxCounter;
+  BOX_BOUNDS.set(group, {
+    min: [cx - sx / 2, cy - sy / 2, cz - sz / 2],
+    max: [cx + sx / 2, cy + sy / 2, cz + sz / 2],
+    center: [cx, cy, cz],
+  });
   const hx = sx / 2;
   const hy = sy / 2;
   const hz = sz / 2;
@@ -41,7 +52,7 @@ function makeBox(cx, cy, cz, sx, sy, sz, color) {
     [3, 7, 6], [3, 6, 2], // arriba (+y)
     [0, 1, 5], [0, 5, 4], // abajo (-y)
   ];
-  return faces.map(([a, b, c]) => ({ p: [v[a], v[b], v[c]], color }));
+  return faces.map(([a, b, c]) => ({ p: [v[a], v[b], v[c]], color, group }));
 }
 
 function makePedestalTriangles() {
@@ -218,11 +229,71 @@ function getModelTriangles(animalId) {
   return tris;
 }
 
+function orderBoxes(groups, cam, groupDepth) {
+  const n = groups.length;
+  const eps = 1e-4;
+  const avg = (g) => { const d = groupDepth.get(g); return d.sum / d.n; };
+  // behind[i] = lista de cajas que deben pintarse despues de i
+  const after = groups.map(() => []);
+  const indeg = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    const A = BOX_BOUNDS.get(groups[i]);
+    for (let j = i + 1; j < n; j++) {
+      const B = BOX_BOUNDS.get(groups[j]);
+      let order = 0; // -1: A antes que B, 1: B antes que A
+      for (let ax = 0; ax < 3 && !order; ax++) {
+        if (A.max[ax] <= B.min[ax] + eps) {
+          if (cam[ax] >= B.min[ax]) order = -1;
+          else if (cam[ax] <= A.max[ax]) order = 1;
+        } else if (B.max[ax] <= A.min[ax] + eps) {
+          if (cam[ax] >= A.min[ax]) order = 1;
+          else if (cam[ax] <= B.max[ax]) order = -1;
+        }
+      }
+      if (order === -1) { after[i].push(j); indeg[j]++; }
+      else if (order === 1) { after[j].push(i); indeg[i]++; }
+    }
+  }
+  // Kahn; ante empate o ciclo, la caja mas lejana primero
+  const result = [];
+  const done = new Array(n).fill(false);
+  for (let k = 0; k < n; k++) {
+    let pick = -1;
+    for (let i = 0; i < n; i++) {
+      if (done[i] || indeg[i] > 0) continue;
+      if (pick < 0 || avg(groups[i]) < avg(groups[pick])) pick = i;
+    }
+    if (pick < 0) {
+      for (let i = 0; i < n; i++) {
+        if (done[i]) continue;
+        if (pick < 0 || avg(groups[i]) < avg(groups[pick])) pick = i;
+      }
+    }
+    done[pick] = true;
+    result.push(groups[pick]);
+    for (const j of after[pick]) indeg[j]--;
+  }
+  return result;
+}
+
 export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, particles = null) {
+  // Resolucion interna = tamano en pantalla x devicePixelRatio (max 2)
+  const cssSize = canvas.clientWidth || LOGICAL;
+  const target = Math.max(LOGICAL, Math.min(768, Math.round(cssSize * Math.min(window.devicePixelRatio || 1, MAX_DPR))));
+  if (canvas.width !== target) {
+    canvas.width = target;
+    canvas.height = target;
+  }
   const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const k = canvas.width / LOGICAL;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.7;
+  // Todo se dibuja en un espacio logico de 160x160
+  const w = LOGICAL;
+  const h = LOGICAL;
 
   const tris = getModelTriangles(animalId);
   const cosY = Math.cos(angle);
@@ -255,6 +326,7 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   ctx.fill();
 
   const projected = [];
+  const groupDepth = new Map();
   for (const tri of tris) {
     const pts = tri.p.map(([x, y, z]) => {
       const sx0 = x * scaleX;
@@ -267,8 +339,8 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
       const rz2 = sy0 * sinX + rz * cosX;
 
       const fov = 2.6 / (3.1 - rz2);
-      const sx = Math.round((w * 0.5 + rx * fov * (w * 0.34)) * 0.5) * 2;
-      const sy = Math.round((h * 0.54 - ry * fov * (h * 0.34)) * 0.5) * 2;
+      const sx = w * 0.5 + rx * fov * (w * 0.34);
+      const sy = h * 0.54 - ry * fov * (h * 0.34);
       return { x: rx, y: ry, z: rz2, sx, sy };
     });
 
@@ -284,6 +356,14 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
 
+    // Profundidad media de la caja entera (incluidas caras ocultas) para un orden estable
+    const depth = (pts[0].z + pts[1].z + pts[2].z) / 3;
+    const group = tri.group || 0;
+    if (group) {
+      const gd = groupDepth.get(group);
+      if (gd) { gd.sum += depth; gd.n += 1; } else groupDepth.set(group, { sum: depth, n: 1 });
+    }
+
     // Backface culling: ocultar caras que apuntan hacia atras (-Z)
     if (nz <= 0) continue;
 
@@ -296,7 +376,6 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     const keyDot = Math.max(0, nnx * 0.32 + nny * 0.68 + nnz * 0.66);
     const fillDot = Math.max(0, -nnx * 0.45 + nny * 0.35 + nnz * 0.5);
     const shade = Math.min(1.16, 0.72 + keyDot * 0.38 + fillDot * 0.12);
-    const depth = (pts[0].z + pts[1].z + pts[2].z) / 3;
 
     // Sutil rebote de luz crema solar en caras iluminadas
     const warmLift = keyDot > 0.45 ? 10 : 0;
@@ -307,12 +386,34 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     projected.push({
       pts,
       depth,
+      group,
       fill: `rgb(${r},${g},${b})`,
     });
   }
 
-  projected.sort((a, b) => a.depth - b.depth);
+  // Orden de pintado: primero la peana, luego las cajas en orden topologico segun
+  // la camara (si dos cajas estan separadas en un eje, la del lado de la camara va
+  // delante). Evita que patas o crines "atraviesen" el cuerpo y que parpadeen.
+  const camRz = 3.1 * cosX;
+  const camModel = [
+    (camRz * sinY) / scaleX,
+    (3.1 * sinX + 0.84 - offsetY) / scaleY - 0.84,
+    (camRz * cosY) / scaleX,
+  ];
+  const byGroup = new Map();
+  const base = [];
   for (const item of projected) {
+    if (!item.group) { base.push(item); continue; }
+    let list = byGroup.get(item.group);
+    if (!list) { list = []; byGroup.set(item.group, list); }
+    list.push(item);
+  }
+  base.sort((a, b) => a.depth - b.depth);
+  const ordered = orderBoxes([...byGroup.keys()], camModel, groupDepth);
+  const drawList = base;
+  for (const g of ordered) drawList.push(...byGroup.get(g));
+
+  for (const item of drawList) {
     ctx.beginPath();
     ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
     ctx.lineTo(item.pts[1].sx, item.pts[1].sy);
@@ -320,6 +421,9 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     ctx.closePath();
     ctx.fillStyle = item.fill;
     ctx.fill();
+    // Trazo del mismo color para tapar las rendijas claras entre triangulos
+    ctx.strokeStyle = item.fill;
+    ctx.stroke();
   }
 
   if (particles && particles.length > 0) {
@@ -328,10 +432,11 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
       const size = Math.max(2, Math.round(pt.size * pt.life));
       ctx.fillStyle = pt.color;
       ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
-      ctx.fillRect(Math.round(pt.x - size / 2), Math.round(pt.y - size / 2), size, size);
+      ctx.fillRect(pt.x - size / 2, pt.y - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
   }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 export function createImpactParticles(w, h) {

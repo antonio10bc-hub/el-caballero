@@ -316,7 +316,7 @@ function ensureLobbyPeanaGridBuilt() {
       const entry = lobbyPeanaSlots.get(item.id);
       if (entry) {
         entry.hopStart = performance.now();
-        entry.particles = createImpactParticles(canvas.width, canvas.height);
+        entry.particles = createImpactParticles(160, 160);
       }
       voteLobbyAnimal(item.id);
     });
@@ -400,7 +400,7 @@ function mountPeanaOnCard(card, triggerHop = false) {
 
   if (triggerHop) {
     peanaHopStart = performance.now();
-    peanaParticles = createImpactParticles(canvas.width, canvas.height);
+    peanaParticles = createImpactParticles(160, 160);
   }
 }
 

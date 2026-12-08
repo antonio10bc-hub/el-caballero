@@ -153,8 +153,6 @@ body.rotate-bypassed .rotate-overlay {
 .peana-canvas,
 .peana-canvas-sm,
 .peana-3d-canvas {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   display: block;
 }
 
@@ -384,8 +382,6 @@ body.rotate-bypassed .rotate-overlay {
   width: min(100%, 72vh, 340px);
   aspect-ratio: 1;
   height: auto;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   display: block;
 }
 
@@ -731,8 +727,6 @@ body.rotate-bypassed .rotate-overlay {
   z-index: 3;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   display: block;
 }
 
