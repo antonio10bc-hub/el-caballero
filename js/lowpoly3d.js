@@ -1,5 +1,5 @@
 // Motor 3D Low-Poly estilo PS1/N64 en Canvas 2D puro
-// Renderiza una peana octogonal 3D con distintos animales facetados y particulas de impacto
+// Con normales exteriores corregidas, backface culling e iluminacion calida luminosa
 
 export const ANIMALS = [
   { id: 'horse', label: 'Caballo' },
@@ -29,13 +29,14 @@ function makeBox(cx, cy, cz, sx, sy, sz, color) {
     [cx + hx, cy + hy, cz + hz],
     [cx - hx, cy + hy, cz + hz],
   ];
+  // Caras orientadas con normales hacia afuera
   const faces = [
-    [0, 1, 2], [0, 2, 3],
-    [5, 4, 7], [5, 7, 6],
-    [4, 0, 3], [4, 3, 7],
-    [1, 5, 6], [1, 6, 2],
-    [3, 2, 6], [3, 6, 7],
-    [4, 5, 1], [4, 1, 0],
+    [0, 2, 1], [0, 3, 2], // atras (-z)
+    [4, 5, 6], [4, 6, 7], // frente (+z)
+    [0, 4, 7], [0, 7, 3], // izquierda (-x)
+    [1, 2, 6], [1, 6, 5], // derecha (+x)
+    [3, 7, 6], [3, 6, 2], // arriba (+y)
+    [0, 1, 5], [0, 5, 4], // abajo (-y)
   ];
   return faces.map(([a, b, c]) => ({ p: [v[a], v[b], v[c]], color }));
 }
@@ -60,14 +61,14 @@ function makePedestalTriangles() {
     const b1 = [Math.cos(a1) * rBot, yBot, Math.sin(a1) * rBot];
     const b2 = [Math.cos(a2) * rBot, yBot, Math.sin(a2) * rBot];
 
-    // Tapa superior arenisca miel
-    tris.push({ p: [[0, yTop, 0], t2, t1], color: [242, 214, 158] });
-    // Bisel dorado calido
-    tris.push({ p: [t1, t2, m2], color: [228, 168, 62] });
-    tris.push({ p: [t1, m2, m1], color: [228, 168, 62] });
-    // Base madera/terracota tostada
-    tris.push({ p: [m1, m2, b2], color: [152, 96, 58] });
-    tris.push({ p: [m1, b2, b1], color: [152, 96, 58] });
+    // Tapa superior crema porcelana (normal +Y)
+    tris.push({ p: [[0, yTop, 0], t2, t1], color: [255, 245, 224] });
+    // Bisel dorado miel (normal exterior radial)
+    tris.push({ p: [t1, t2, m2], color: [246, 196, 86] });
+    tris.push({ p: [t1, m2, m1], color: [246, 196, 86] });
+    // Base madera miel clara (normal exterior radial)
+    tris.push({ p: [m1, m2, b2], color: [214, 158, 108] });
+    tris.push({ p: [m1, b2, b1], color: [214, 158, 108] });
   }
   return tris;
 }
@@ -80,91 +81,85 @@ function getModelTriangles(animalId) {
   const tris = [...makePedestalTriangles()];
 
   if (animalId === 'frog') {
-    // Rana N64 rechoncha con ojos saltones
-    tris.push(...makeBox(0, -0.24, 0, 0.84, 0.44, 0.72, [64, 174, 92]));
-    tris.push(...makeBox(0, -0.34, 0.12, 0.64, 0.22, 0.56, [188, 224, 134]));
-    tris.push(...makeBox(0, -0.02, 0.14, 0.68, 0.26, 0.5, [76, 192, 102]));
-    tris.push(...makeBox(-0.26, 0.2, 0.24, 0.22, 0.22, 0.22, [252, 248, 232]));
-    tris.push(...makeBox(0.26, 0.2, 0.24, 0.22, 0.22, 0.22, [252, 248, 232]));
-    tris.push(...makeBox(-0.26, 0.2, 0.35, 0.1, 0.1, 0.05, [30, 22, 18]));
-    tris.push(...makeBox(0.26, 0.2, 0.35, 0.1, 0.1, 0.05, [30, 22, 18]));
-    tris.push(...makeBox(-0.42, -0.4, -0.1, 0.2, 0.32, 0.32, [46, 136, 72]));
-    tris.push(...makeBox(0.42, -0.4, -0.1, 0.2, 0.32, 0.32, [46, 136, 72]));
-    // Sombrerito rojo picudo guino calido
-    tris.push(...makeBox(0, 0.22, -0.02, 0.38, 0.18, 0.34, [218, 78, 56]));
-    tris.push(...makeBox(0, 0.38, -0.04, 0.22, 0.2, 0.2, [218, 78, 56]));
+    tris.push(...makeBox(0, -0.24, 0, 0.84, 0.44, 0.72, [104, 204, 122]));
+    tris.push(...makeBox(0, -0.34, 0.12, 0.64, 0.22, 0.56, [224, 245, 178]));
+    tris.push(...makeBox(0, -0.02, 0.14, 0.68, 0.26, 0.5, [118, 218, 134]));
+    tris.push(...makeBox(-0.26, 0.2, 0.24, 0.22, 0.22, 0.22, [255, 253, 245]));
+    tris.push(...makeBox(0.26, 0.2, 0.24, 0.22, 0.22, 0.22, [255, 253, 245]));
+    tris.push(...makeBox(-0.26, 0.2, 0.35, 0.1, 0.1, 0.05, [48, 34, 26]));
+    tris.push(...makeBox(0.26, 0.2, 0.35, 0.1, 0.1, 0.05, [48, 34, 26]));
+    tris.push(...makeBox(-0.42, -0.4, -0.1, 0.2, 0.32, 0.32, [82, 176, 104]));
+    tris.push(...makeBox(0.42, -0.4, -0.1, 0.2, 0.32, 0.32, [82, 176, 104]));
+    tris.push(...makeBox(0, 0.22, -0.02, 0.38, 0.18, 0.34, [238, 104, 82]));
+    tris.push(...makeBox(0, 0.38, -0.04, 0.22, 0.2, 0.2, [238, 104, 82]));
   } else if (animalId === 'fox') {
-    // Zorro low-poly naranja tostado y crema
-    tris.push(...makeBox(0, -0.22, 0, 0.52, 0.42, 0.76, [232, 114, 48]));
-    tris.push(...makeBox(0, -0.24, 0.34, 0.36, 0.3, 0.14, [250, 236, 208]));
-    tris.push(...makeBox(0, 0.18, 0.34, 0.46, 0.38, 0.42, [242, 126, 56]));
-    tris.push(...makeBox(0, 0.12, 0.62, 0.24, 0.18, 0.26, [250, 236, 208]));
-    tris.push(...makeBox(0, 0.16, 0.76, 0.1, 0.08, 0.06, [34, 24, 20]));
-    tris.push(...makeBox(-0.18, 0.45, 0.28, 0.14, 0.24, 0.12, [74, 46, 36]));
-    tris.push(...makeBox(0.18, 0.45, 0.28, 0.14, 0.24, 0.12, [74, 46, 36]));
-    tris.push(...makeBox(-0.15, 0.22, 0.55, 0.08, 0.08, 0.04, [34, 24, 20]));
-    tris.push(...makeBox(0.15, 0.22, 0.55, 0.08, 0.08, 0.04, [34, 24, 20]));
-    tris.push(...makeBox(0, -0.02, -0.56, 0.26, 0.28, 0.46, [242, 126, 56]));
-    tris.push(...makeBox(0, 0.04, -0.82, 0.22, 0.22, 0.16, [250, 236, 208]));
-    tris.push(...makeBox(-0.16, -0.46, 0.24, 0.13, 0.22, 0.13, [74, 46, 36]));
-    tris.push(...makeBox(0.16, -0.46, 0.24, 0.13, 0.22, 0.13, [74, 46, 36]));
-    tris.push(...makeBox(-0.16, -0.46, -0.24, 0.13, 0.22, 0.13, [74, 46, 36]));
-    tris.push(...makeBox(0.16, -0.46, -0.24, 0.13, 0.22, 0.13, [74, 46, 36]));
+    tris.push(...makeBox(0, -0.22, 0, 0.52, 0.42, 0.76, [244, 138, 74]));
+    tris.push(...makeBox(0, -0.24, 0.34, 0.36, 0.3, 0.14, [255, 248, 234]));
+    tris.push(...makeBox(0, 0.18, 0.34, 0.46, 0.38, 0.42, [250, 148, 82]));
+    tris.push(...makeBox(0, 0.12, 0.62, 0.24, 0.18, 0.26, [255, 248, 234]));
+    tris.push(...makeBox(0, 0.16, 0.76, 0.1, 0.08, 0.06, [54, 38, 30]));
+    tris.push(...makeBox(-0.18, 0.45, 0.28, 0.14, 0.24, 0.12, [104, 68, 52]));
+    tris.push(...makeBox(0.18, 0.45, 0.28, 0.14, 0.24, 0.12, [104, 68, 52]));
+    tris.push(...makeBox(-0.15, 0.22, 0.55, 0.08, 0.08, 0.04, [48, 34, 26]));
+    tris.push(...makeBox(0.15, 0.22, 0.55, 0.08, 0.08, 0.04, [48, 34, 26]));
+    tris.push(...makeBox(0, -0.02, -0.56, 0.26, 0.28, 0.46, [250, 148, 82]));
+    tris.push(...makeBox(0, 0.04, -0.82, 0.22, 0.22, 0.16, [255, 248, 234]));
+    tris.push(...makeBox(-0.16, -0.46, 0.24, 0.13, 0.22, 0.13, [104, 68, 52]));
+    tris.push(...makeBox(0.16, -0.46, 0.24, 0.13, 0.22, 0.13, [104, 68, 52]));
+    tris.push(...makeBox(-0.16, -0.46, -0.24, 0.13, 0.22, 0.13, [104, 68, 52]));
+    tris.push(...makeBox(0.16, -0.46, -0.24, 0.13, 0.22, 0.13, [104, 68, 52]));
   } else if (animalId === 'chicken') {
-    // Gallina poligonal crema con cresta roja y pico dorado
-    tris.push(...makeBox(0, -0.16, 0, 0.62, 0.54, 0.66, [252, 244, 224]));
-    tris.push(...makeBox(0, 0.24, 0.22, 0.38, 0.36, 0.38, [252, 244, 224]));
-    tris.push(...makeBox(0, 0.49, 0.22, 0.12, 0.22, 0.28, [218, 56, 48]));
-    tris.push(...makeBox(0, 0.1, 0.42, 0.12, 0.12, 0.08, [218, 56, 48]));
-    tris.push(...makeBox(0, 0.22, 0.48, 0.16, 0.14, 0.22, [244, 178, 42]));
-    tris.push(...makeBox(-0.19, 0.28, 0.34, 0.06, 0.08, 0.08, [32, 22, 18]));
-    tris.push(...makeBox(0.19, 0.28, 0.34, 0.06, 0.08, 0.08, [32, 22, 18]));
-    tris.push(...makeBox(0, 0.08, -0.44, 0.26, 0.36, 0.26, [232, 218, 192]));
-    tris.push(...makeBox(-0.14, -0.48, 0, 0.1, 0.2, 0.1, [234, 152, 34]));
-    tris.push(...makeBox(0.14, -0.48, 0, 0.1, 0.2, 0.1, [234, 152, 34]));
+    tris.push(...makeBox(0, -0.16, 0, 0.62, 0.54, 0.66, [255, 250, 238]));
+    tris.push(...makeBox(0, 0.24, 0.22, 0.38, 0.36, 0.38, [255, 250, 238]));
+    tris.push(...makeBox(0, 0.49, 0.22, 0.12, 0.22, 0.28, [238, 84, 72]));
+    tris.push(...makeBox(0, 0.1, 0.42, 0.12, 0.12, 0.08, [238, 84, 72]));
+    tris.push(...makeBox(0, 0.22, 0.48, 0.16, 0.14, 0.22, [252, 194, 62]));
+    tris.push(...makeBox(-0.19, 0.28, 0.34, 0.06, 0.08, 0.08, [48, 34, 26]));
+    tris.push(...makeBox(0.19, 0.28, 0.34, 0.06, 0.08, 0.08, [48, 34, 26]));
+    tris.push(...makeBox(0, 0.08, -0.44, 0.26, 0.36, 0.26, [244, 234, 214]));
+    tris.push(...makeBox(-0.14, -0.48, 0, 0.1, 0.2, 0.1, [244, 168, 52]));
+    tris.push(...makeBox(0.14, -0.48, 0, 0.1, 0.2, 0.1, [244, 168, 52]));
   } else if (animalId === 'duck') {
-    // Pato real low-poly cabeza verde bosque, cuerpo arena y pico ocre
-    tris.push(...makeBox(0, -0.22, -0.02, 0.58, 0.44, 0.82, [198, 182, 154]));
-    tris.push(...makeBox(0, -0.18, 0.36, 0.44, 0.34, 0.22, [132, 76, 48]));
-    tris.push(...makeBox(0, 0.04, 0.34, 0.34, 0.1, 0.32, [248, 240, 222]));
-    tris.push(...makeBox(0, 0.26, 0.34, 0.34, 0.36, 0.36, [44, 122, 72]));
-    tris.push(...makeBox(0, 0.2, 0.62, 0.24, 0.12, 0.3, [236, 192, 52]));
-    tris.push(...makeBox(-0.17, 0.3, 0.42, 0.05, 0.08, 0.08, [26, 20, 16]));
-    tris.push(...makeBox(0.17, 0.3, 0.42, 0.05, 0.08, 0.08, [26, 20, 16]));
-    tris.push(...makeBox(0, -0.08, -0.48, 0.32, 0.24, 0.26, [112, 92, 72]));
-    tris.push(...makeBox(-0.14, -0.48, 0.04, 0.12, 0.16, 0.18, [224, 134, 38]));
-    tris.push(...makeBox(0.14, -0.48, 0.04, 0.12, 0.16, 0.18, [224, 134, 38]));
+    tris.push(...makeBox(0, -0.22, -0.02, 0.58, 0.44, 0.82, [226, 212, 186]));
+    tris.push(...makeBox(0, -0.18, 0.36, 0.44, 0.34, 0.22, [168, 104, 68]));
+    tris.push(...makeBox(0, 0.04, 0.34, 0.34, 0.1, 0.32, [255, 250, 238]));
+    tris.push(...makeBox(0, 0.26, 0.34, 0.34, 0.36, 0.36, [72, 156, 98]));
+    tris.push(...makeBox(0, 0.2, 0.62, 0.24, 0.12, 0.3, [250, 206, 72]));
+    tris.push(...makeBox(-0.17, 0.3, 0.42, 0.05, 0.08, 0.08, [42, 30, 22]));
+    tris.push(...makeBox(0.17, 0.3, 0.42, 0.05, 0.08, 0.08, [42, 30, 22]));
+    tris.push(...makeBox(0, -0.08, -0.48, 0.32, 0.24, 0.26, [146, 122, 96]));
+    tris.push(...makeBox(-0.14, -0.48, 0.04, 0.12, 0.16, 0.18, [242, 152, 58]));
+    tris.push(...makeBox(0.14, -0.48, 0.04, 0.12, 0.16, 0.18, [242, 152, 58]));
   } else if (animalId === 'sheep') {
-    // Oveja mullida low-poly lana crema y cara oscura calida
-    tris.push(...makeBox(0, -0.14, 0, 0.72, 0.58, 0.84, [246, 236, 214]));
-    tris.push(...makeBox(0, 0.18, 0.02, 0.58, 0.18, 0.68, [252, 244, 226]));
-    tris.push(...makeBox(0, 0.08, 0.48, 0.36, 0.34, 0.36, [66, 54, 48]));
-    tris.push(...makeBox(0, 0.28, 0.44, 0.38, 0.14, 0.32, [252, 244, 226]));
-    tris.push(...makeBox(-0.24, 0.12, 0.46, 0.16, 0.1, 0.12, [66, 54, 48]));
-    tris.push(...makeBox(0.24, 0.12, 0.46, 0.16, 0.1, 0.12, [66, 54, 48]));
-    tris.push(...makeBox(-0.11, 0.14, 0.67, 0.08, 0.08, 0.04, [250, 244, 230]));
-    tris.push(...makeBox(0.11, 0.14, 0.67, 0.08, 0.08, 0.04, [250, 244, 230]));
-    tris.push(...makeBox(-0.2, -0.46, 0.26, 0.14, 0.22, 0.14, [66, 54, 48]));
-    tris.push(...makeBox(0.2, -0.46, 0.26, 0.14, 0.22, 0.14, [66, 54, 48]));
-    tris.push(...makeBox(-0.2, -0.46, -0.26, 0.14, 0.22, 0.14, [66, 54, 48]));
-    tris.push(...makeBox(0.2, -0.46, -0.26, 0.14, 0.22, 0.14, [66, 54, 48]));
+    tris.push(...makeBox(0, -0.14, 0, 0.72, 0.58, 0.84, [255, 248, 234]));
+    tris.push(...makeBox(0, 0.18, 0.02, 0.58, 0.18, 0.68, [255, 252, 244]));
+    tris.push(...makeBox(0, 0.08, 0.48, 0.36, 0.34, 0.36, [104, 84, 72]));
+    tris.push(...makeBox(0, 0.28, 0.44, 0.38, 0.14, 0.32, [255, 252, 244]));
+    tris.push(...makeBox(-0.24, 0.12, 0.46, 0.16, 0.1, 0.12, [104, 84, 72]));
+    tris.push(...makeBox(0.24, 0.12, 0.46, 0.16, 0.1, 0.12, [104, 84, 72]));
+    tris.push(...makeBox(-0.11, 0.14, 0.67, 0.08, 0.08, 0.04, [255, 252, 242]));
+    tris.push(...makeBox(0.11, 0.14, 0.67, 0.08, 0.08, 0.04, [255, 252, 242]));
+    tris.push(...makeBox(-0.2, -0.46, 0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
+    tris.push(...makeBox(0.2, -0.46, 0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
+    tris.push(...makeBox(-0.2, -0.46, -0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
+    tris.push(...makeBox(0.2, -0.46, -0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
   } else {
-    // Caballo por defecto: marfil calido, crin terracota/carmesi y silla dorada
-    tris.push(...makeBox(0, -0.2, 0, 0.56, 0.44, 0.86, [242, 228, 200]));
-    tris.push(...makeBox(0, -0.1, -0.02, 0.6, 0.28, 0.34, [212, 74, 52]));
-    tris.push(...makeBox(0, 0.06, -0.02, 0.44, 0.08, 0.3, [242, 184, 54]));
-    tris.push(...makeBox(0, 0.26, 0.28, 0.34, 0.56, 0.34, [242, 228, 200]));
-    tris.push(...makeBox(0, 0.48, 0.52, 0.3, 0.28, 0.46, [226, 206, 174]));
-    tris.push(...makeBox(0, 0.54, 0.04, 0.16, 0.44, 0.24, [212, 68, 48]));
-    tris.push(...makeBox(-0.12, 0.7, 0.26, 0.1, 0.18, 0.1, [226, 206, 174]));
-    tris.push(...makeBox(0.12, 0.7, 0.26, 0.1, 0.18, 0.1, [226, 206, 174]));
-    tris.push(...makeBox(-0.15, 0.52, 0.46, 0.05, 0.08, 0.08, [34, 22, 16]));
-    tris.push(...makeBox(0.15, 0.52, 0.46, 0.05, 0.08, 0.08, [34, 22, 16]));
-    tris.push(...makeBox(0, -0.1, -0.52, 0.16, 0.34, 0.2, [212, 68, 48]));
-    tris.push(...makeBox(-0.18, -0.46, 0.28, 0.14, 0.24, 0.14, [108, 72, 48]));
-    tris.push(...makeBox(0.18, -0.46, 0.28, 0.14, 0.24, 0.14, [108, 72, 48]));
-    tris.push(...makeBox(-0.18, -0.46, -0.28, 0.14, 0.24, 0.14, [108, 72, 48]));
-    tris.push(...makeBox(0.18, -0.46, -0.28, 0.14, 0.24, 0.14, [108, 72, 48]));
+    // Caballo crema luminoso con crin coral calida y montura dorada
+    tris.push(...makeBox(0, -0.2, 0, 0.56, 0.44, 0.86, [255, 246, 228]));
+    tris.push(...makeBox(0, -0.1, -0.02, 0.6, 0.28, 0.34, [236, 98, 74]));
+    tris.push(...makeBox(0, 0.06, -0.02, 0.44, 0.08, 0.3, [252, 202, 76]));
+    tris.push(...makeBox(0, 0.26, 0.28, 0.34, 0.56, 0.34, [255, 246, 228]));
+    tris.push(...makeBox(0, 0.48, 0.52, 0.3, 0.28, 0.46, [248, 232, 206]));
+    tris.push(...makeBox(0, 0.54, 0.04, 0.16, 0.44, 0.24, [236, 92, 68]));
+    tris.push(...makeBox(-0.12, 0.7, 0.26, 0.1, 0.18, 0.1, [248, 232, 206]));
+    tris.push(...makeBox(0.12, 0.7, 0.26, 0.1, 0.18, 0.1, [248, 232, 206]));
+    tris.push(...makeBox(-0.15, 0.52, 0.46, 0.05, 0.08, 0.08, [52, 34, 24]));
+    tris.push(...makeBox(0.15, 0.52, 0.46, 0.05, 0.08, 0.08, [52, 34, 24]));
+    tris.push(...makeBox(0, -0.1, -0.52, 0.16, 0.34, 0.2, [236, 92, 68]));
+    tris.push(...makeBox(-0.18, -0.46, 0.28, 0.14, 0.24, 0.14, [152, 108, 76]));
+    tris.push(...makeBox(0.18, -0.46, 0.28, 0.14, 0.24, 0.14, [152, 108, 76]));
+    tris.push(...makeBox(-0.18, -0.46, -0.28, 0.14, 0.24, 0.14, [152, 108, 76]));
+    tris.push(...makeBox(0.18, -0.46, -0.28, 0.14, 0.24, 0.14, [152, 108, 76]));
   }
 
   MODEL_CACHE.set(animalId, tris);
@@ -180,10 +175,9 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   const tris = getModelTriangles(animalId);
   const cosY = Math.cos(angle);
   const sinY = Math.sin(angle);
-  const cosX = Math.cos(0.34);
-  const sinX = Math.sin(0.34);
+  const cosX = Math.cos(0.32);
+  const sinX = Math.sin(0.32);
 
-  // Salto elastico suave al aterrizar
   let offsetY = 0;
   let scaleX = 1;
   let scaleY = 1;
@@ -201,11 +195,11 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     }
   }
 
-  // Sombra poligonal debajo de la peana
+  // Sombra de contacto calida y suave debajo de la peana
   const shadowScale = Math.max(0.55, 1 - offsetY * 0.65);
   ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 0.81, w * 0.28 * shadowScale, h * 0.08 * shadowScale, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(28, 13, 6, 0.42)';
+  ctx.ellipse(w * 0.5, h * 0.82, w * 0.28 * shadowScale, h * 0.08 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(116, 74, 38, 0.24)';
   ctx.fill();
 
   const projected = [];
@@ -221,7 +215,6 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
       const rz2 = sy0 * sinX + rz * cosX;
 
       const fov = 2.6 / (3.1 - rz2);
-      // Snap de vertices PS1 cada 2px para look retro nitido
       const sx = Math.round((w * 0.5 + rx * fov * (w * 0.34)) * 0.5) * 2;
       const sy = Math.round((h * 0.54 - ry * fov * (h * 0.34)) * 0.5) * 2;
       return { x: rx, y: ry, z: rz2, sx, sy };
@@ -233,20 +226,31 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     const vx = pts[2].x - pts[0].x;
     const vy = pts[2].y - pts[0].y;
     const vz = pts[2].z - pts[0].z;
+
+    // Normal exterior en espacio de camara (camara mirando desde +Z hacia 0)
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz) || 1;
 
-    // Luz calida de atardecer arriba-derecha
-    const dot = (nx * 0.42 + ny * 0.76 + nz * 0.5) / len;
-    const shade = Math.max(0.45, Math.min(1.18, 0.58 + dot * 0.56));
+    // Backface culling: ocultar caras que apuntan hacia atras (-Z)
+    if (nz <= 0) continue;
+
+    const len = Math.hypot(nx, ny, nz) || 1;
+    const nnx = nx / len;
+    const nny = ny / len;
+    const nnz = nz / len;
+
+    // Luz principal de dia calida desde frente-arriba-derecha + luz de relleno suave
+    const keyDot = Math.max(0, nnx * 0.32 + nny * 0.68 + nnz * 0.66);
+    const fillDot = Math.max(0, -nnx * 0.45 + nny * 0.35 + nnz * 0.5);
+    const shade = Math.min(1.16, 0.72 + keyDot * 0.38 + fillDot * 0.12);
     const depth = (pts[0].z + pts[1].z + pts[2].z) / 3;
 
-    // Toque dorado calido en las caras iluminadas
-    const r = Math.min(255, Math.round(tri.color[0] * shade + (dot > 0.35 ? 12 : 0)));
-    const g = Math.min(255, Math.round(tri.color[1] * shade + (dot > 0.35 ? 6 : 0)));
-    const b = Math.min(255, Math.round(tri.color[2] * shade));
+    // Sutil rebote de luz crema solar en caras iluminadas
+    const warmLift = keyDot > 0.45 ? 10 : 0;
+    const r = Math.min(255, Math.round(tri.color[0] * shade + warmLift));
+    const g = Math.min(255, Math.round(tri.color[1] * shade + warmLift * 0.75));
+    const b = Math.min(255, Math.round(tri.color[2] * shade + warmLift * 0.35));
 
     projected.push({
       pts,
@@ -266,7 +270,6 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
     ctx.fill();
   }
 
-  // Particulas poligonales de impacto dorado
   if (particles && particles.length > 0) {
     for (const pt of particles) {
       if (pt.life <= 0) continue;
@@ -280,7 +283,7 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
 }
 
 export function createImpactParticles(w, h) {
-  const colors = ['#fff2a6', '#f4b838', '#f08c38', '#ffd966'];
+  const colors = ['#fff9d6', '#ffd25a', '#f7a541', '#ffffff'];
   const list = [];
   for (let i = 0; i < 12; i++) {
     const ang = (i / 12) * Math.PI * 2 + (Math.random() * 0.3 - 0.15);

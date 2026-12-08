@@ -29,9 +29,9 @@ const DIE_PIP_MAP = {
 
 const SHIELD_SVG = `
   <svg viewBox="0 0 24 24" class="shield-svg" aria-hidden="true">
-    <polygon points="12,2 21,5 19,14 12,22 5,14 3,5" fill="#d94b38" stroke="#fae5c3" stroke-width="1.8" stroke-linejoin="miter"/>
-    <polygon points="12,3.5 19.2,6 17.6,13.5 12,20" fill="#a82c20"/>
-    <polygon points="12,3.5 4.8,6 6.4,13.5 12,20" fill="#e8624d"/>
+    <polygon points="12,2 21,5 19,14 12,22 5,14 3,5" fill="#e55b48" stroke="#4a2c1a" stroke-width="1.8" stroke-linejoin="miter"/>
+    <polygon points="12,3.5 19.2,6 17.6,13.5 12,20" fill="#c94030"/>
+    <polygon points="12,3.5 4.8,6 6.4,13.5 12,20" fill="#f47864"/>
   </svg>
 `;
 
