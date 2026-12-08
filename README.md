@@ -1,4 +1,4 @@
-# El Caballero (V0 — Prototipo multipantalla)
+# El Caballero (Prototipo multipantalla, estilo Torneo Dorado)
 
 Prototipo en HTML/CSS/JS puro para probar la mecánica central de **El Caballero**: varios móviles colocados en círculo sobre una mesa formando un tablero compartido donde el caballo salta de pantalla en pantalla con sonido espacial y sincronización de reloj.
 

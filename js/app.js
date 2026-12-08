@@ -5,7 +5,7 @@ import { RoomNetwork } from './network.js';
 // ==================== CONSTANTES ====================
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const FALLBACK_NAMES = ['Caballero', 'Escudero', 'Heraldo', 'Alquimista', 'Bardo', 'Centinela'];
-const LEAD_TIME_MS = 135; // Margen para absorber latencia y aterrizar sincronizados
+const LEAD_TIME_MS = 135;
 const MIN_TILES = 1;
 const MAX_TILES = 4;
 
@@ -49,31 +49,27 @@ const network = new RoomNetwork();
 const myClientId = getOrCreateClientId();
 
 const appState = {
-  view: 'home', // 'home' | 'lobby' | 'board'
+  view: 'home',
   isHost: false,
   roomCode: '',
   myName: '',
   connected: false,
   joinedConfirmed: false,
-  // Sincronización de reloj con el anfitrión (hostTime - localTime)
   clockOffsetMs: 0,
   bestRttMs: Infinity,
-  // Estado autoritativo de la sala
   room: {
-    phase: 'lobby', // 'lobby' | 'playing'
-    players: [], // [{ id, name, tiles, ready, isHost }]
+    phase: 'lobby',
+    players: [],
     running: false,
-    direction: 1, // 1 horario, -1 antihorario
+    direction: 1,
     speedMs: 680,
     knightGlobalIndex: -1,
     stepSeq: 0,
   },
-  // Última posición renderizada del caballo
-  activeKnight: null, // { playerId, tileIndex, globalIndex, seq }
+  activeKnight: null,
   lastRenderedSeq: -1,
 };
 
-// Timers internos
 let hostLoopTimer = null;
 let joinRetryTimer = null;
 let joinTimeoutTimer = null;
@@ -91,13 +87,11 @@ const els = {
     lobby: $('view-lobby'),
     board: $('view-board'),
   },
-  // Home
   inputName: $('input-name'),
   inputCode: $('input-code'),
   btnCreate: $('btn-create'),
   btnJoin: $('btn-join'),
   homeError: $('home-error'),
-  // Lobby
   btnLobbyLeave: $('btn-lobby-leave'),
   lobbyConnStatus: $('lobby-conn-status'),
   lobbyRoomCode: $('lobby-room-code'),
@@ -112,8 +106,8 @@ const els = {
   lobbyReorderHint: $('lobby-reorder-hint'),
   lobbyPlayerList: $('lobby-player-list'),
   btnReady: $('btn-ready'),
+  btnReadyLabel: $('btn-ready-label'),
   btnStartGame: $('btn-start-game'),
-  // Board
   boardSeatPill: $('board-seat-pill'),
   boardPlayerName: $('board-player-name'),
   btnSoundToggle: $('btn-sound-toggle'),
@@ -128,8 +122,12 @@ const els = {
   boardTotalMeta: $('board-total-meta'),
   hostControls: $('host-controls'),
   btnPlayPause: $('btn-play-pause'),
+  playPauseSvg: $('play-pause-svg'),
+  playPauseLabel: $('play-pause-label'),
   btnStepOnce: $('btn-step-once'),
   btnReverse: $('btn-reverse'),
+  reverseIconImg: $('reverse-icon-img'),
+  reverseLabel: $('reverse-label'),
   speedPills: $('speed-pills'),
   knightTemplate: $('knight-template'),
 };
@@ -137,10 +135,10 @@ const els = {
 // ==================== UTILIDADES UI ====================
 function showToast(message) {
   els.toast.textContent = message;
-  els.toast.classList.add('toast--visible');
+  els.toast.classList.add('toast-visible');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
-    els.toast.classList.remove('toast--visible');
+    els.toast.classList.remove('toast-visible');
   }, 2400);
 }
 
@@ -157,15 +155,15 @@ function setHomeError(msg) {
 function switchView(viewName) {
   appState.view = viewName;
   Object.entries(els.views).forEach(([key, node]) => {
-    node.classList.toggle('view--active', key === viewName);
+    node.classList.toggle('view-active', key === viewName);
   });
 }
 
 function updateConnPill(state, text) {
   const pill = els.lobbyConnStatus;
-  pill.classList.remove('conn-pill--ok', 'conn-pill--err');
-  if (state === 'connected') pill.classList.add('conn-pill--ok');
-  if (state === 'error') pill.classList.add('conn-pill--err');
+  pill.classList.remove('conn-pill-ok', 'conn-pill-err');
+  if (state === 'connected') pill.classList.add('conn-pill-ok');
+  if (state === 'error') pill.classList.add('conn-pill-err');
   pill.querySelector('.conn-text').textContent = text;
 }
 
@@ -463,11 +461,9 @@ function handleClientMessage(msg) {
         clearTimeout(joinTimeoutTimer);
         showToast(`Conectado a la sala ${appState.roomCode}`);
       } else if (!amInRoom) {
-        // Si el host reinició lista o no nos tiene aún, reenviamos JOIN
         network.sendToHost({ type: 'JOIN', name: appState.myName });
       }
 
-      // Sincronizar vista con la fase de la sala
       if (appState.room.phase === 'playing' && appState.view !== 'board') {
         wakeLock.enable();
         switchView('board');
@@ -477,7 +473,6 @@ function handleClientMessage(msg) {
         switchView('lobby');
       }
 
-      // Si el caballo ya está en una casilla al reconectar, reflejarla si no hay animación pendiente
       if (appState.room.phase === 'playing' && appState.room.knightGlobalIndex >= 0 && !appState.activeKnight) {
         const track = buildTrack(appState.room.players);
         const slot = track[appState.room.knightGlobalIndex];
@@ -579,7 +574,6 @@ function startGameFromLobby() {
   switchView('board');
   renderBoard();
 
-  // Primer salto automático tras 300ms y arrancar circuito
   setTimeout(() => {
     if (appState.isHost && appState.room.phase === 'playing') {
       setHostRunning(true);
@@ -654,7 +648,6 @@ function triggerHostStep() {
   };
 
   network.broadcast(stepPayload);
-  // El anfitrión también agenda el aterrizaje con el mismo executeAt
   scheduleStepLanding(stepPayload);
 }
 
@@ -689,38 +682,33 @@ function applyKnightLandingVisuals() {
 
   const isOnMyPhone = knight.playerId === myClientId;
 
-  // Actualizar dirección visual de las flechas en el borde
-  els.tilesStage.classList.toggle('tiles-stage--reverse', appState.room.direction === -1);
-  els.tilesStage.classList.toggle('tiles-stage--has-knight', isOnMyPhone);
+  els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
+  els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
 
-  // Actualizar radar de la mesa
-  const radarNodes = els.tableRadar.querySelectorAll('.radar-node');
-  radarNodes.forEach((node) => {
-    node.classList.toggle('radar-node--active', node.dataset.playerId === knight.playerId);
+  const medallions = els.tableRadar.querySelectorAll('.radar-medallion');
+  medallions.forEach((node) => {
+    node.classList.toggle('radar-medallion-active', node.dataset.playerId === knight.playerId);
   });
 
-  // Actualizar casillas locales
   const tileCards = els.tilesGrid.querySelectorAll('.tile-card');
   tileCards.forEach((card) => {
     const idx = Number(card.dataset.tileIndex);
     const shouldHaveKnight = isOnMyPhone && idx === knight.tileIndex;
 
-    // Limpiar pieza anterior para re-disparar la animación incluso en modo 1 jugador
     const existingPiece = card.querySelector('.knight-piece');
     if (existingPiece) existingPiece.remove();
 
     if (shouldHaveKnight) {
-      card.classList.remove('tile-card--active');
-      void card.offsetWidth; // Reflow para reiniciar transición si repite casilla
-      card.classList.add('tile-card--active');
+      card.classList.remove('tile-active');
+      void card.offsetWidth;
+      card.classList.add('tile-active');
       const pieceFrag = els.knightTemplate.content.cloneNode(true);
       card.appendChild(pieceFrag);
     } else {
-      card.classList.remove('tile-card--active');
+      card.classList.remove('tile-active');
     }
   });
 
-  // Sonido espacial + vibración SOLO en el móvil donde aterriza el caballo
   if (isOnMyPhone) {
     sound.playHoof(knight.seq);
     sound.vibrate(24);
@@ -738,9 +726,9 @@ function renderLobby() {
   const myIndex = players.findIndex((p) => p.id === myClientId);
   const me = myIndex >= 0 ? players[myIndex] : null;
 
-  els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '—';
+  els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.lobbyMyRole.textContent = appState.isHost
-    ? 'Eres el anfitrión · Tu puesto en el círculo'
+    ? 'Anfitrión del torneo · Tu puesto'
     : 'Tu puesto en el círculo';
 
   els.lobbyPlayerCount.textContent = String(players.length);
@@ -755,7 +743,7 @@ function renderLobby() {
   } else {
     players.forEach((p, idx) => {
       const li = document.createElement('li');
-      li.className = `player-row ${p.id === myClientId ? 'player-row--me' : ''}`;
+      li.className = `player-row ${p.id === myClientId ? 'player-row-me' : ''}`;
 
       const left = document.createElement('div');
       left.className = 'player-left';
@@ -769,7 +757,16 @@ function renderLobby() {
 
       const nameEl = document.createElement('div');
       nameEl.className = 'player-name';
-      nameEl.textContent = p.name + (p.id === myClientId ? ' (tú)' : '');
+      if (p.isHost) {
+        const crown = document.createElement('img');
+        crown.src = 'assets/icon-crown.png';
+        crown.alt = '';
+        crown.className = 'host-crown-mini';
+        nameEl.appendChild(crown);
+      }
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = p.name + (p.id === myClientId ? ' (tú)' : '');
+      nameEl.appendChild(nameSpan);
 
       const tagsEl = document.createElement('div');
       tagsEl.className = 'player-tags';
@@ -782,20 +779,22 @@ function renderLobby() {
       right.className = 'player-right';
 
       const status = document.createElement('span');
-      status.className = `status-tag ${p.ready ? 'status-tag--ready' : ''}`;
-      status.textContent = p.ready ? '✓ Listo' : 'Esperando';
+      status.className = `status-tag ${p.ready ? 'status-tag-ready' : ''}`;
+      status.textContent = p.ready ? 'Listo' : 'Esperando';
       right.appendChild(status);
 
       if (appState.isHost && players.length > 1) {
         const upBtn = document.createElement('button');
         upBtn.className = 'reorder-btn';
-        upBtn.textContent = '↑';
+        upBtn.setAttribute('aria-label', 'Subir puesto');
+        upBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>';
         upBtn.disabled = idx === 0;
         upBtn.addEventListener('click', () => reorderPlayer(idx, -1));
 
         const downBtn = document.createElement('button');
         downBtn.className = 'reorder-btn';
-        downBtn.textContent = '↓';
+        downBtn.setAttribute('aria-label', 'Bajar puesto');
+        downBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
         downBtn.disabled = idx === players.length - 1;
         downBtn.addEventListener('click', () => reorderPlayer(idx, 1));
 
@@ -807,14 +806,12 @@ function renderLobby() {
     });
   }
 
-  // Botón de listo
   const isReady = Boolean(me?.ready);
-  els.btnReady.classList.toggle('btn--ready-done', isReady);
-  els.btnReady.textContent = isReady
-    ? '✓ Listo · Sonido y pantalla activos'
+  els.btnReady.classList.toggle('btn-ready-done', isReady);
+  els.btnReadyLabel.textContent = isReady
+    ? 'Listo · Sonido y pantalla activos'
     : 'Estoy listo (activar sonido)';
 
-  // Botón de empezar (solo host)
   els.btnStartGame.hidden = !appState.isHost;
   els.btnStartGame.disabled = players.length === 0;
 }
@@ -825,39 +822,44 @@ function renderBoard() {
   const me = myIndex >= 0 ? players[myIndex] : { tiles: 1, name: appState.myName };
   const track = buildTrack(players);
 
-  // Topbar
-  els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#?';
+  els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.boardPlayerName.textContent = me.name;
   els.btnBackLobby.textContent = appState.isHost ? 'Lobby' : 'Salir';
 
-  // Radar de puestos en la mesa
+  // Medallones de madera para cada jugador de la mesa
   els.tableRadar.innerHTML = '';
   players.forEach((p, idx) => {
     const node = document.createElement('div');
-    node.className = 'radar-node';
+    node.className = 'radar-medallion';
     node.dataset.playerId = p.id;
-    if (p.id === myClientId) node.classList.add('radar-node--me');
-    if (appState.activeKnight?.playerId === p.id) node.classList.add('radar-node--active');
-    node.textContent = `#${idx + 1} · ${p.tiles}`;
+    if (p.id === myClientId) node.classList.add('radar-medallion-me');
+    if (appState.activeKnight?.playerId === p.id) node.classList.add('radar-medallion-active');
+
+    const num = document.createElement('span');
+    num.textContent = String(idx + 1);
+    const sub = document.createElement('span');
+    sub.className = 'radar-tile-dots';
+    sub.textContent = `${p.tiles}c`;
+
+    node.append(num, sub);
     els.tableRadar.appendChild(node);
   });
 
-  // Calcular offset global de mis casillas
   let myGlobalStart = 0;
   for (let i = 0; i < myIndex; i++) {
     myGlobalStart += Math.max(MIN_TILES, Math.min(MAX_TILES, players[i].tiles || 1));
   }
 
-  // Renderizar grid de casillas locales
   const myTiles = Math.max(MIN_TILES, Math.min(MAX_TILES, me.tiles || 1));
-  const cols = myTiles === 4 ? 2 : myTiles;
-  els.tilesGrid.style.setProperty('--tile-cols', String(cols));
   els.tilesGrid.dataset.count = String(myTiles);
   els.tilesGrid.innerHTML = '';
 
   for (let t = 0; t < myTiles; t++) {
+    const globalPos = myGlobalStart + t;
+    const isIvory = globalPos % 2 === 0;
+
     const card = document.createElement('div');
-    card.className = 'tile-card';
+    card.className = `tile-card ${isIvory ? 'tile-ivory' : 'tile-emerald'}`;
     card.dataset.tileIndex = String(t);
 
     const localBadge = document.createElement('span');
@@ -866,35 +868,28 @@ function renderBoard() {
 
     const globalBadge = document.createElement('span');
     globalBadge.className = 'tile-global-badge';
-    globalBadge.textContent = `${myGlobalStart + t + 1} / ${track.length}`;
+    globalBadge.textContent = `${globalPos + 1} / ${track.length}`;
 
-    const emptyMark = document.createElement('span');
-    emptyMark.className = 'tile-empty-mark';
-    emptyMark.textContent = '✦';
-
-    card.append(localBadge, emptyMark, globalBadge);
+    card.append(localBadge, globalBadge);
     els.tilesGrid.appendChild(card);
   }
 
-  // Stepper local de casillas
   els.localTileCount.textContent = String(myTiles);
   els.btnTileMinus.disabled = myTiles <= MIN_TILES;
   els.btnTilePlus.disabled = myTiles >= MAX_TILES;
-  els.boardTotalMeta.textContent = `Total mesa: ${track.length} ${track.length === 1 ? 'casilla' : 'casillas'}`;
+  els.boardTotalMeta.textContent = `Mesa: ${track.length} ${track.length === 1 ? 'casilla' : 'casillas'}`;
 
-  // Dirección visual
-  els.tilesStage.classList.toggle('tiles-stage--reverse', appState.room.direction === -1);
+  els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
 
-  // Re-aplicar estado actual del caballo si está en nuestra pantalla
   if (appState.activeKnight) {
     const isOnMyPhone = appState.activeKnight.playerId === myClientId;
-    els.tilesStage.classList.toggle('tiles-stage--has-knight', isOnMyPhone);
+    els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
     if (isOnMyPhone) {
       const targetCard = els.tilesGrid.querySelector(
         `.tile-card[data-tile-index="${appState.activeKnight.tileIndex}"]`
       );
       if (targetCard) {
-        targetCard.classList.add('tile-card--active');
+        targetCard.classList.add('tile-active');
         targetCard.appendChild(els.knightTemplate.content.cloneNode(true));
       }
     }
@@ -907,12 +902,17 @@ function renderHostControls() {
   els.hostControls.hidden = !appState.isHost;
   if (!appState.isHost) return;
 
-  els.btnPlayPause.textContent = appState.room.running ? '⏸ Pausar' : '▶ Arrancar';
+  els.playPauseLabel.textContent = appState.room.running ? 'Pausar' : 'Arrancar';
+  els.playPauseSvg.innerHTML = appState.room.running
+    ? '<rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/>'
+    : '<polygon points="6 4 20 12 6 20 6 4"/>';
+
   els.btnStepOnce.disabled = appState.room.running;
-  els.btnReverse.textContent = appState.room.direction === 1 ? '↻ Horario' : '↺ Antihorario';
+  els.reverseLabel.textContent = appState.room.direction === 1 ? 'Horario' : 'Inverso';
+  els.reverseIconImg.style.transform = appState.room.direction === 1 ? 'scaleX(1)' : 'scaleX(-1)';
 
   els.speedPills.querySelectorAll('.speed-pill').forEach((btn) => {
-    btn.classList.toggle('speed-pill--active', Number(btn.dataset.ms) === appState.room.speedMs);
+    btn.classList.toggle('speed-pill-active', Number(btn.dataset.ms) === appState.room.speedMs);
   });
 }
 
@@ -933,7 +933,6 @@ function requestTileChange(delta) {
 }
 
 function bindEvents() {
-  // Home
   els.btnCreate.addEventListener('click', createRoom);
   els.btnJoin.addEventListener('click', joinRoom);
   els.inputCode.addEventListener('input', () => {
@@ -944,7 +943,6 @@ function bindEvents() {
     if (e.key === 'Enter') joinRoom();
   });
 
-  // Lobby
   els.btnLobbyLeave.addEventListener('click', () => leaveRoom());
 
   els.btnCopyLink.addEventListener('click', async () => {
@@ -990,21 +988,19 @@ function bindEvents() {
 
   els.btnStartGame.addEventListener('click', startGameFromLobby);
 
-  // Board
   els.btnBackLobby.addEventListener('click', returnToLobby);
 
   els.btnSoundToggle.addEventListener('click', () => {
     sound.unlock();
     const nextMuted = !sound.isMuted();
     sound.setMuted(nextMuted);
-    els.btnSoundToggle.textContent = nextMuted ? '🔇' : '🔊';
+    els.btnSoundToggle.classList.toggle('medallion-muted', nextMuted);
     if (!nextMuted) sound.playClick();
   });
 
   els.btnTileMinus.addEventListener('click', () => requestTileChange(-1));
   els.btnTilePlus.addEventListener('click', () => requestTileChange(1));
 
-  // Controles Host
   els.btnPlayPause.addEventListener('click', () => {
     sound.unlock();
     sound.playClick();
@@ -1037,21 +1033,20 @@ function bindEvents() {
     }
   });
 
-  // Wake Lock UI indicator
   wakeLock.onChange((active, supported) => {
+    const label = els.wakelockPill.querySelector('.awake-text');
     if (!supported) {
-      els.wakelockPill.textContent = '📱 Manual';
-      els.wakelockPill.classList.add('mini-pill--off');
+      label.textContent = 'Manual';
+      els.wakelockPill.classList.add('awake-pill-off');
     } else if (active) {
-      els.wakelockPill.textContent = '☀️ Activa';
-      els.wakelockPill.classList.remove('mini-pill--off');
+      label.textContent = 'Activa';
+      els.wakelockPill.classList.remove('awake-pill-off');
     } else {
-      els.wakelockPill.textContent = '🌙 En espera';
-      els.wakelockPill.classList.add('mini-pill--off');
+      label.textContent = 'Espera';
+      els.wakelockPill.classList.add('awake-pill-off');
     }
   });
 
-  // Limpiar al cerrar pestaña
   window.addEventListener('beforeunload', () => {
     network.disconnect();
   });
@@ -1062,7 +1057,6 @@ function init() {
   const savedName = localStorage.getItem('ec_player_name');
   if (savedName) els.inputName.value = savedName;
 
-  // Autocompletar código si vienen desde enlace compartido o QR (?sala=ABCD)
   const params = new URLSearchParams(window.location.search);
   const sala = (params.get('sala') || '').trim().toUpperCase().slice(0, 4);
   if (sala.length === 4) {
