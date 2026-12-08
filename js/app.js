@@ -1215,10 +1215,17 @@ function hostHandleRollDice(requesterId) {
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing') return;
     if (actionFace === 'knight') {
-      appState.room.turnState = 'moving_knight';
+      // Primero vuelve el tablero para todos y se resalta el caballo; luego empiezan los saltos
+      appState.room.turnState = 'knight_ready';
       broadcastState();
       renderBoard();
-      runKnightHopSequence(numberValue);
+      turnMoveTimer = setTimeout(() => {
+        if (appState.room.phase !== 'playing' || appState.room.turnState !== 'knight_ready') return;
+        appState.room.turnState = 'moving_knight';
+        broadcastState();
+        renderBoard();
+        runKnightHopSequence(numberValue);
+      }, KNIGHT_SPOTLIGHT_MS);
     } else {
       appState.room.turnState = 'choosing_target';
       broadcastState();
@@ -1368,13 +1375,14 @@ function handleTilesSentEvent(msg) {
 
 // ==================== ANIMACION DE FICHAS: LANZAR Y RECIBIR ====================
 const THROW_MS = 1300;
+const KNIGHT_SPOTLIGHT_MS = 1900;
 
-function flyTiles(count, from, toRect, { stagger = 120, duration = 700, arc = -120, onEach } = {}) {
+function flyTiles(count, from, toRect, { stagger = 120, duration = 700, arc = -120, big = false, onEach } = {}) {
   const tx = toRect.left + toRect.width / 2;
   const ty = toRect.top + toRect.height / 2;
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
-    el.className = `fly-tile ${i % 2 ? 'fly-tile-alt' : ''}`;
+    el.className = `fly-tile ${i % 2 ? 'fly-tile-alt' : ''} ${big ? 'fly-tile-big' : ''}`;
     document.body.appendChild(el);
     const fx = from.x + (i - (count - 1) / 2) * 14;
     const mx = (fx + tx) / 2;
@@ -1383,7 +1391,7 @@ function flyTiles(count, from, toRect, { stagger = 120, duration = 700, arc = -1
     const anim = el.animate(
       [
         { transform: `translate(${fx}px, ${from.y}px) translate(-50%, -50%) rotate(0deg) scale(1)` },
-        { transform: `translate(${mx}px, ${my}px) translate(-50%, -50%) rotate(${spin / 2}deg) scale(1.2)`, offset: 0.5 },
+        { transform: `translate(${mx}px, ${my}px) translate(-50%, -50%) rotate(${spin / 2}deg) scale(${big ? 1.5 : 1.2})`, offset: 0.5 },
         { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) rotate(${spin}deg) scale(0.7)` },
       ],
       { duration, delay: i * stagger, easing: 'cubic-bezier(0.3, 0, 0.4, 1)', fill: 'both' }
@@ -1426,29 +1434,52 @@ let receivedAnimSeq = null;
 let receiveReadyAt = 0;
 
 function playReceiveAnimation(count) {
-  const pileRect = els.incomingPile.getBoundingClientRect();
-  const stagger = Math.min(150, 800 / Math.max(1, count));
-  const duration = 650;
-  receiveReadyAt = Date.now() + duration + stagger * (count - 1) + 60;
+  // 1) Estallido "+N" en el centro  2) las fichas grandes vuelan una a una al montón
+  const BURST_MS = 650;
+  const stagger = Math.min(230, 1100 / Math.max(1, count));
+  const duration = 850;
+  receiveReadyAt = Date.now() + BURST_MS + duration + stagger * (count - 1) + 80;
   els.btnPlaceLeft.disabled = true;
   els.btnPlaceRight.disabled = true;
-  flyTiles(count, { x: window.innerWidth / 2, y: -40 }, pileRect, {
-    stagger,
-    duration,
-    arc: 40,
-    onEach: (i) => {
-      bounce(els.incomingPile);
-      sound.playTileBuild();
-      if (i === count - 1) {
-        sound.vibrate(50);
-        els.btnPlaceLeft.disabled = false;
-        els.btnPlaceRight.disabled = false;
-      }
-    },
-  });
+  els.incomingPile.classList.add('incoming-pile-hot');
+
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight * 0.52;
+  const burst = document.createElement('div');
+  burst.className = 'receive-burst';
+  burst.innerHTML = `<span class="receive-burst-rays"></span><strong>+${count}</strong><small>${count === 1 ? 'ficha' : 'fichas'}</small>`;
+  burst.style.left = `${cx}px`;
+  burst.style.top = `${cy}px`;
+  document.body.appendChild(burst);
+  sound.vibrate(80);
+  sound.playDiceRoll();
+
+  setTimeout(() => {
+    burst.classList.add('receive-burst-out');
+    setTimeout(() => burst.remove(), 320);
+    const pileRect = els.incomingPile.getBoundingClientRect();
+    flyTiles(count, { x: cx, y: cy }, pileRect, {
+      stagger,
+      duration,
+      arc: -110,
+      big: true,
+      onEach: (i) => {
+        bounce(els.incomingPile);
+        sound.playTileBuild();
+        sound.vibrate(25);
+        if (i === count - 1) {
+          els.incomingPile.classList.remove('incoming-pile-hot');
+          els.btnPlaceLeft.disabled = false;
+          els.btnPlaceRight.disabled = false;
+        }
+      },
+    });
+  }, BURST_MS);
 }
 
 let lastPlacedSide = null;
+let lastSpotlightKey = null;
+let overlayWasActive = false;
 
 function placeReceivedTile(side) {
   if (Date.now() < receiveReadyAt) return;
@@ -1998,6 +2029,11 @@ function renderBoard() {
   }
 
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
+  const spotlight = appState.room.turnState === 'knight_ready';
+  els.tilesStage.classList.toggle('knight-spotlight', spotlight);
+  const spotlightKey = spotlight ? appState.room.turnNo : null;
+  const playSpotlightHop = spotlight && spotlightKey !== lastSpotlightKey;
+  lastSpotlightKey = spotlightKey;
 
   if (appState.activeKnight) {
     const isOnMyPhone = appState.activeKnight.playerId === myClientId;
@@ -2008,7 +2044,8 @@ function renderBoard() {
       );
       if (targetCard) {
         targetCard.classList.add('tile-active');
-        mountPeanaOnCard(targetCard, false);
+        mountPeanaOnCard(targetCard, playSpotlightHop);
+        if (playSpotlightHop) sound.vibrate(40);
       }
     }
   }
@@ -2032,6 +2069,11 @@ function renderTurnDock() {
       els.turnStatusPill.hidden = false;
       els.turnStatusText.textContent = `${pending.targetName} coloca sus fichas`;
     }
+    return;
+  }
+  if ((state === 'knight_ready' || state === 'moving_knight') && appState.room.lastRoll) {
+    els.turnStatusPill.hidden = false;
+    els.turnStatusText.textContent = `¡${getAnimalLabel(appState.room.animal)} avanza ${appState.room.lastRoll.numberValue}!`;
     return;
   }
   if (state !== 'finished' && turnPlayer && turnPlayer.id !== myClientId) {
@@ -2089,6 +2131,13 @@ function renderTurnStage() {
   const active = mode !== 'none';
   els.turnStage.hidden = !active;
   els.tilesStage.classList.toggle('tiles-stage-overlay', active);
+  // Al quitar los dados, el tablero vuelve con un fundido suave
+  if (overlayWasActive && !active) {
+    els.tilesStage.classList.remove('tiles-return');
+    void els.tilesStage.offsetWidth;
+    els.tilesStage.classList.add('tiles-return');
+  }
+  overlayWasActive = active;
   els.turnIntro.hidden = mode !== 'intro';
   els.diceStage.hidden = mode !== 'dice';
   els.targetPicker.hidden = mode !== 'target';

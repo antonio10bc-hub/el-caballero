@@ -2016,3 +2016,92 @@ body.rotate-bypassed .rotate-overlay {
   0% { transform: scale(0.3) translateY(-30px); opacity: 0; }
   100% { transform: scale(1) translateY(0); opacity: 1; }
 }
+
+/* ==================== ENFASIS: RECIBIR FICHAS Y FOCO EN EL CABALLO ==================== */
+.fly-tile-big {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  box-shadow: inset 0 -8px 0 #d4a56c, 0 0 0 4px rgba(255, 214, 92, 0.65), 0 10px 22px rgba(120, 70, 30, 0.35);
+}
+
+.fly-tile-big.fly-tile-alt {
+  box-shadow: inset 0 -8px 0 #c47a45, 0 0 0 4px rgba(255, 214, 92, 0.65), 0 10px 22px rgba(120, 70, 30, 0.35);
+}
+
+.receive-burst {
+  position: fixed;
+  z-index: 950;
+  translate: -50% -50%;
+  width: 170px;
+  height: 170px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  pointer-events: none;
+  animation: burst-in 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+
+.receive-burst strong {
+  position: relative;
+  z-index: 2;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 4rem;
+  line-height: 1;
+  color: #e2785f;
+  text-shadow: 0 4px 0 #fff, 0 8px 0 rgba(120, 70, 30, 0.25);
+}
+
+.receive-burst small {
+  position: relative;
+  z-index: 2;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 1.1rem;
+  color: #4a2d18;
+}
+
+.receive-burst-rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 210, 90, 0.75) 0deg 12deg, transparent 12deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 35%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 35%, transparent 70%);
+  animation: rays-spin 4s linear infinite;
+}
+
+.receive-burst-out {
+  animation: burst-out 0.3s ease-in forwards;
+}
+
+@keyframes burst-in {
+  0% { transform: scale(0.2); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes burst-out {
+  to { transform: scale(0.4); opacity: 0; }
+}
+
+.incoming-pile-hot {
+  box-shadow: 0 6px 0 #d49a5c, 0 0 0 4px rgba(255, 207, 87, 0.8), 0 0 26px rgba(255, 190, 60, 0.7);
+}
+
+.tiles-return .tiles-lane {
+  animation: tiles-return 0.45s ease-out both;
+}
+
+@keyframes tiles-return {
+  0% { opacity: 0; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.knight-spotlight .tile-active {
+  animation: knight-spotlight 0.9s ease-in-out 0.35s infinite;
+  z-index: 3;
+}
+
+@keyframes knight-spotlight {
+  0%, 100% { box-shadow: 0 10px 0 #d4a56c, 0 0 0 0 rgba(255, 196, 60, 0.9); transform: scale(1); }
+  50% { box-shadow: 0 10px 0 #d4a56c, 0 0 0 10px rgba(255, 196, 60, 0); transform: scale(1.08); }
+}
