@@ -130,6 +130,8 @@
 
     function phoneUrl(n, extra) {
       const p = new URLSearchParams({ sim: n, name: NAMES[n - 1], mute: isMuted(n) ? '1' : '0', v: state.session, ...extra });
+      const net = new URLSearchParams(location.search).get('net');
+      if (net) p.set('net', net);
       return `index.html?${p}`;
     }
 

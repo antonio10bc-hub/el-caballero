@@ -9,6 +9,10 @@ const BROKERS = [
 
 const TOPIC_PREFIX = 'el-caballero-game/v0/rooms';
 
+// ?net=local: red entre pestanas del mismo navegador (BroadcastChannel), sin brokers.
+// Sirve para el simulador y las pruebas sin conexion a internet.
+const LOCAL_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('net') === 'local';
+
 export class RoomNetwork {
   constructor() {
     this.client = null;
@@ -33,6 +37,11 @@ export class RoomNetwork {
 
   connect({ roomCode, clientId, isHost, onMessage, onStatus }) {
     this.disconnect();
+
+    if (LOCAL_MODE) {
+      this._connectLocal({ roomCode, clientId, isHost, onMessage, onStatus });
+      return;
+    }
 
     if (typeof window.mqtt === 'undefined') {
       onStatus?.('error', 'No se pudo cargar la librería de red (revisa tu conexión)');
@@ -148,6 +157,57 @@ export class RoomNetwork {
         // Ignorar mensajes malformados
       }
     });
+  }
+
+  _connectLocal({ roomCode, clientId, isHost, onMessage, onStatus }) {
+    this.roomCode = roomCode.toUpperCase();
+    this.clientId = clientId;
+    this.isHost = isHost;
+    this.onMessage = onMessage;
+    this.onStatus = onStatus;
+    this._closing = false;
+    const topics = this._topics(this.roomCode, clientId);
+    const channel = new BroadcastChannel(`${TOPIC_PREFIX}/${this.roomCode}`);
+    channel.onmessage = (e) => {
+      if (this._closing || this.client !== fake) return;
+      const { topic, payload } = e.data || {};
+      const subs = [topics.broadcast, topics.direct];
+      if (this.isHost) subs.push(topics.host);
+      if (!subs.includes(topic)) return;
+      try {
+        this.onMessage?.(JSON.parse(payload));
+      } catch (_) {
+        // Ignorar
+      }
+    };
+    const fake = {
+      connected: true,
+      publish: (topic, payload) => {
+        channel.postMessage({ topic, payload });
+        // BroadcastChannel no se entrega a si mismo: igual que MQTT, el emisor tambien recibe lo suyo
+        if (channel.onmessage) setTimeout(() => channel.onmessage({ data: { topic, payload } }), 0);
+      },
+      end: () => {
+        fake.connected = false;
+        channel.close();
+      },
+    };
+    this.client = fake;
+    setTimeout(() => this.onStatus?.('connected', 'Conectado · local'), 0);
+  }
+
+  // El anfitrion cambia (migracion): se vuelve a suscribir al canal del anfitrion sin reconectar
+  setHostRole(isHost) {
+    if (this.isHost === isHost) return;
+    this.isHost = isHost;
+    if (LOCAL_MODE || !this.client || !this.roomCode) return;
+    const topics = this._topics(this.roomCode, this.clientId);
+    try {
+      if (isHost) this.client.subscribe(topics.host, { qos: 0 });
+      else this.client.unsubscribe(topics.host);
+    } catch (_) {
+      // Ignorar
+    }
   }
 
   _publish(topic, payload) {

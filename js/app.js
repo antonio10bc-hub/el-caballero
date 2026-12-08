@@ -434,7 +434,7 @@ const els = {
   reverseLabel: $('reverse-label'),
   speedPills: $('speed-pills'),
   goSummary: $('game-over-summary'),
-  lobbyRing: $('lobby-ring'),
+  lobbySeatBanner: $('lobby-seat-banner'),
   btnBagInfo: $('btn-bag-info'),
   bagInfo: $('bag-info'),
   howto: $('howto'),
@@ -527,11 +527,22 @@ function updateLobbyPeanaSizing() {
   const rect = els.lobbyPeanaGrid.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
 
-  const cellW = (rect.width - 8) / 3;
-  const cellH = (rect.height - 4) / 3;
+  // Reparto en columnas que deja las peanas lo mas grandes posible (p. ej. 5+4 en horizontal)
+  const n = lobbyPeanaSlots.size;
   // La peana ganadora crece x1.12 y su aura late x1.09: el hueco debe caber entero
   const VFX = 1.24;
-  const size = Math.max(48, Math.floor(Math.min(cellW / VFX, (cellH - 12) / VFX)));
+  const LABEL = 12;
+  let best = { size: 0, cols: 3, rows: 3 };
+  for (let cols = 2; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cellW = rect.width / cols - 6;
+    const cellH = rect.height / rows - 6;
+    const size = Math.floor(Math.min(cellW / VFX, (cellH - LABEL) / VFX));
+    if (size > best.size) best = { size, cols, rows };
+  }
+  const size = Math.max(48, best.size);
+  els.lobbyPeanaGrid.style.setProperty('--peana-cell-w', `${Math.floor(rect.width / best.cols)}px`);
+  els.lobbyPeanaGrid.style.setProperty('--peana-cell-h', `${Math.floor(rect.height / best.rows)}px`);
 
   lobbyPeanaSlots.forEach((slot) => {
     slot.wrap.style.width = `${size}px`;
@@ -2421,6 +2432,12 @@ function renderLobby() {
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   applyPlayerColor(els.lobbyMySeat, myIndex >= 0 ? players[myIndex].color : null);
   els.lobbyMyRole.textContent = appState.isHost ? 'Anfitrión' : 'Jugador';
+  const myColor = myIndex >= 0 ? PLAYER_COLORS.find((c) => c.id === players[myIndex].color) : null;
+  els.lobbySeatBanner.classList.toggle('seat-banner-colored', Boolean(myColor));
+  if (myColor) {
+    els.lobbySeatBanner.style.setProperty('--pc-light', myColor.light);
+    els.lobbySeatBanner.style.setProperty('--pc-border', myColor.border);
+  }
 
   // Solo muestra texto bajo el titulo cuando hay empate (altura reservada fija, sin mover nada)
   if (totalVotes > 0 && leaders.length > 1) {
@@ -2457,7 +2474,6 @@ function renderLobby() {
   requestAnimationFrame(updateLobbyPeanaSizing);
 
   els.lobbyPlayerCount.textContent = String(players.length);
-  renderLobbyRing(players);
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
 
   els.btnStartGame.hidden = !appState.isHost;
@@ -2735,29 +2751,6 @@ function renderBagInfo() {
 }
 
 // Anillo de la mesa en el lobby: el orden de la lista es el orden real del circulo
-function renderLobbyRing(players) {
-  const n = players.length;
-  if (n === 0) {
-    els.lobbyRing.innerHTML = '';
-    return;
-  }
-  const R = 23;
-  const dots = players
-    .map((p, i) => {
-      const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-      const x = 32 + R * Math.cos(a);
-      const y = 32 + R * Math.sin(a);
-      const c = getPlayerColor(p);
-      const me = p.id === myClientId;
-      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${me ? 8.5 : 7.5}" fill="${c.bg}" stroke="${me ? '#3d2b1f' : c.border}" stroke-width="${me ? 2.2 : 1.4}"/><text x="${x.toFixed(1)}" y="${(y + 3.3).toFixed(1)}" text-anchor="middle">${i + 1}</text></g>`;
-    })
-    .join('');
-  els.lobbyRing.innerHTML = `<svg viewBox="0 0 64 64">
-      <circle cx="32" cy="32" r="${R}" fill="none" stroke="#e0c49c" stroke-width="2" stroke-dasharray="3 3"/>
-      <path class="lobby-ring-arrow" d="M44 9.5 l5 2.4 -3.4 4.4" fill="none" stroke="#d98e16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      ${dots}</svg>`;
-}
-
 function renderGameSummary(room) {
   const order = [room.winnerId, ...[...(room.outOrder || [])].reverse()];
   room.players.forEach((p) => {
