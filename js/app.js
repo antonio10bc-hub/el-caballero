@@ -5,11 +5,23 @@ import { RoomNetwork } from './network.js';
 // ==================== CONSTANTES ====================
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const FALLBACK_NAMES = ['Caballero', 'Escudero', 'Heraldo', 'Alquimista', 'Bardo', 'Centinela'];
+const ACTION_DIE_FACES = ['knight', 'knight', 'tile', 'tile', 'tile', 'tile'];
+const INITIAL_LIVES = 3;
 const LEAD_TIME_MS = 135;
 const MIN_TILES = 1;
-const MAX_TILES = 4;
+const MAX_TILES = 12;
 
-// ==================== IDENTIDAD LOCAL ====================
+// Posiciones de puntos en matriz 3x3 para cada cara del dado (1 al 6)
+const DIE_PIP_MAP = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+// ==================== IDENTIDAD Y UTILIDADES ====================
 function getOrCreateClientId() {
   let id = sessionStorage.getItem('ec_client_id');
   if (!id) {
@@ -27,19 +39,34 @@ function generateRoomCode() {
   return code;
 }
 
+function tryLockLandscape() {
+  if (screen.orientation && typeof screen.orientation.lock === 'function') {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+
+function ensureTileColors(player, seatIndex) {
+  if (Array.isArray(player.tileColors) && player.tileColors.length > 0) {
+    return player.tileColors;
+  }
+  const first = seatIndex % 2 === 0 ? 'ivory' : 'emerald';
+  player.tileColors = [first];
+  return player.tileColors;
+}
+
 function buildTrack(players) {
   const track = [];
   players.forEach((p, seatIndex) => {
-    const count = Math.max(MIN_TILES, Math.min(MAX_TILES, p.tiles || 1));
-    for (let tileIndex = 0; tileIndex < count; tileIndex++) {
+    const colors = ensureTileColors(p, seatIndex);
+    colors.forEach((color, tileIndex) => {
       track.push({
         globalIndex: track.length,
         playerId: p.id,
         seatIndex,
         tileIndex,
-        playerTileCount: count,
+        color,
       });
-    }
+    });
   });
   return track;
 }
@@ -63,14 +90,21 @@ const appState = {
     running: false,
     direction: 1,
     speedMs: 680,
-    knightGlobalIndex: -1,
+    knightGlobalIndex: 0,
     stepSeq: 0,
+    turnIndex: 0,
+    turnState: 'waiting_roll',
+    lastRoll: null,
+    winnerId: null,
   },
   activeKnight: null,
   lastRenderedSeq: -1,
 };
 
 let hostLoopTimer = null;
+let turnMoveTimer = null;
+let rollAnimTimer = null;
+let diceHideTimer = null;
 let joinRetryTimer = null;
 let joinTimeoutTimer = null;
 let pingIntervalTimer = null;
@@ -110,17 +144,37 @@ const els = {
   btnStartGame: $('btn-start-game'),
   boardSeatPill: $('board-seat-pill'),
   boardPlayerName: $('board-player-name'),
-  btnSoundToggle: $('btn-sound-toggle'),
-  wakelockPill: $('wakelock-pill'),
-  btnBackLobby: $('btn-back-lobby'),
+  boardLives: $('board-lives'),
   tableRadar: $('table-radar'),
+  btnSettings: $('btn-settings'),
+  settingsMenu: $('settings-menu'),
+  btnSoundToggle: $('btn-sound-toggle'),
+  soundStatusBadge: $('sound-status-badge'),
+  btnBackLobby: $('btn-back-lobby'),
+  btnBackLobbyLabel: $('btn-back-lobby-label'),
+  lobbyConfirmBox: $('lobby-confirm-box'),
+  lobbyConfirmText: $('lobby-confirm-text'),
+  btnConfirmCancel: $('btn-confirm-cancel'),
+  btnConfirmYes: $('btn-confirm-yes'),
   tilesStage: $('tiles-stage'),
-  tilesGrid: $('tiles-grid'),
-  btnTileMinus: $('btn-tile-minus'),
-  btnTilePlus: $('btn-tile-plus'),
-  localTileCount: $('local-tile-count'),
-  boardTotalMeta: $('board-total-meta'),
-  hostControls: $('host-controls'),
+  tilesRow: $('tiles-row'),
+  btnPlaceLeft: $('btn-place-left'),
+  btnPlaceRight: $('btn-place-right'),
+  diceTray: $('dice-tray'),
+  dieAction: $('die-action'),
+  dieActionImg: $('die-action-img'),
+  dieActionLabel: $('die-action-label'),
+  dieNumber: $('die-number'),
+  diceHeadline: $('dice-headline'),
+  diceSubline: $('dice-subline'),
+  btnRollDice: $('btn-roll-dice'),
+  turnStatusPill: $('turn-status-pill'),
+  turnStatusText: $('turn-status-text'),
+  btnNewRound: $('btn-new-round'),
+  testFloatWrap: $('test-float-wrap'),
+  testDrawer: $('test-drawer'),
+  btnTestToggle: $('btn-test-toggle'),
+  btnTestClose: $('btn-test-close'),
   btnPlayPause: $('btn-play-pause'),
   playPauseSvg: $('play-pause-svg'),
   playPauseLabel: $('play-pause-label'),
@@ -129,6 +183,10 @@ const els = {
   reverseIconImg: $('reverse-icon-img'),
   reverseLabel: $('reverse-label'),
   speedPills: $('speed-pills'),
+  testTileCount: $('test-tile-count'),
+  btnTestTileMinus: $('btn-test-tile-minus'),
+  btnTestTilePlus: $('btn-test-tile-plus'),
+  btnTestResetLives: $('btn-test-reset-lives'),
   knightTemplate: $('knight-template'),
 };
 
@@ -154,9 +212,13 @@ function setHomeError(msg) {
 
 function switchView(viewName) {
   appState.view = viewName;
+  closeSettingsMenu();
   Object.entries(els.views).forEach(([key, node]) => {
     node.classList.toggle('view-active', key === viewName);
   });
+  if (viewName === 'board') {
+    requestAnimationFrame(updateTileSizing);
+  }
 }
 
 function updateConnPill(state, text) {
@@ -185,6 +247,32 @@ function renderQrCode() {
   }
 }
 
+function closeSettingsMenu() {
+  els.settingsMenu.hidden = true;
+  els.lobbyConfirmBox.hidden = true;
+  els.btnSettings.setAttribute('aria-expanded', 'false');
+}
+
+function renderDieNumberFace(value) {
+  const pips = DIE_PIP_MAP[value] || DIE_PIP_MAP[1];
+  els.dieNumber.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement('span');
+    if (pips.includes(i)) cell.className = 'pip';
+    els.dieNumber.appendChild(cell);
+  }
+}
+
+function renderDieActionFace(face) {
+  if (face === 'knight') {
+    els.dieActionImg.src = 'assets/knight.png';
+    els.dieActionLabel.textContent = 'Caballo';
+  } else {
+    els.dieActionImg.src = 'assets/icon-rook.png';
+    els.dieActionLabel.textContent = 'Casilla';
+  }
+}
+
 function clearPendingSteps() {
   for (const t of pendingStepTimers) clearTimeout(t);
   pendingStepTimers.clear();
@@ -197,8 +285,24 @@ function stopHostLoop() {
   }
 }
 
+function stopTurnTimers() {
+  if (turnMoveTimer) {
+    clearTimeout(turnMoveTimer);
+    turnMoveTimer = null;
+  }
+  if (rollAnimTimer) {
+    clearInterval(rollAnimTimer);
+    rollAnimTimer = null;
+  }
+  if (diceHideTimer) {
+    clearTimeout(diceHideTimer);
+    diceHideTimer = null;
+  }
+}
+
 function clearSessionTimers() {
   stopHostLoop();
+  stopTurnTimers();
   clearPendingSteps();
   clearInterval(joinRetryTimer);
   clearTimeout(joinTimeoutTimer);
@@ -206,6 +310,34 @@ function clearSessionTimers() {
   joinRetryTimer = null;
   joinTimeoutTimer = null;
   pingIntervalTimer = null;
+}
+
+// ==================== AUTOESCALADO DE FILA HORIZONTAL ====================
+function updateTileSizing() {
+  if (appState.view !== 'board') return;
+  const cards = els.tilesRow.querySelectorAll('.tile-card');
+  const count = cards.length;
+  if (count === 0) return;
+
+  const stageRect = els.tilesStage.getBoundingClientRect();
+  const placingActive = !els.btnPlaceLeft.hidden;
+  const sideReserve = placingActive ? 168 : 60;
+  const availWidth = Math.max(160, stageRect.width - sideReserve);
+  const availHeight = Math.max(100, stageRect.height - 20);
+
+  const gap = count > 6 ? 6 : 10;
+  els.tilesRow.style.gap = `${gap}px`;
+
+  // Tamaño contenido para que 1 casilla no sea enorme y muchas quepan en 1 fila
+  const maxSquare = Math.min(124, Math.floor(availHeight * 0.72));
+  const fitByWidth = Math.floor((availWidth - gap * (count - 1)) / count);
+  const size = Math.max(42, Math.min(maxSquare, fitByWidth));
+
+  cards.forEach((card) => {
+    card.style.width = `${size}px`;
+    card.style.height = `${size}px`;
+    card.style.borderRadius = `${Math.max(10, Math.round(size * 0.16))}px`;
+  });
 }
 
 // ==================== FLUJO DE CONEXIÓN ====================
@@ -220,9 +352,21 @@ function resolvePlayerName() {
   return FALLBACK_NAMES[Math.floor(Math.random() * FALLBACK_NAMES.length)];
 }
 
+function makePlayerRecord(id, name, isHost, seatIdx) {
+  return {
+    id,
+    name: (name || 'Jugador').slice(0, 16),
+    tileColors: [seatIdx % 2 === 0 ? 'ivory' : 'emerald'],
+    lives: INITIAL_LIVES,
+    ready: isHost,
+    isHost,
+  };
+}
+
 function createRoom() {
   sound.unlock();
   sound.playClick();
+  tryLockLandscape();
   setHomeError('');
 
   appState.isHost = true;
@@ -236,20 +380,16 @@ function createRoom() {
 
   appState.room = {
     phase: 'lobby',
-    players: [
-      {
-        id: myClientId,
-        name: appState.myName,
-        tiles: 1,
-        ready: true,
-        isHost: true,
-      },
-    ],
+    players: [makePlayerRecord(myClientId, appState.myName, true, 0)],
     running: false,
     direction: 1,
     speedMs: 680,
-    knightGlobalIndex: -1,
+    knightGlobalIndex: 0,
     stepSeq: 0,
+    turnIndex: 0,
+    turnState: 'waiting_roll',
+    lastRoll: null,
+    winnerId: null,
   };
 
   wakeLock.enable();
@@ -260,6 +400,7 @@ function createRoom() {
 function joinRoom() {
   sound.unlock();
   sound.playClick();
+  tryLockLandscape();
   setHomeError('');
 
   const code = els.inputCode.value.trim().toUpperCase();
@@ -282,8 +423,12 @@ function joinRoom() {
     running: false,
     direction: 1,
     speedMs: 680,
-    knightGlobalIndex: -1,
+    knightGlobalIndex: 0,
     stepSeq: 0,
+    turnIndex: 0,
+    turnState: 'waiting_roll',
+    lastRoll: null,
+    winnerId: null,
   };
 
   openLobbyView();
@@ -293,7 +438,7 @@ function joinRoom() {
 function openLobbyView() {
   els.lobbyRoomCode.textContent = appState.roomCode;
   els.qrContainer.hidden = true;
-  els.btnToggleQr.textContent = 'Ver QR';
+  els.btnToggleQr.textContent = 'QR';
   renderQrCode();
   switchView('lobby');
   renderLobby();
@@ -303,6 +448,7 @@ function leaveRoom(reasonToast = '') {
   clearSessionTimers();
   network.disconnect();
   wakeLock.disable();
+  closeSettingsMenu();
   appState.connected = false;
   appState.joinedConfirmed = false;
   appState.activeKnight = null;
@@ -390,13 +536,8 @@ function handleHostMessage(msg) {
       if (existing) {
         existing.name = (msg.name || existing.name).slice(0, 16);
       } else {
-        appState.room.players.push({
-          id: msg.from,
-          name: (msg.name || 'Jugador').slice(0, 16),
-          tiles: 1,
-          ready: false,
-          isHost: false,
-        });
+        const seatIdx = appState.room.players.length;
+        appState.room.players.push(makePlayerRecord(msg.from, msg.name, false, seatIdx));
         showToast(`${msg.name || 'Un jugador'} se ha unido`);
       }
       broadcastState();
@@ -414,11 +555,13 @@ function handleHostMessage(msg) {
       break;
     }
 
-    case 'SET_TILES': {
-      const p = appState.room.players.find((pl) => pl.id === msg.from);
-      if (p) {
-        updatePlayerTiles(p, msg.tiles);
-      }
+    case 'ROLL_DICE': {
+      hostHandleRollDice(msg.from);
+      break;
+    }
+
+    case 'PLACE_TILE': {
+      hostHandlePlaceTile(msg.from, msg.side);
       break;
     }
 
@@ -427,7 +570,7 @@ function handleHostMessage(msg) {
       if (idx !== -1 && !appState.room.players[idx].isHost) {
         const leftName = appState.room.players[idx].name;
         appState.room.players.splice(idx, 1);
-        normalizeKnightIndex();
+        normalizeBoardIndices();
         showToast(`${leftName} ha salido de la mesa`);
         broadcastState();
         renderCurrentView();
@@ -469,11 +612,12 @@ function handleClientMessage(msg) {
         switchView('board');
       } else if (appState.room.phase === 'lobby' && appState.view !== 'lobby') {
         clearPendingSteps();
+        stopTurnTimers();
         appState.activeKnight = null;
         switchView('lobby');
       }
 
-      if (appState.room.phase === 'playing' && appState.room.knightGlobalIndex >= 0 && !appState.activeKnight) {
+      if (appState.room.phase === 'playing' && appState.room.knightGlobalIndex >= 0 && pendingStepTimers.size === 0) {
         const track = buildTrack(appState.room.players);
         const slot = track[appState.room.knightGlobalIndex];
         if (slot) {
@@ -492,6 +636,24 @@ function handleClientMessage(msg) {
 
     case 'STEP': {
       scheduleStepLanding(msg);
+      break;
+    }
+
+    case 'DICE_ROLL': {
+      playDiceRollAnimation(msg);
+      break;
+    }
+
+    case 'KNIGHT_IMPACT': {
+      handleKnightImpactEvent(msg);
+      break;
+    }
+
+    case 'TILE_BUILT': {
+      sound.playTileBuild();
+      if (msg.playerName) {
+        showToast(`${msg.playerName} añade una casilla (${msg.side === 'left' ? 'izquierda' : 'derecha'})`);
+      }
       break;
     }
 
@@ -516,7 +678,7 @@ function handleClientMessage(msg) {
   }
 }
 
-// ==================== LÓGICA DEL ANFITRIÓN ====================
+// ==================== LÓGICA DEL ANFITRIÓN Y TURNOS ====================
 function broadcastState() {
   if (!appState.isHost) return;
   network.broadcast({
@@ -525,26 +687,99 @@ function broadcastState() {
   });
 }
 
-function normalizeKnightIndex() {
-  const track = buildTrack(appState.room.players);
+function normalizeBoardIndices() {
+  const players = appState.room.players;
+  const track = buildTrack(players);
   if (track.length === 0) {
     appState.room.knightGlobalIndex = -1;
     appState.room.running = false;
     stopHostLoop();
     return;
   }
-  if (appState.room.knightGlobalIndex >= track.length) {
-    appState.room.knightGlobalIndex = appState.room.knightGlobalIndex % track.length;
+  if (appState.room.knightGlobalIndex < 0 || appState.room.knightGlobalIndex >= track.length) {
+    appState.room.knightGlobalIndex = 0;
+  }
+  if (appState.room.turnIndex >= players.length) {
+    appState.room.turnIndex = 0;
+  }
+  if (appState.room.turnState === 'placing_tile') {
+    appState.room.turnState = 'waiting_roll';
   }
 }
 
-function updatePlayerTiles(player, newCount) {
-  const clamped = Math.max(MIN_TILES, Math.min(MAX_TILES, Number(newCount) || 1));
-  if (player.tiles === clamped) return;
-  player.tiles = clamped;
-  normalizeKnightIndex();
+function getNextAliveTurnIndex(fromIndex) {
+  const players = appState.room.players;
+  if (players.length === 0) return 0;
+  for (let offset = 1; offset <= players.length; offset++) {
+    const candidate = (fromIndex + offset) % players.length;
+    if (players[candidate].lives > 0) return candidate;
+  }
+  return 0;
+}
+
+function startNewRoundAsHost() {
+  if (!appState.isHost) return;
+  stopHostLoop();
+  stopTurnTimers();
+  clearPendingSteps();
+
+  appState.room.players.forEach((p, idx) => {
+    p.lives = INITIAL_LIVES;
+    p.tileColors = [idx % 2 === 0 ? 'ivory' : 'emerald'];
+  });
+
+  appState.room.phase = 'playing';
+  appState.room.running = false;
+  appState.room.knightGlobalIndex = 0;
+  appState.room.stepSeq += 1;
+  appState.room.turnIndex = 0;
+  appState.room.turnState = 'waiting_roll';
+  appState.room.lastRoll = null;
+  appState.room.winnerId = null;
+
+  const track = buildTrack(appState.room.players);
+  const firstSlot = track[0];
+  appState.activeKnight = firstSlot
+    ? {
+        playerId: firstSlot.playerId,
+        tileIndex: firstSlot.tileIndex,
+        globalIndex: 0,
+        seq: appState.room.stepSeq,
+      }
+    : null;
+  appState.lastRenderedSeq = appState.room.stepSeq;
+
   broadcastState();
-  renderCurrentView();
+  switchView('board');
+  renderBoard();
+}
+
+function startGameFromLobby() {
+  if (!appState.isHost) return;
+  sound.unlock();
+  sound.playClick();
+  tryLockLandscape();
+  wakeLock.enable();
+  startNewRoundAsHost();
+}
+
+function returnToLobby() {
+  closeSettingsMenu();
+  if (!appState.isHost) {
+    leaveRoom('Has salido de la sala');
+    return;
+  }
+  stopHostLoop();
+  stopTurnTimers();
+  clearPendingSteps();
+  appState.room.phase = 'lobby';
+  appState.room.running = false;
+  appState.room.turnState = 'waiting_roll';
+  appState.room.lastRoll = null;
+  appState.activeKnight = null;
+  broadcastState();
+  switchView('lobby');
+  renderLobby();
 }
 
 function reorderPlayer(index, delta) {
@@ -558,51 +793,184 @@ function reorderPlayer(index, delta) {
   renderLobby();
 }
 
-function startGameFromLobby() {
-  if (!appState.isHost) return;
-  sound.unlock();
-  sound.playClick();
-  wakeLock.enable();
+// Tirada autoritativa de los 2 dados (Dado 1: 2 Caballo / 4 Casilla, Dado 2: 1..6)
+function hostHandleRollDice(requesterId) {
+  if (!appState.isHost || appState.room.phase !== 'playing') return;
+  if (appState.room.turnState !== 'waiting_roll') return;
 
-  appState.room.phase = 'playing';
-  appState.room.running = false;
-  appState.room.knightGlobalIndex = -1;
-  appState.activeKnight = null;
-  appState.lastRenderedSeq = -1;
+  const currentPlayer = appState.room.players[appState.room.turnIndex];
+  if (!currentPlayer || currentPlayer.id !== requesterId) return;
+
+  // Si estaba activo el trote automático del menú Test, lo pausamos
+  if (appState.room.running) {
+    appState.room.running = false;
+    stopHostLoop();
+  }
+
+  const actionFace = ACTION_DIE_FACES[Math.floor(Math.random() * ACTION_DIE_FACES.length)];
+  const numberValue = Math.floor(Math.random() * 6) + 1;
+
+  appState.room.turnState = 'rolling';
+  appState.room.lastRoll = {
+    playerId: currentPlayer.id,
+    playerName: currentPlayer.name,
+    actionFace,
+    numberValue,
+  };
 
   broadcastState();
-  switchView('board');
   renderBoard();
 
-  setTimeout(() => {
-    if (appState.isHost && appState.room.phase === 'playing') {
-      setHostRunning(true);
+  const rollEvent = {
+    type: 'DICE_ROLL',
+    playerId: currentPlayer.id,
+    playerName: currentPlayer.name,
+    actionFace,
+    numberValue,
+  };
+  network.broadcast(rollEvent);
+  playDiceRollAnimation(rollEvent);
+
+  // Tras 950ms de animación de dados, ejecutamos el resultado
+  turnMoveTimer = setTimeout(() => {
+    if (appState.room.phase !== 'playing') return;
+    if (actionFace === 'knight') {
+      appState.room.turnState = 'moving_knight';
+      broadcastState();
+      renderBoard();
+      runKnightHopSequence(numberValue);
+    } else {
+      appState.room.turnState = 'placing_tile';
+      broadcastState();
+      renderBoard();
     }
-  }, 260);
+  }, 1050);
 }
 
-function returnToLobby() {
-  if (!appState.isHost) {
-    leaveRoom('Has salido de la sala');
+function runKnightHopSequence(remainingSteps) {
+  if (!appState.isHost || appState.room.phase !== 'playing') return;
+
+  if (remainingSteps <= 0) {
+    // El caballo terminó su recorrido: aplicar impacto de vida
+    const track = buildTrack(appState.room.players);
+    const landed = track[appState.room.knightGlobalIndex];
+    if (landed) {
+      const victim = appState.room.players.find((p) => p.id === landed.playerId);
+      if (victim && victim.lives > 0) {
+        victim.lives = Math.max(0, victim.lives - 1);
+        const impactMsg = {
+          type: 'KNIGHT_IMPACT',
+          victimId: victim.id,
+          victimName: victim.name,
+          tileIndex: landed.tileIndex,
+          remainingLives: victim.lives,
+        };
+        network.broadcast(impactMsg);
+        handleKnightImpactEvent(impactMsg);
+      }
+    }
+
+    // Comprobar si hay ganador (en partidas de 2 o más jugadores)
+    const alivePlayers = appState.room.players.filter((p) => p.lives > 0);
+    if (appState.room.players.length > 1 && alivePlayers.length <= 1) {
+      appState.room.turnState = 'finished';
+      appState.room.winnerId = alivePlayers[0]?.id || null;
+      broadcastState();
+      renderBoard();
+      return;
+    }
+
+    // Pasar al siguiente turno tras una pausa breve para leer el impacto
+    turnMoveTimer = setTimeout(() => {
+      if (appState.room.phase !== 'playing') return;
+      appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
+      appState.room.turnState = 'waiting_roll';
+      broadcastState();
+      renderBoard();
+    }, 900);
     return;
   }
-  stopHostLoop();
-  clearPendingSteps();
-  appState.room.phase = 'lobby';
-  appState.room.running = false;
-  appState.room.knightGlobalIndex = -1;
-  appState.activeKnight = null;
-  broadcastState();
-  switchView('lobby');
-  renderLobby();
+
+  triggerHostStep();
+  const hopInterval = Math.min(520, Math.max(260, appState.room.speedMs));
+  turnMoveTimer = setTimeout(() => {
+    runKnightHopSequence(remainingSteps - 1);
+  }, hopInterval);
 }
 
+function hostHandlePlaceTile(requesterId, side) {
+  if (!appState.isHost || appState.room.phase !== 'playing') return;
+  if (appState.room.turnState !== 'placing_tile') return;
+
+  const currentPlayer = appState.room.players[appState.room.turnIndex];
+  if (!currentPlayer || currentPlayer.id !== requesterId) return;
+
+  addTileToPlayer(currentPlayer, side === 'left' ? 'left' : 'right');
+
+  const builtMsg = {
+    type: 'TILE_BUILT',
+    playerId: currentPlayer.id,
+    playerName: currentPlayer.name,
+    side: side === 'left' ? 'left' : 'right',
+  };
+  network.broadcast(builtMsg);
+  sound.playTileBuild();
+
+  appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
+  appState.room.turnState = 'waiting_roll';
+  broadcastState();
+  renderBoard();
+}
+
+function addTileToPlayer(player, side = 'right') {
+  const seatIdx = appState.room.players.findIndex((p) => p.id === player.id);
+  const colors = ensureTileColors(player, seatIdx);
+  if (colors.length >= MAX_TILES) return false;
+
+  // Calcular índice global inicial de este jugador antes de insertar
+  let playerStartGlobal = 0;
+  for (let i = 0; i < seatIdx; i++) {
+    playerStartGlobal += ensureTileColors(appState.room.players[i], i).length;
+  }
+
+  if (side === 'left') {
+    const nextColor = colors[0] === 'ivory' ? 'emerald' : 'ivory';
+    colors.unshift(nextColor);
+    // Desplazar índice del caballo si estaba en o después de este jugador para no moverlo de casilla
+    if (appState.room.knightGlobalIndex >= playerStartGlobal) {
+      appState.room.knightGlobalIndex += 1;
+      if (appState.activeKnight && appState.activeKnight.playerId === player.id) {
+        appState.activeKnight.tileIndex += 1;
+      }
+    }
+  } else {
+    const nextColor = colors[colors.length - 1] === 'ivory' ? 'emerald' : 'ivory';
+    colors.push(nextColor);
+    // Si el caballo estaba en un jugador posterior, desplazar su índice global
+    const playerEndBefore = playerStartGlobal + colors.length - 1;
+    if (appState.room.knightGlobalIndex >= playerEndBefore) {
+      appState.room.knightGlobalIndex += 1;
+    }
+  }
+  return true;
+}
+
+function removeTileFromPlayer(player) {
+  const seatIdx = appState.room.players.findIndex((p) => p.id === player.id);
+  const colors = ensureTileColors(player, seatIdx);
+  if (colors.length <= MIN_TILES) return false;
+  colors.pop();
+  normalizeBoardIndices();
+  return true;
+}
+
+// ==================== CONTROLES DE TESTEO DEL ANFITRIÓN ====================
 function setHostRunning(running) {
   if (!appState.isHost) return;
   appState.room.running = running;
   stopHostLoop();
   broadcastState();
-  renderHostControls();
+  renderTestDrawer();
 
   if (running) {
     triggerHostStep();
@@ -651,7 +1019,68 @@ function triggerHostStep() {
   scheduleStepLanding(stepPayload);
 }
 
-// ==================== EJECUCIÓN SINCRONIZADA DEL SALTO ====================
+// ==================== ANIMACIONES SINCRONIZADAS ====================
+function playDiceRollAnimation(rollEvent) {
+  if (rollAnimTimer) clearInterval(rollAnimTimer);
+  if (diceHideTimer) clearTimeout(diceHideTimer);
+
+  els.diceTray.hidden = false;
+  els.dieAction.classList.add('die-rolling');
+  els.dieNumber.classList.add('die-rolling');
+  els.diceHeadline.textContent = `${rollEvent.playerName} tira los dados...`;
+  els.diceSubline.textContent = '';
+
+  sound.playDiceRoll();
+
+  let tick = 0;
+  rollAnimTimer = setInterval(() => {
+    tick += 1;
+    renderDieActionFace(tick % 2 === 0 ? 'knight' : 'tile');
+    renderDieNumberFace(((tick * 3) % 6) + 1);
+  }, 85);
+
+  setTimeout(() => {
+    if (rollAnimTimer) {
+      clearInterval(rollAnimTimer);
+      rollAnimTimer = null;
+    }
+    els.dieAction.classList.remove('die-rolling');
+    els.dieNumber.classList.remove('die-rolling');
+    renderDieActionFace(rollEvent.actionFace);
+    renderDieNumberFace(rollEvent.numberValue);
+
+    if (rollEvent.actionFace === 'knight') {
+      els.diceHeadline.textContent = `Caballo · Avanza ${rollEvent.numberValue}`;
+      els.diceSubline.textContent = 'Cuidado donde aterriza';
+    } else {
+      els.diceHeadline.textContent = `Casilla · Dado ${rollEvent.numberValue}`;
+      els.diceSubline.textContent =
+        rollEvent.playerId === myClientId
+          ? 'Elige añadir a izquierda o derecha'
+          : `${rollEvent.playerName} coloca una casilla`;
+    }
+  }, 860);
+}
+
+function handleKnightImpactEvent(impactMsg) {
+  sound.playHit();
+  if (impactMsg.victimId === myClientId) {
+    sound.vibrate(90);
+    const card = els.tilesRow.querySelector(`.tile-card[data-tile-index="${impactMsg.tileIndex}"]`);
+    if (card) {
+      card.classList.remove('tile-hit-flash');
+      void card.offsetWidth;
+      card.classList.add('tile-hit-flash');
+    }
+  }
+  showToast(
+    impactMsg.remainingLives > 0
+      ? `Impacto: ${impactMsg.victimName} pierde 1 vida`
+      : `${impactMsg.victimName} se queda sin vidas`
+  );
+  renderBoard();
+}
+
 function scheduleStepLanding(stepMsg) {
   const localExecuteAt = stepMsg.executeAt - appState.clockOffsetMs;
   const delay = Math.max(0, Math.min(800, localExecuteAt - Date.now()));
@@ -690,7 +1119,7 @@ function applyKnightLandingVisuals() {
     node.classList.toggle('radar-medallion-active', node.dataset.playerId === knight.playerId);
   });
 
-  const tileCards = els.tilesGrid.querySelectorAll('.tile-card');
+  const tileCards = els.tilesRow.querySelectorAll('.tile-card');
   tileCards.forEach((card) => {
     const idx = Number(card.dataset.tileIndex);
     const shouldHaveKnight = isOnMyPhone && idx === knight.tileIndex;
@@ -728,7 +1157,7 @@ function renderLobby() {
 
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.lobbyMyRole.textContent = appState.isHost
-    ? 'Anfitrión del torneo · Tu puesto'
+    ? 'Anfitrión · Tu puesto en el círculo'
     : 'Tu puesto en el círculo';
 
   els.lobbyPlayerCount.textContent = String(players.length);
@@ -809,7 +1238,7 @@ function renderLobby() {
   const isReady = Boolean(me?.ready);
   els.btnReady.classList.toggle('btn-ready-done', isReady);
   els.btnReadyLabel.textContent = isReady
-    ? 'Listo · Sonido y pantalla activos'
+    ? 'Listo · Sonido activo'
     : 'Estoy listo (activar sonido)';
 
   els.btnStartGame.hidden = !appState.isHost;
@@ -819,65 +1248,88 @@ function renderLobby() {
 function renderBoard() {
   const players = appState.room.players;
   const myIndex = players.findIndex((p) => p.id === myClientId);
-  const me = myIndex >= 0 ? players[myIndex] : { tiles: 1, name: appState.myName };
+  const me =
+    myIndex >= 0
+      ? players[myIndex]
+      : { tileColors: ['ivory'], lives: INITIAL_LIVES, name: appState.myName };
+  const myColors = ensureTileColors(me, Math.max(0, myIndex));
   const track = buildTrack(players);
+  const turnPlayer = players[appState.room.turnIndex] || null;
+  const isMyTurn = Boolean(turnPlayer && turnPlayer.id === myClientId);
 
+  // HUD Izquierda: puesto, nombre y vidas reales
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.boardPlayerName.textContent = me.name;
-  els.btnBackLobby.textContent = appState.isHost ? 'Lobby' : 'Salir';
 
-  // Medallones de madera para cada jugador de la mesa
+  els.boardLives.innerHTML = '';
+  const currentLives = typeof me.lives === 'number' ? me.lives : INITIAL_LIVES;
+  for (let i = 0; i < INITIAL_LIVES; i++) {
+    const img = document.createElement('img');
+    img.src = 'assets/icon-shield.png';
+    img.alt = i < currentLives ? 'Vida activa' : 'Vida perdida';
+    img.className = `shield-icon ${i >= currentLives ? 'shield-lost' : ''}`;
+    els.boardLives.appendChild(img);
+  }
+
+  // Etiqueta de salida dentro de Ajustes
+  els.btnBackLobbyLabel.textContent = appState.isHost ? 'Volver al lobby' : 'Salir de la sala';
+  els.lobbyConfirmText.textContent = appState.isHost
+    ? '¿Seguro que quieres volver al lobby con toda la mesa?'
+    : '¿Seguro que quieres salir de la partida?';
+
+  // Medallones compactos de la mesa en el centro de la barra superior
   els.tableRadar.innerHTML = '';
   players.forEach((p, idx) => {
+    const pColors = ensureTileColors(p, idx);
     const node = document.createElement('div');
     node.className = 'radar-medallion';
     node.dataset.playerId = p.id;
-    if (p.id === myClientId) node.classList.add('radar-medallion-me');
-    if (appState.activeKnight?.playerId === p.id) node.classList.add('radar-medallion-active');
+    if (turnPlayer && turnPlayer.id === p.id && appState.room.turnState !== 'finished') {
+      node.classList.add('radar-medallion-turn');
+    }
+    if (appState.activeKnight?.playerId === p.id) {
+      node.classList.add('radar-medallion-active');
+    }
+    if (p.lives <= 0) {
+      node.classList.add('radar-medallion-dead');
+    }
 
     const num = document.createElement('span');
     num.textContent = String(idx + 1);
     const sub = document.createElement('span');
     sub.className = 'radar-tile-dots';
-    sub.textContent = `${p.tiles}c`;
+    sub.textContent = `${pColors.length}c`;
 
     node.append(num, sub);
     els.tableRadar.appendChild(node);
   });
 
+  // Calcular posición global de mis casillas
   let myGlobalStart = 0;
   for (let i = 0; i < myIndex; i++) {
-    myGlobalStart += Math.max(MIN_TILES, Math.min(MAX_TILES, players[i].tiles || 1));
+    myGlobalStart += ensureTileColors(players[i], i).length;
   }
 
-  const myTiles = Math.max(MIN_TILES, Math.min(MAX_TILES, me.tiles || 1));
-  els.tilesGrid.dataset.count = String(myTiles);
-  els.tilesGrid.innerHTML = '';
-
-  for (let t = 0; t < myTiles; t++) {
+  // Renderizar fila única horizontal centrada
+  els.tilesRow.innerHTML = '';
+  myColors.forEach((color, t) => {
     const globalPos = myGlobalStart + t;
-    const isIvory = globalPos % 2 === 0;
-
     const card = document.createElement('div');
-    card.className = `tile-card ${isIvory ? 'tile-ivory' : 'tile-emerald'}`;
+    card.className = `tile-card ${color === 'ivory' ? 'tile-ivory' : 'tile-emerald'}`;
     card.dataset.tileIndex = String(t);
-
-    const localBadge = document.createElement('span');
-    localBadge.className = 'tile-index-badge';
-    localBadge.textContent = myTiles === 1 ? `Puesto #${myIndex + 1}` : `Casilla ${t + 1}`;
 
     const globalBadge = document.createElement('span');
     globalBadge.className = 'tile-global-badge';
-    globalBadge.textContent = `${globalPos + 1} / ${track.length}`;
+    globalBadge.textContent = `${globalPos + 1}/${track.length}`;
 
-    card.append(localBadge, globalBadge);
-    els.tilesGrid.appendChild(card);
-  }
+    card.appendChild(globalBadge);
+    els.tilesRow.appendChild(card);
+  });
 
-  els.localTileCount.textContent = String(myTiles);
-  els.btnTileMinus.disabled = myTiles <= MIN_TILES;
-  els.btnTilePlus.disabled = myTiles >= MAX_TILES;
-  els.boardTotalMeta.textContent = `Mesa: ${track.length} ${track.length === 1 ? 'casilla' : 'casillas'}`;
+  // Botones para añadir casilla a izquierda o derecha cuando te salió Casilla
+  const showPlacement = isMyTurn && appState.room.turnState === 'placing_tile';
+  els.btnPlaceLeft.hidden = !showPlacement;
+  els.btnPlaceRight.hidden = !showPlacement;
 
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
 
@@ -885,7 +1337,7 @@ function renderBoard() {
     const isOnMyPhone = appState.activeKnight.playerId === myClientId;
     els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
     if (isOnMyPhone) {
-      const targetCard = els.tilesGrid.querySelector(
+      const targetCard = els.tilesRow.querySelector(
         `.tile-card[data-tile-index="${appState.activeKnight.tileIndex}"]`
       );
       if (targetCard) {
@@ -895,12 +1347,75 @@ function renderBoard() {
     }
   }
 
-  renderHostControls();
+  // Barra inferior de turnos y dados
+  renderTurnDock(turnPlayer, isMyTurn);
+
+  // Panel flotante de Test (solo anfitrión)
+  renderTestDrawer();
+
+  // Ajustar tamaño compacto de las casillas a la fila única horizontal
+  requestAnimationFrame(updateTileSizing);
 }
 
-function renderHostControls() {
-  els.hostControls.hidden = !appState.isHost;
+function renderTurnDock(turnPlayer, isMyTurn) {
+  const state = appState.room.turnState;
+  const roll = appState.room.lastRoll;
+
+  els.btnRollDice.hidden = true;
+  els.turnStatusPill.hidden = true;
+  els.btnNewRound.hidden = true;
+
+  if (state === 'finished') {
+    const winner = appState.room.players.find((p) => p.id === appState.room.winnerId);
+    els.diceTray.hidden = true;
+    els.turnStatusPill.hidden = false;
+    els.turnStatusText.textContent = winner
+      ? `Victoria de ${winner.name}`
+      : 'Fin de la partida';
+    els.btnNewRound.hidden = !appState.isHost;
+    return;
+  }
+
+  if (state === 'waiting_roll') {
+    els.diceTray.hidden = true;
+    if (isMyTurn) {
+      els.btnRollDice.hidden = false;
+    } else if (turnPlayer) {
+      els.turnStatusPill.hidden = false;
+      els.turnStatusText.textContent = `Turno de ${turnPlayer.name}...`;
+    }
+    return;
+  }
+
+  if (state === 'rolling' || state === 'moving_knight' || state === 'placing_tile') {
+    if (roll) {
+      els.diceTray.hidden = false;
+      if (!rollAnimTimer) {
+        renderDieActionFace(roll.actionFace);
+        renderDieNumberFace(roll.numberValue);
+        if (roll.actionFace === 'knight') {
+          els.diceHeadline.textContent = `Caballo · Avanza ${roll.numberValue}`;
+          els.diceSubline.textContent = 'Saltando por la mesa...';
+        } else {
+          els.diceHeadline.textContent = `Casilla · Dado ${roll.numberValue}`;
+          els.diceSubline.textContent = isMyTurn
+            ? 'Pulsa + Izq o Der + junto a tus casillas'
+            : `${roll.playerName} está colocando su casilla`;
+        }
+      }
+    }
+  }
+}
+
+function renderTestDrawer() {
+  els.testFloatWrap.hidden = !appState.isHost;
   if (!appState.isHost) return;
+
+  const me = appState.room.players.find((p) => p.id === myClientId);
+  const myCount = me ? ensureTileColors(me, 0).length : 1;
+  els.testTileCount.textContent = String(myCount);
+  els.btnTestTileMinus.disabled = myCount <= MIN_TILES;
+  els.btnTestTilePlus.disabled = myCount >= MAX_TILES;
 
   els.playPauseLabel.textContent = appState.room.running ? 'Pausar' : 'Arrancar';
   els.playPauseSvg.innerHTML = appState.room.running
@@ -917,22 +1432,8 @@ function renderHostControls() {
 }
 
 // ==================== EVENTOS DE USUARIO ====================
-function requestTileChange(delta) {
-  sound.unlock();
-  sound.playClick();
-  const me = appState.room.players.find((p) => p.id === myClientId);
-  if (!me) return;
-  const nextCount = Math.max(MIN_TILES, Math.min(MAX_TILES, (me.tiles || 1) + delta));
-  if (nextCount === me.tiles) return;
-
-  if (appState.isHost) {
-    updatePlayerTiles(me, nextCount);
-  } else {
-    network.sendToHost({ type: 'SET_TILES', tiles: nextCount });
-  }
-}
-
 function bindEvents() {
+  // Home
   els.btnCreate.addEventListener('click', createRoom);
   els.btnJoin.addEventListener('click', joinRoom);
   els.inputCode.addEventListener('input', () => {
@@ -943,6 +1444,7 @@ function bindEvents() {
     if (e.key === 'Enter') joinRoom();
   });
 
+  // Lobby
   els.btnLobbyLeave.addEventListener('click', () => leaveRoom());
 
   els.btnCopyLink.addEventListener('click', async () => {
@@ -950,7 +1452,7 @@ function bindEvents() {
     const url = getRoomShareUrl();
     try {
       await navigator.clipboard.writeText(url);
-      showToast('Enlace de sala copiado');
+      showToast('Enlace copiado');
     } catch (_) {
       showToast(`Código: ${appState.roomCode}`);
     }
@@ -965,13 +1467,14 @@ function bindEvents() {
     sound.playClick();
     const willShow = els.qrContainer.hidden;
     els.qrContainer.hidden = !willShow;
-    els.btnToggleQr.textContent = willShow ? 'Ocultar QR' : 'Ver QR';
+    els.btnToggleQr.textContent = willShow ? 'Ocultar QR' : 'QR';
     if (willShow) renderQrCode();
   });
 
   els.btnReady.addEventListener('click', () => {
     sound.unlock();
     sound.playHoof(0);
+    tryLockLandscape();
     wakeLock.enable();
 
     const me = appState.room.players.find((p) => p.id === myClientId);
@@ -988,18 +1491,97 @@ function bindEvents() {
 
   els.btnStartGame.addEventListener('click', startGameFromLobby);
 
-  els.btnBackLobby.addEventListener('click', returnToLobby);
+  // Ajustes (Tuerca + desplegable + doble confirmación)
+  els.btnSettings.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sound.unlock();
+    sound.playClick();
+    const willOpen = els.settingsMenu.hidden;
+    els.settingsMenu.hidden = !willOpen;
+    els.lobbyConfirmBox.hidden = true;
+    els.btnSettings.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  els.settingsMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+
+  document.addEventListener('click', () => {
+    if (!els.settingsMenu.hidden) closeSettingsMenu();
+  });
 
   els.btnSoundToggle.addEventListener('click', () => {
     sound.unlock();
     const nextMuted = !sound.isMuted();
     sound.setMuted(nextMuted);
-    els.btnSoundToggle.classList.toggle('medallion-muted', nextMuted);
+    els.soundStatusBadge.textContent = nextMuted ? 'OFF' : 'ON';
+    els.soundStatusBadge.className = `settings-badge ${nextMuted ? 'settings-badge-off' : 'settings-badge-on'}`;
     if (!nextMuted) sound.playClick();
   });
 
-  els.btnTileMinus.addEventListener('click', () => requestTileChange(-1));
-  els.btnTilePlus.addEventListener('click', () => requestTileChange(1));
+  els.btnBackLobby.addEventListener('click', () => {
+    sound.playClick();
+    els.lobbyConfirmBox.hidden = false;
+  });
+
+  els.btnConfirmCancel.addEventListener('click', () => {
+    sound.playClick();
+    els.lobbyConfirmBox.hidden = true;
+  });
+
+  els.btnConfirmYes.addEventListener('click', () => {
+    sound.playClick();
+    returnToLobby();
+  });
+
+  // Mecánica de Turnos y 2 Dados
+  els.btnRollDice.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    if (appState.isHost) {
+      hostHandleRollDice(myClientId);
+    } else {
+      network.sendToHost({ type: 'ROLL_DICE' });
+    }
+  });
+
+  els.btnPlaceLeft.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    if (appState.isHost) {
+      hostHandlePlaceTile(myClientId, 'left');
+    } else {
+      network.sendToHost({ type: 'PLACE_TILE', side: 'left' });
+    }
+  });
+
+  els.btnPlaceRight.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    if (appState.isHost) {
+      hostHandlePlaceTile(myClientId, 'right');
+    } else {
+      network.sendToHost({ type: 'PLACE_TILE', side: 'right' });
+    }
+  });
+
+  els.btnNewRound.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    startNewRoundAsHost();
+  });
+
+  // Panel flotante de Test (solo anfitrión)
+  els.btnTestToggle.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    els.testDrawer.hidden = !els.testDrawer.hidden;
+  });
+
+  els.btnTestClose.addEventListener('click', () => {
+    sound.playClick();
+    els.testDrawer.hidden = true;
+  });
 
   els.btnPlayPause.addEventListener('click', () => {
     sound.unlock();
@@ -1027,24 +1609,51 @@ function bindEvents() {
     sound.playClick();
     appState.room.speedMs = Number(btn.dataset.ms);
     broadcastState();
-    renderHostControls();
+    renderTestDrawer();
     if (appState.room.running) {
       scheduleNextHostTick();
     }
   });
 
-  wakeLock.onChange((active, supported) => {
-    const label = els.wakelockPill.querySelector('.awake-text');
-    if (!supported) {
-      label.textContent = 'Manual';
-      els.wakelockPill.classList.add('awake-pill-off');
-    } else if (active) {
-      label.textContent = 'Activa';
-      els.wakelockPill.classList.remove('awake-pill-off');
-    } else {
-      label.textContent = 'Espera';
-      els.wakelockPill.classList.add('awake-pill-off');
+  els.btnTestTilePlus.addEventListener('click', () => {
+    if (!appState.isHost) return;
+    sound.playTileBuild();
+    const me = appState.room.players.find((p) => p.id === myClientId);
+    if (me && addTileToPlayer(me, 'right')) {
+      broadcastState();
+      renderBoard();
     }
+  });
+
+  els.btnTestTileMinus.addEventListener('click', () => {
+    if (!appState.isHost) return;
+    sound.playClick();
+    const me = appState.room.players.find((p) => p.id === myClientId);
+    if (me && removeTileFromPlayer(me)) {
+      broadcastState();
+      renderBoard();
+    }
+  });
+
+  els.btnTestResetLives.addEventListener('click', () => {
+    if (!appState.isHost) return;
+    sound.playClick();
+    appState.room.players.forEach((p) => {
+      p.lives = INITIAL_LIVES;
+    });
+    if (appState.room.turnState === 'finished') {
+      appState.room.turnState = 'waiting_roll';
+      appState.room.winnerId = null;
+    }
+    broadcastState();
+    renderBoard();
+    showToast('Vidas restauradas a 3');
+  });
+
+  // Recalcular fila de casillas al redimensionar o girar pantalla
+  window.addEventListener('resize', updateTileSizing);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(updateTileSizing, 120);
   });
 
   window.addEventListener('beforeunload', () => {

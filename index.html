@@ -23,40 +23,54 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
 </head>
 <body>
+  <div id="rotate-overlay" class="rotate-overlay" role="dialog" aria-modal="true" aria-label="Gira el móvil">
+    <div class="wood-panel rotate-card">
+      <div class="rotate-icon-wrap" aria-hidden="true">
+        <svg class="rotate-phone-svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="20" y="10" width="24" height="44" rx="5" fill="rgba(255,227,134,0.12)" />
+          <line x1="29" y1="48" x2="35" y2="48" />
+          <path d="M52 24a18 18 0 0 1-6 22" stroke="#ffe285" />
+          <polyline points="55 18 52 25 45 23" stroke="#ffe285" />
+        </svg>
+      </div>
+      <h2 class="rotate-title">Gira el móvil en horizontal</h2>
+      <p class="rotate-desc">El Caballero se juega en apaisado para formar el círculo sobre la mesa.</p>
+    </div>
+  </div>
+
   <div id="app" class="app-shell">
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <section id="view-home" class="view view-active">
-      <div class="wood-panel home-card">
-        <div class="brand">
+      <div class="wood-panel home-landscape-card">
+        <div class="home-col-brand">
           <div class="brand-emblem">
             <div class="brand-glow"></div>
             <img src="assets/knight.png" alt="El Caballero" class="brand-knight-img" />
           </div>
           <div class="brand-ribbon">Torneo de Mesa</div>
           <h1 class="brand-title">EL CABALLERO</h1>
-          <p class="brand-subtitle">Colocad los móviles en círculo y formad un único tablero</p>
+          <p class="brand-subtitle">Tablero circular multipantalla en horizontal</p>
         </div>
 
-        <div class="field-group">
-          <label for="input-name" class="field-label">Tu nombre en la mesa</label>
-          <input
-            id="input-name"
-            class="parchment-input"
-            type="text"
-            maxlength="16"
-            placeholder="Ej. Antonio"
-            autocomplete="nickname"
-          />
-        </div>
+        <div class="home-col-form">
+          <div class="field-group">
+            <label for="input-name" class="field-label">Tu nombre en la mesa</label>
+            <input
+              id="input-name"
+              class="parchment-input"
+              type="text"
+              maxlength="16"
+              placeholder="Ej. Antonio"
+              autocomplete="nickname"
+            />
+          </div>
 
-        <div class="home-actions">
           <button id="btn-create" class="btn btn-gold btn-lg">
             <span class="btn-main-row">
               <img src="assets/icon-crown.png" alt="" class="btn-icon" />
               <span>Crear nueva sala</span>
             </span>
-            <span class="btn-sub">Serás el anfitrión del torneo</span>
           </button>
 
           <div class="wood-divider"><span>o únete con código</span></div>
@@ -74,45 +88,64 @@
             />
             <button id="btn-join" class="btn btn-emerald">Entrar</button>
           </div>
-        </div>
 
-        <p id="home-error" class="error-msg" hidden></p>
+          <p id="home-error" class="error-msg" hidden></p>
+        </div>
       </div>
     </section>
 
     <section id="view-lobby" class="view">
       <header class="wood-banner top-bar">
-        <button id="btn-lobby-leave" class="wood-chip-btn" title="Salir de la sala">
-          <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          <span>Salir</span>
-        </button>
-        <div class="conn-pill" id="lobby-conn-status">
-          <span class="conn-dot"></span>
-          <span class="conn-text">Conectando...</span>
+        <div class="top-bar-left">
+          <button id="btn-lobby-leave" class="wood-chip-btn" title="Salir de la sala">
+            <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>Salir</span>
+          </button>
+          <div class="lobby-code-inline">
+            <span class="micro-label-inline">Sala</span>
+            <strong id="lobby-room-code">ABCD</strong>
+          </div>
+        </div>
+
+        <div class="top-bar-actions">
+          <button id="btn-copy-link" class="wood-chip-btn">Copiar</button>
+          <button id="btn-open-tab" class="wood-chip-btn" title="Abrir otro jugador en nueva pestaña">+ Pestaña</button>
+          <button id="btn-toggle-qr" class="wood-chip-btn">QR</button>
+          <div class="conn-pill" id="lobby-conn-status">
+            <span class="conn-dot"></span>
+            <span class="conn-text">Conectando...</span>
+          </div>
         </div>
       </header>
 
-      <div class="lobby-content">
-        <div class="wood-panel room-header-card">
-          <span class="micro-label">Código de sala</span>
-          <div class="room-code-display" id="lobby-room-code">ABCD</div>
-          <div class="room-share-actions">
-            <button id="btn-copy-link" class="wood-chip-btn">Copiar enlace</button>
-            <button id="btn-open-tab" class="wood-chip-btn" title="Abrir otro jugador en nueva pestaña">+ Pestaña</button>
-            <button id="btn-toggle-qr" class="wood-chip-btn">Ver QR</button>
+      <div class="lobby-landscape-grid">
+        <div class="lobby-col-left">
+          <div class="seat-banner">
+            <div class="crest-shield crest-shield-lg" id="lobby-my-seat">#1</div>
+            <div class="seat-info">
+              <strong id="lobby-my-role">Tu puesto en el círculo</strong>
+              <p>Colocad los móviles en horizontal siguiendo el orden <strong>1, 2, 3...</strong> en sentido horario.</p>
+            </div>
           </div>
 
-          <div id="qr-container" class="qr-box" hidden>
+          <div id="qr-container" class="wood-panel qr-box" hidden>
             <div id="qr-canvas" class="qr-parchment"></div>
-            <span class="qr-hint">Escanea desde otros móviles para entrar directo</span>
+            <span class="qr-hint">Escanea para unirte directo</span>
           </div>
-        </div>
 
-        <div class="seat-banner">
-          <div class="crest-shield crest-shield-lg" id="lobby-my-seat">#1</div>
-          <div class="seat-info">
-            <strong id="lobby-my-role">Tu puesto en el círculo</strong>
-            <p>Colocad los móviles en orden <strong>1, 2, 3...</strong> en sentido horario sobre la mesa.</p>
+          <div class="lobby-cta-stack">
+            <button id="btn-ready" class="btn btn-emerald btn-lg">
+              <span class="btn-main-row">
+                <img src="assets/icon-horn.png" alt="" class="btn-icon" />
+                <span id="btn-ready-label">Estoy listo (activar sonido)</span>
+              </span>
+            </button>
+            <button id="btn-start-game" class="btn btn-gold btn-lg" hidden>
+              <span class="btn-main-row">
+                <img src="assets/icon-crown.png" alt="" class="btn-icon" />
+                <span>Empezar torneo</span>
+              </span>
+            </button>
           </div>
         </div>
 
@@ -124,21 +157,6 @@
           <ul id="lobby-player-list" class="player-list"></ul>
         </div>
       </div>
-
-      <footer class="lobby-footer">
-        <button id="btn-ready" class="btn btn-emerald btn-lg">
-          <span class="btn-main-row">
-            <img src="assets/icon-horn.png" alt="" class="btn-icon" />
-            <span id="btn-ready-label">Estoy listo (activar sonido)</span>
-          </span>
-        </button>
-        <button id="btn-start-game" class="btn btn-gold btn-lg" hidden>
-          <span class="btn-main-row">
-            <img src="assets/icon-crown.png" alt="" class="btn-icon" />
-            <span>Empezar torneo en la mesa</span>
-          </span>
-        </button>
-      </footer>
     </section>
 
     <section id="view-board" class="view view-board">
@@ -149,30 +167,50 @@
           </div>
           <div class="identity-meta">
             <span class="player-name-pill" id="board-player-name">Jugador</span>
-            <div class="shields-row" aria-label="Escudos de vida">
-              <img src="assets/icon-shield.png" alt="Vida" class="shield-icon" />
-              <img src="assets/icon-shield.png" alt="Vida" class="shield-icon" />
-              <img src="assets/icon-shield.png" alt="Vida" class="shield-icon" />
-            </div>
+            <div class="shields-row" id="board-lives" aria-label="Vidas restantes"></div>
           </div>
         </div>
 
-        <div class="board-status-icons">
-          <span id="wakelock-pill" class="awake-pill" title="Pantalla activa en la mesa">
-            <span class="awake-dot"></span>
-            <span class="awake-text">Activa</span>
-          </span>
-          <button id="btn-sound-toggle" class="medallion-icon-btn" title="Activar o silenciar sonido">
-            <img src="assets/icon-horn.png" alt="Sonido" class="medallion-img" />
-            <span class="mute-slash" aria-hidden="true"></span>
+        <div class="table-radar" id="table-radar" aria-label="Puestos en la mesa"></div>
+
+        <div class="board-settings-wrap">
+          <button id="btn-settings" class="medallion-icon-btn" aria-label="Ajustes" aria-expanded="false" aria-controls="settings-menu">
+            <svg class="gear-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3.4" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
           </button>
-          <button id="btn-back-lobby" class="wood-chip-btn" title="Volver al lobby">
-            Lobby
-          </button>
+
+          <div id="settings-menu" class="wood-panel settings-popover" hidden>
+            <div class="settings-title">Ajustes</div>
+
+            <button id="btn-sound-toggle" class="settings-item">
+              <span class="settings-item-left">
+                <img src="assets/icon-horn.png" alt="" class="settings-icon-img" />
+                <span>Sonido y efectos</span>
+              </span>
+              <span id="sound-status-badge" class="settings-badge settings-badge-on">ON</span>
+            </button>
+
+            <div id="lobby-exit-block">
+              <button id="btn-back-lobby" class="settings-item settings-item-danger">
+                <span class="settings-item-left">
+                  <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span id="btn-back-lobby-label">Volver al lobby</span>
+                </span>
+              </button>
+
+              <div id="lobby-confirm-box" class="confirm-box" hidden>
+                <p id="lobby-confirm-text">¿Seguro que quieres volver al lobby?</p>
+                <div class="confirm-actions">
+                  <button id="btn-confirm-cancel" class="wood-chip-btn">Cancelar</button>
+                  <button id="btn-confirm-yes" class="btn btn-crimson btn-xs">Sí, salir</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </header>
-
-      <div class="table-radar" id="table-radar" aria-label="Medallones de puestos en la mesa"></div>
 
       <main class="tiles-stage" id="tiles-stage">
         <div class="edge-chevron edge-chevron-left" aria-hidden="true">
@@ -182,56 +220,105 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
         </div>
 
-        <div id="tiles-grid" class="tiles-grid"></div>
+        <div class="tiles-lane">
+          <button id="btn-place-left" class="place-edge-btn" hidden>
+            <img src="assets/icon-rook.png" alt="" class="place-rook-icon" />
+            <span>+ Izq</span>
+          </button>
+
+          <div id="tiles-row" class="tiles-row"></div>
+
+          <button id="btn-place-right" class="place-edge-btn" hidden>
+            <img src="assets/icon-rook.png" alt="" class="place-rook-icon" />
+            <span>Der +</span>
+          </button>
+        </div>
       </main>
 
-      <div class="wood-banner local-tile-bar">
-        <div class="tile-bar-brand">
-          <img src="assets/icon-rook.png" alt="" class="tile-bar-rook" />
-          <div class="tile-bar-copy">
-            <span class="local-tile-label">Tus casillas</span>
-            <span class="board-meta" id="board-total-meta">Mesa: 1</span>
+      <footer class="turn-dock" id="turn-dock">
+        <div id="dice-tray" class="wood-banner dice-tray" hidden>
+          <div class="die-cube die-action" id="die-action">
+            <img id="die-action-img" src="assets/knight.png" alt="Dado de acción" class="die-action-img" />
+            <span id="die-action-label" class="die-mini-label">Caballo</span>
           </div>
-        </div>
-        <div class="stepper">
-          <button id="btn-tile-minus" class="stepper-btn stepper-btn-wood" aria-label="Quitar casilla">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 12h12"/></svg>
-          </button>
-          <span id="local-tile-count" class="stepper-value">1</span>
-          <button id="btn-tile-plus" class="stepper-btn stepper-btn-gold" aria-label="Añadir casilla">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <footer id="host-controls" class="wood-panel host-controls" hidden>
-        <div class="host-row">
-          <button id="btn-play-pause" class="btn btn-gold btn-sm">
-            <svg id="play-pause-svg" class="ui-svg-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span id="play-pause-label">Arrancar</span>
-          </button>
-          <button id="btn-step-once" class="btn btn-oak btn-sm" title="Avanzar un solo salto">
-            <span>Paso +1</span>
-          </button>
-          <button id="btn-reverse" class="btn btn-oak btn-sm" title="Invertir dirección">
-            <img src="assets/icon-reverse.png" alt="" class="btn-icon-sm" id="reverse-icon-img" />
-            <span id="reverse-label">Horario</span>
-          </button>
+          <div class="die-cube die-number" id="die-number" aria-label="Dado numérico"></div>
+          <div class="dice-readout">
+            <strong id="dice-headline">Tirando dados...</strong>
+            <span id="dice-subline"></span>
+          </div>
         </div>
 
-        <div class="speed-row">
-          <div class="speed-title">
-            <img src="assets/icon-gauge.png" alt="" class="speed-gauge-icon" />
-            <span class="micro-label">Ritmo</span>
+        <div id="turn-action-bar" class="turn-action-bar">
+          <button id="btn-roll-dice" class="btn btn-gold btn-roll" hidden>
+            <svg class="dice-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+              <circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" />
+              <circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+              <circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" />
+              <circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" />
+            </svg>
+            <span>Tirar dados</span>
+          </button>
+
+          <div id="turn-status-pill" class="wood-banner turn-status-pill" hidden>
+            <span id="turn-status-text">Esperando turno...</span>
           </div>
-          <div class="speed-pills" id="speed-pills">
-            <button class="speed-pill" data-ms="1100">Lento</button>
-            <button class="speed-pill speed-pill-active" data-ms="680">Normal</button>
-            <button class="speed-pill" data-ms="380">Rápido</button>
-            <button class="speed-pill" data-ms="230">Turbo</button>
-          </div>
+
+          <button id="btn-new-round" class="btn btn-gold btn-roll" hidden>
+            <img src="assets/icon-crown.png" alt="" class="btn-icon-sm" />
+            <span>Nueva partida</span>
+          </button>
         </div>
       </footer>
+
+      <div id="test-float-wrap" class="test-float-wrap" hidden>
+        <div id="test-drawer" class="wood-panel test-drawer" hidden>
+          <div class="test-drawer-head">
+            <span class="micro-label">Panel de Testeo</span>
+            <button id="btn-test-close" class="wood-chip-btn">Cerrar</button>
+          </div>
+
+          <div class="test-btn-grid">
+            <button id="btn-play-pause" class="btn btn-gold btn-xs">
+              <svg id="play-pause-svg" class="ui-svg-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span id="play-pause-label">Arrancar</span>
+            </button>
+            <button id="btn-step-once" class="btn btn-oak btn-xs">Paso +1</button>
+            <button id="btn-reverse" class="btn btn-oak btn-xs">
+              <img src="assets/icon-reverse.png" alt="" class="btn-icon-xs" id="reverse-icon-img" />
+              <span id="reverse-label">Horario</span>
+            </button>
+          </div>
+
+          <div class="test-row">
+            <div class="speed-title">
+              <img src="assets/icon-gauge.png" alt="" class="speed-gauge-icon" />
+              <span class="micro-label">Ritmo</span>
+            </div>
+            <div class="speed-pills" id="speed-pills">
+              <button class="speed-pill" data-ms="1100">Lento</button>
+              <button class="speed-pill speed-pill-active" data-ms="680">Normal</button>
+              <button class="speed-pill" data-ms="380">Rápido</button>
+              <button class="speed-pill" data-ms="230">Turbo</button>
+            </div>
+          </div>
+
+          <div class="test-row">
+            <span class="micro-label">Casillas test (<span id="test-tile-count">1</span>)</span>
+            <div class="test-mini-actions">
+              <button id="btn-test-tile-minus" class="wood-chip-btn">-1</button>
+              <button id="btn-test-tile-plus" class="wood-chip-btn">+1</button>
+              <button id="btn-test-reset-lives" class="wood-chip-btn">Vidas x3</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-test-toggle" class="test-fab" title="Abrir controles de testeo">
+          <img src="assets/icon-gauge.png" alt="" class="test-fab-icon" />
+          <span>Test</span>
+        </button>
+      </div>
     </section>
   </div>
 

@@ -20,7 +20,6 @@ class SoundEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    // Pulso silencioso para desbloquear audio en iOS Safari
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -55,7 +54,6 @@ class SoundEngine {
     return this.muted;
   }
 
-  // Sonido de casco de caballo ("clip" / "clop" alternando tono)
   playHoof(stepNumber = 0) {
     if (this.muted) return;
     if (!this.ctx) this.unlock();
@@ -65,7 +63,6 @@ class SoundEngine {
     const isEven = stepNumber % 2 === 0;
     const baseFreq = isEven ? 620 : 490;
 
-    // 1. Cuerpo amaderado del casco (oscilador corto con caída de pitch)
     const osc = this.ctx.createOscillator();
     const oscGain = this.ctx.createGain();
     osc.type = 'triangle';
@@ -81,7 +78,6 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.1);
 
-    // 2. Golpe seco en la mesa (ruido filtrado)
     if (this.noiseBuffer) {
       const noise = this.ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
@@ -101,6 +97,80 @@ class SoundEngine {
       noise.start(now);
       noise.stop(now + 0.08);
     }
+  }
+
+  playDiceRoll() {
+    if (this.muted) return;
+    if (!this.ctx) this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+
+    const offsets = [0, 0.09, 0.19, 0.31, 0.44];
+    const now = this.ctx.currentTime;
+    offsets.forEach((off, idx) => {
+      const t = now + off;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const freq = 340 + ((idx * 137) % 280);
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.045);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.22 - idx * 0.02, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.055);
+    });
+  }
+
+  playHit() {
+    if (this.muted) return;
+    if (!this.ctx) this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(195, now);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.28);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, now);
+
+    gain.gain.setValueAtTime(0.38, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.32);
+  }
+
+  playTileBuild() {
+    if (this.muted) return;
+    if (!this.ctx) this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    [520, 660].forEach((freq, i) => {
+      const t = now + i * 0.07;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.22, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    });
   }
 
   playClick() {
@@ -130,7 +200,7 @@ class SoundEngine {
       try {
         navigator.vibrate(ms);
       } catch (_) {
-        // Algunos navegadores bloquean vibración sin interacción
+        // Ignorar si está bloqueado
       }
     }
   }
