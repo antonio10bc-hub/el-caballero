@@ -71,6 +71,8 @@
           </div>
 
           <p id="home-error" class="error-msg" hidden></p>
+
+          <button id="btn-howto-home" class="retro-chip-btn howto-home-btn" type="button"><span class="howto-q">?</span> Cómo se juega</button>
         </div>
       </div>
     </section>
@@ -101,6 +103,7 @@
           <div class="seat-banner seat-banner-clean">
             <div class="seat-badge-hero" id="lobby-my-seat">#1</div>
             <strong class="seat-role-title" id="lobby-my-role">Anfitrión</strong>
+            <div id="lobby-ring" class="lobby-ring" aria-label="Orden de la mesa"></div>
           </div>
 
           <div class="retro-panel peana-picker-card">
@@ -136,6 +139,7 @@
         <div class="table-radar" id="table-radar" aria-label="Puestos en la mesa"></div>
 
         <div class="board-settings-wrap">
+          <div class="specials-counter" id="specials-counter" aria-label="Especiales en la mesa"></div>
           <button id="btn-settings" class="gear-btn" aria-label="Ajustes" aria-expanded="false" aria-controls="settings-menu">
             <svg class="gear-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
               <circle cx="12" cy="12" r="3.4" />
@@ -152,6 +156,13 @@
                 <span>Sonido y efectos</span>
               </span>
               <span id="sound-status-badge" class="settings-badge settings-badge-on">ON</span>
+            </button>
+
+            <button id="btn-howto-settings" class="settings-item" type="button">
+              <span class="settings-item-left">
+                <span class="howto-q">?</span>
+                <span>Cómo se juega</span>
+              </span>
             </button>
 
             <div class="settings-speed-block">
@@ -188,6 +199,7 @@
       </header>
 
       <main class="tiles-stage" id="tiles-stage">
+        <div class="track-lane" aria-hidden="true"><span class="track-lane-arrows"></span></div>
         <div class="edge-chevron edge-chevron-left" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"><path d="M9 6l6 6-6 6"/></svg>
         </div>
@@ -220,6 +232,8 @@
           </div>
 
           <div id="bag-stage" class="bag-stage" hidden>
+            <button id="btn-bag-info" class="bag-info-btn" type="button" aria-label="Qué fichas hay en la bolsa">i</button>
+            <div id="bag-info" class="bag-info retro-panel" hidden></div>
             <button id="bag-tap" class="bag-tap" type="button" aria-label="Sacar una ficha de la bolsa">
               <svg class="bag-svg" viewBox="0 0 120 120" aria-hidden="true">
                 <ellipse cx="60" cy="108" rx="38" ry="7" fill="rgba(120,70,30,.18)"/>
@@ -274,8 +288,9 @@
           <div id="game-over-title" class="game-over-title">¡Has ganado!</div>
           <div id="game-over-label" class="game-over-label">Ganador</div>
           <div id="game-over-winner" class="game-over-winner"></div>
+          <div id="game-over-summary" class="game-over-summary" hidden></div>
           <div class="game-over-actions">
-            <button id="btn-play-again" class="btn btn-gold">Volver a jugar</button>
+            <button id="btn-play-again" class="btn btn-gold">Revancha</button>
             <button id="btn-keep-watching" class="btn btn-gold" hidden>Seguir mirando</button>
             <div id="game-over-wait" class="game-over-wait">Esperando a que el anfitrión vuelva a jugar…</div>
             <button id="btn-game-over-leave" class="retro-chip-btn">Salir de la sala</button>
@@ -326,6 +341,16 @@
         </button>
       </div>
     </section>
+  </div>
+
+  <div id="howto" class="howto" hidden>
+    <div class="howto-card retro-panel" role="dialog" aria-modal="true" aria-label="Cómo se juega">
+      <div class="howto-head">
+        <h2>Cómo se juega</h2>
+        <button id="btn-howto-close" class="retro-chip-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="howto-grid" class="howto-grid"></div>
+    </div>
   </div>
 
   <script type="module" src="js/app.js"></script>
