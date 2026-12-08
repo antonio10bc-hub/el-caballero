@@ -91,34 +91,40 @@ const TILE_KINDS = {
     label: 'Casilla',
     article: 'la casilla',
     desc: 'Si el caballo cae aquí, su dueño pierde 1 vida.',
-    weight: 55,
+    weight: 60,
     svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="#f1c28f" stroke="#c47a45" stroke-width="2"/></svg>',
   },
   bomb: {
     label: 'Bomba',
     article: 'la bomba',
     desc: 'Si el caballo cae aquí, su dueño pierde 2 vidas.',
-    weight: 15,
+    weight: 20,
+    max: 3,
     svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#3d2a22"/><path d="M15.5 8.5l2.5-2.5" stroke="#3d2a22" stroke-width="2.6" stroke-linecap="round"/><circle cx="19.5" cy="4.5" r="2.2" fill="#f5a524"/><circle cx="8.6" cy="11.4" r="1.8" fill="#fff" opacity=".45"/></svg>',
-  },
-  teleport: {
-    label: 'Teletransporte',
-    article: 'el teletransporte',
-    desc: 'El caballo salta a una casilla al azar de otro jugador.',
-    weight: 15,
-    svg: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="10" stroke="#8f6fc4" stroke-width="2.4"/><ellipse cx="12" cy="12" rx="5.5" ry="6.5" stroke="#b49be0" stroke-width="2.4"/><ellipse cx="12" cy="12" rx="2" ry="3" fill="#8f6fc4"/></svg>',
   },
   reverse: {
     label: 'Cambio de sentido',
     article: 'el cambio de sentido',
     desc: 'El caballo da la vuelta y nadie pierde vida.',
-    weight: 15,
+    weight: 20,
+    max: 3,
     svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#5c8bcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7M10 12.5L6.5 16 10 19.5"/></svg>',
   },
 };
 
+// Las especiales se quedan en el tablero; cada tipo tiene un maximo en toda la mesa.
+// Si un tipo ya esta al maximo, no puede salir de la bolsa.
+function countTileKindsOnBoard() {
+  const counts = {};
+  buildTrack(appState.room.players).forEach((t) => {
+    counts[t.kind] = (counts[t.kind] || 0) + 1;
+  });
+  return counts;
+}
+
 function drawRandomTileKind() {
-  const entries = Object.entries(TILE_KINDS);
+  const onBoard = countTileKindsOnBoard();
+  const entries = Object.entries(TILE_KINDS).filter(([id, k]) => !k.max || (onBoard[id] || 0) < k.max);
   const total = entries.reduce((sum, [, k]) => sum + k.weight, 0);
   let r = Math.random() * total;
   for (const [id, k] of entries) {
@@ -1255,7 +1261,6 @@ const SELF_THROW_MS = 800;
 const ROLL_HOLD_MS = 2600;
 const KNIGHT_SPOTLIGHT_MS = 1900;
 const LANDING_PAUSE_MS = 2000;
-const TELEPORT_PAUSE_MS = 1100;
 
 function currentTurnPlayer() {
   return appState.room.players[appState.room.turnIndex] || null;
@@ -1428,51 +1433,22 @@ function applyTileDamage(slot, amount, effect) {
   handleKnightImpactEvent(impactMsg);
 }
 
-function consumeSpecialTile(slot) {
-  const owner = appState.room.players.find((p) => p.id === slot.playerId);
-  if (!owner) return;
-  const kinds = ensureTileKinds(owner, appState.room.players.indexOf(owner));
-  kinds[slot.tileIndex] = 'normal';
-}
-
 function resolveKnightLanding() {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
   const track = buildTrack(appState.room.players);
   const landed = track[appState.room.knightGlobalIndex];
-  let extraPause = 0;
 
   if (landed) {
     if (landed.kind === 'reverse') {
-      consumeSpecialTile(landed);
       appState.room.direction *= -1;
       applyTileDamage(landed, 0, 'reverse');
     } else if (landed.kind === 'bomb') {
-      consumeSpecialTile(landed);
       applyTileDamage(landed, 2, 'bomb');
-    } else if (landed.kind === 'teleport') {
-      consumeSpecialTile(landed);
-      applyTileDamage(landed, 0, 'teleport');
-      const others = track.filter((t) => t.playerId !== landed.playerId);
-      const pool = others.length > 0 ? others : track.filter((t) => t.globalIndex !== landed.globalIndex);
-      if (pool.length > 0) {
-        const dest = pool[Math.floor(Math.random() * pool.length)];
-        extraPause = TELEPORT_PAUSE_MS * 2;
-        broadcastState();
-        turnMoveTimer = setTimeout(() => {
-          hostMoveKnightTo(dest.globalIndex);
-          turnMoveTimer = setTimeout(() => {
-            const destSlot = buildTrack(appState.room.players)[appState.room.knightGlobalIndex];
-            if (destSlot) applyTileDamage(destSlot, 1, 'normal');
-            finishTurnAfterLanding();
-          }, TELEPORT_PAUSE_MS);
-        }, TELEPORT_PAUSE_MS);
-        return;
-      }
     } else {
       applyTileDamage(landed, 1, 'normal');
     }
   }
-  finishTurnAfterLanding(extraPause);
+  finishTurnAfterLanding();
 }
 
 function finishTurnAfterLanding() {
@@ -1742,26 +1718,6 @@ function triggerHostStep() {
   scheduleStepLanding(stepPayload);
 }
 
-function hostMoveKnightTo(globalIndex) {
-  const track = buildTrack(appState.room.players);
-  const slot = track[globalIndex];
-  if (!slot) return;
-  appState.room.knightGlobalIndex = globalIndex;
-  appState.room.stepSeq += 1;
-  const stepPayload = {
-    type: 'STEP',
-    seq: appState.room.stepSeq,
-    globalIndex: slot.globalIndex,
-    playerId: slot.playerId,
-    tileIndex: slot.tileIndex,
-    direction: appState.room.direction,
-    speedMs: appState.room.speedMs,
-    executeAt: Date.now() + LEAD_TIME_MS,
-  };
-  network.broadcast(stepPayload);
-  scheduleStepLanding(stepPayload);
-}
-
 // ==================== ANIMACIONES SINCRONIZADAS ====================
 function playDiceRollAnimation(rollEvent) {
   if (rollAnimTimer) clearTimeout(rollAnimTimer);
@@ -1803,10 +1759,6 @@ function handleKnightImpactEvent(impactMsg) {
     sound.playTileBuild();
     flash('tile-fx-reverse');
     showToast('¡Cambio de sentido! El caballo da la vuelta');
-  } else if (effect === 'teleport') {
-    sound.playDiceRoll();
-    flash('tile-fx-teleport');
-    showToast('¡Teletransporte! El caballo salta a otro jugador...');
   } else {
     sound.playHit();
     if (isMine) sound.vibrate(effect === 'bomb' ? [120, 60, 160] : 90);

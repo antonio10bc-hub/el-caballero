@@ -2223,7 +2223,6 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .drawn-bomb { box-shadow: 0 9px 0 #c86a5a, 0 0 0 4px #f49189, 0 18px 30px rgba(120, 70, 30, 0.28); }
-.drawn-teleport { box-shadow: 0 9px 0 #8f6fc4, 0 0 0 4px #cfb8ec, 0 18px 30px rgba(120, 70, 30, 0.28); }
 .drawn-reverse { box-shadow: 0 9px 0 #5c8bcf, 0 0 0 4px #a9c9f2, 0 18px 30px rgba(120, 70, 30, 0.28); }
 
 .target-tile {
@@ -2279,12 +2278,10 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .tile-kind-bomb { outline: 3px solid #f49189; outline-offset: -3px; }
-.tile-kind-teleport { outline: 3px solid #bea0e6; outline-offset: -3px; }
 .tile-kind-reverse { outline: 3px solid #8fb8ee; outline-offset: -3px; }
 
 .tile-fx-boom { animation: fx-boom 0.7s ease-out; }
 .tile-fx-reverse { animation: fx-reverse 0.8s ease-in-out; }
-.tile-fx-teleport { animation: fx-teleport 0.9s ease-in-out; }
 
 @keyframes fx-boom {
   0% { transform: scale(1); filter: brightness(1); }
@@ -2298,11 +2295,6 @@ body.rotate-bypassed .rotate-overlay {
   50% { transform: rotateY(180deg); box-shadow: 0 0 0 10px rgba(143, 184, 238, 0.6); }
 }
 
-@keyframes fx-teleport {
-  0% { transform: scale(1); }
-  40% { transform: scale(0.6) rotate(180deg); opacity: 0.4; box-shadow: 0 0 0 16px rgba(190, 160, 230, 0.6); }
-  100% { transform: scale(1) rotate(360deg); opacity: 1; }
-}
 
 /* Fichas en vuelo y estallido con icono */
 .fly-tile svg {
