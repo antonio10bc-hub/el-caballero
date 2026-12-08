@@ -2766,7 +2766,7 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 
 /* ==================== ENTENDER EL JUEGO: APERTURA, CARRIL, AYUDAS Y RESUMEN ==================== */
 /* Ruleta de apertura: bordes amarillos */
-.edge-flash-yellow { box-shadow: inset 0 0 0 14px #ffe48f, inset 0 0 130px 55px rgba(255, 228, 140, 0.9), inset 0 0 40px 10px rgba(255, 240, 190, 0.9); }
+.edge-flash-yellow { box-shadow: inset 0 0 0 5px #f6cd55, inset 0 0 0 28px #ffe48f, inset 0 0 18px 30px rgba(255, 228, 140, 0.95), inset 0 0 130px 60px rgba(255, 228, 140, 0.8); }
 .edge-flash-yellow.edge-flash-step-on { animation-duration: 0.9s; }
 .edge-flash-yellow.edge-flash-strong { animation: edge-flash-final 2.2s ease-out forwards; }
 @keyframes edge-flash-final {
