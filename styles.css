@@ -2620,3 +2620,22 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .lobby-start-center .btn-start-hero { min-width: 0; padding: 8px 26px; font-size: 1.05rem; transform: rotate(-1deg); }
 .lobby-start-center .lobby-wait-hint { white-space: nowrap; }
 .lobby-start-center .lobby-wait-hint { background: #fff3c4 !important; border: none !important; border-radius: 3px !important; box-shadow: 2px 3px 0 rgba(90,60,30,.25); transform: rotate(1deg); color: #5a4030 !important; font-size: 0.95rem; }
+
+/* Selector de destino: fila "Tu" y fila "Los demas" bien separadas */
+.target-list { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+.target-row { display: flex; align-items: center; gap: 14px; padding: 8px 16px 10px; background: #fffdf7; border-radius: 3px; box-shadow: 2px 3px 0 rgba(90,60,30,.22); }
+.target-row-me { background: #fff3c4; transform: rotate(-0.6deg); align-self: center; }
+.target-row-others { transform: rotate(0.4deg); }
+.target-row-label { flex: none; min-width: 84px; font-family: 'Gochi Hand', system-ui, sans-serif; font-size: 1.35rem; color: #c2512f; text-align: right; }
+.target-row-btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.target-row-me .target-btn { flex-direction: row; gap: 10px; padding: 8px 18px; }
+.target-row-me .target-btn .target-name { font-size: 1.15rem; }
+.target-picker { display: grid !important; grid-template-columns: auto auto; grid-template-areas: "tile title" "list list"; justify-content: center; align-items: center; column-gap: 14px; row-gap: 12px; }
+.target-tile { grid-area: tile; padding: 4px 12px 4px 6px; }
+.target-title { grid-area: title; font-size: clamp(1.2rem, 6vh, 1.6rem) !important; }
+.target-list { grid-area: list; }
+.target-row { padding: 6px 14px 8px; }
+.target-row-label { text-transform: none; min-width: 96px; }
+.target-row .target-btn { flex-direction: row; gap: 10px; padding: 7px 16px 7px 8px; min-width: 0; }
+.target-row .target-badge { width: 38px; height: 38px; font-size: 1.2rem; border-radius: 10px; }
+.target-row .target-name { font-size: 1.1rem; }

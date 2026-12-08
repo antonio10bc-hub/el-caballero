@@ -2501,7 +2501,23 @@ function renderTurnStage() {
   els.targetTile.className = `target-tile drawn-${kind}`;
   els.targetTitle.textContent = `¿Para quién es ${k.article}?`;
   els.targetList.innerHTML = '';
-  getTargetCandidates().forEach((p) => {
+  // Dos filas bien separadas: yo / el resto de jugadores
+  const makeRow = (cls, label) => {
+    const row = document.createElement('div');
+    row.className = `target-row ${cls}`;
+    const tag = document.createElement('span');
+    tag.className = 'target-row-label';
+    tag.textContent = label;
+    const btns = document.createElement('div');
+    btns.className = 'target-row-btns';
+    row.append(tag, btns);
+    els.targetList.appendChild(row);
+    return btns;
+  };
+  const candidates = getTargetCandidates();
+  const meRow = candidates.some((p) => p.id === myClientId) ? makeRow('target-row-me', 'Tú') : null;
+  const othersRow = candidates.some((p) => p.id !== myClientId) ? makeRow('target-row-others', 'Los demás') : null;
+  candidates.forEach((p) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `target-btn${p.id === myClientId ? ' target-btn-me' : ''}`;
@@ -2530,7 +2546,7 @@ function renderTurnStage() {
         network.sendToHost({ type: 'SEND_TILES', targetId: p.id });
       }
     });
-    els.targetList.appendChild(btn);
+    (p.id === myClientId ? meRow : othersRow).appendChild(btn);
   });
 }
 
