@@ -1,6 +1,13 @@
 import { sound } from './audio.js';
 import { wakeLock } from './wakeLock.js';
 import { RoomNetwork } from './network.js';
+import {
+  ANIMALS,
+  getAnimalLabel,
+  renderLowPolyPeana,
+  createImpactParticles,
+  stepParticles,
+} from './lowpoly3d.js';
 
 // ==================== CONSTANTES ====================
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -11,7 +18,6 @@ const LEAD_TIME_MS = 135;
 const MIN_TILES = 1;
 const MAX_TILES = 12;
 
-// Posiciones de puntos en matriz 3x3 para cada cara del dado (1 al 6)
 const DIE_PIP_MAP = {
   1: [4],
   2: [0, 8],
@@ -20,6 +26,33 @@ const DIE_PIP_MAP = {
   5: [0, 2, 4, 6, 8],
   6: [0, 2, 3, 5, 6, 8],
 };
+
+const SHIELD_SVG = `
+  <svg viewBox="0 0 24 24" class="shield-svg" aria-hidden="true">
+    <polygon points="12,2 21,5 19,14 12,22 5,14 3,5" fill="#d94b38" stroke="#fae5c3" stroke-width="1.8" stroke-linejoin="miter"/>
+    <polygon points="12,3.5 19.2,6 17.6,13.5 12,20" fill="#a82c20"/>
+    <polygon points="12,3.5 4.8,6 6.4,13.5 12,20" fill="#e8624d"/>
+  </svg>
+`;
+
+const CROWN_SVG = `
+  <svg viewBox="0 0 24 24" class="host-crown-svg" fill="currentColor" aria-hidden="true">
+    <polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/>
+  </svg>
+`;
+
+const DIE_ANIMAL_SVG = `
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <polygon points="4,20 20,20 18,16 6,16"/>
+    <polygon points="7,16 8,8 5,8 7,4 14,3 17,6 16,16"/>
+  </svg>
+`;
+
+const DIE_TILE_SVG = `
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M4 4h4v3h2V4h4v3h2V4h4v6l-2 2v8H6v-8l-2-2V4z"/>
+  </svg>
+`;
 
 // ==================== IDENTIDAD Y UTILIDADES ====================
 function getOrCreateClientId() {
@@ -49,7 +82,7 @@ function ensureTileColors(player, seatIndex) {
   if (Array.isArray(player.tileColors) && player.tileColors.length > 0) {
     return player.tileColors;
   }
-  const first = seatIndex % 2 === 0 ? 'ivory' : 'emerald';
+  const first = seatIndex % 2 === 0 ? 'sand' : 'terracotta';
   player.tileColors = [first];
   return player.tileColors;
 }
@@ -80,12 +113,14 @@ const appState = {
   isHost: false,
   roomCode: '',
   myName: '',
+  preferredAnimal: localStorage.getItem('ec_animal') || 'horse',
   connected: false,
   joinedConfirmed: false,
   clockOffsetMs: 0,
   bestRttMs: Infinity,
   room: {
     phase: 'lobby',
+    animal: 'horse',
     players: [],
     running: false,
     direction: 1,
@@ -101,10 +136,15 @@ const appState = {
   lastRenderedSeq: -1,
 };
 
+// Estado de animacion 3D en vivo
+let boardPeanaCanvas = null;
+let peanaHopStart = 0;
+let peanaParticles = [];
+let rafId = null;
+
 let hostLoopTimer = null;
 let turnMoveTimer = null;
 let rollAnimTimer = null;
-let diceHideTimer = null;
 let joinRetryTimer = null;
 let joinTimeoutTimer = null;
 let pingIntervalTimer = null;
@@ -121,6 +161,8 @@ const els = {
     lobby: $('view-lobby'),
     board: $('view-board'),
   },
+  homeCanvas: $('home-3d-canvas'),
+  homeAnimalPills: $('home-animal-pills'),
   inputName: $('input-name'),
   inputCode: $('input-code'),
   btnCreate: $('btn-create'),
@@ -136,6 +178,9 @@ const els = {
   qrCanvas: $('qr-canvas'),
   lobbyMySeat: $('lobby-my-seat'),
   lobbyMyRole: $('lobby-my-role'),
+  lobbyCanvas: $('lobby-3d-canvas'),
+  lobbyAnimalName: $('lobby-animal-name'),
+  lobbyAnimalPills: $('lobby-animal-pills'),
   lobbyPlayerCount: $('lobby-player-count'),
   lobbyReorderHint: $('lobby-reorder-hint'),
   lobbyPlayerList: $('lobby-player-list'),
@@ -150,6 +195,7 @@ const els = {
   settingsMenu: $('settings-menu'),
   btnSoundToggle: $('btn-sound-toggle'),
   soundStatusBadge: $('sound-status-badge'),
+  settingsAnimalPills: $('settings-animal-pills'),
   btnBackLobby: $('btn-back-lobby'),
   btnBackLobbyLabel: $('btn-back-lobby-label'),
   lobbyConfirmBox: $('lobby-confirm-box'),
@@ -162,7 +208,7 @@ const els = {
   btnPlaceRight: $('btn-place-right'),
   diceTray: $('dice-tray'),
   dieAction: $('die-action'),
-  dieActionImg: $('die-action-img'),
+  dieActionIcon: $('die-action-icon'),
   dieActionLabel: $('die-action-label'),
   dieNumber: $('die-number'),
   diceHeadline: $('dice-headline'),
@@ -180,15 +226,96 @@ const els = {
   playPauseLabel: $('play-pause-label'),
   btnStepOnce: $('btn-step-once'),
   btnReverse: $('btn-reverse'),
-  reverseIconImg: $('reverse-icon-img'),
   reverseLabel: $('reverse-label'),
   speedPills: $('speed-pills'),
   testTileCount: $('test-tile-count'),
   btnTestTileMinus: $('btn-test-tile-minus'),
   btnTestTilePlus: $('btn-test-tile-plus'),
   btnTestResetLives: $('btn-test-reset-lives'),
-  knightTemplate: $('knight-template'),
 };
+
+// ==================== BUCLE 3D EN TIEMPO REAL ====================
+function start3DLoop() {
+  if (rafId) return;
+  const loop = (now) => {
+    const angle = now * 0.0012;
+    if (appState.view === 'home') {
+      renderLowPolyPeana(els.homeCanvas, appState.preferredAnimal, angle, 1, null);
+    } else if (appState.view === 'lobby') {
+      renderLowPolyPeana(els.lobbyCanvas, appState.room.animal || 'horse', angle, 1, null);
+    } else if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
+      const hopElapsed = now - peanaHopStart;
+      const hopProgress = Math.min(1, hopElapsed / 340);
+      if (peanaParticles.length > 0) {
+        const stillAlive = stepParticles(peanaParticles);
+        if (!stillAlive) peanaParticles = [];
+      }
+      const dirSign = appState.room.direction === -1 ? -1 : 1;
+      renderLowPolyPeana(
+        boardPeanaCanvas,
+        appState.room.animal || 'horse',
+        angle * dirSign,
+        hopProgress,
+        peanaParticles
+      );
+    }
+    rafId = requestAnimationFrame(loop);
+  };
+  rafId = requestAnimationFrame(loop);
+}
+
+function mountPeanaOnCard(card, triggerHop = false) {
+  const existing = card.querySelector('.peana-3d-canvas');
+  if (existing) existing.remove();
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'peana-3d-canvas';
+  canvas.width = 160;
+  canvas.height = 160;
+  card.appendChild(canvas);
+  boardPeanaCanvas = canvas;
+
+  if (triggerHop) {
+    peanaHopStart = performance.now();
+    peanaParticles = createImpactParticles(canvas.width, canvas.height);
+  }
+}
+
+// ==================== SELECTORES DE ANIMAL ====================
+function renderAnimalPills(container, currentId, onPick) {
+  container.innerHTML = '';
+  ANIMALS.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `animal-pill ${item.id === currentId ? 'animal-pill-active' : ''}`;
+    btn.textContent = item.label;
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playClick();
+      onPick(item.id);
+    });
+    container.appendChild(btn);
+  });
+}
+
+function selectRoomAnimal(animalId) {
+  appState.preferredAnimal = animalId;
+  localStorage.setItem('ec_animal', animalId);
+
+  if (appState.view === 'home') {
+    renderAnimalPills(els.homeAnimalPills, animalId, selectRoomAnimal);
+    return;
+  }
+
+  if (appState.isHost) {
+    appState.room.animal = animalId;
+    broadcastState();
+    renderCurrentView();
+    showToast(`Peana cambiada a ${getAnimalLabel(animalId)}`);
+  } else {
+    network.sendToHost({ type: 'SET_ANIMAL', animal: animalId });
+  }
+}
 
 // ==================== UTILIDADES UI ====================
 function showToast(message) {
@@ -265,10 +392,10 @@ function renderDieNumberFace(value) {
 
 function renderDieActionFace(face) {
   if (face === 'knight') {
-    els.dieActionImg.src = 'assets/knight.png';
-    els.dieActionLabel.textContent = 'Caballo';
+    els.dieActionIcon.innerHTML = DIE_ANIMAL_SVG;
+    els.dieActionLabel.textContent = getAnimalLabel(appState.room.animal);
   } else {
-    els.dieActionImg.src = 'assets/icon-rook.png';
+    els.dieActionIcon.innerHTML = DIE_TILE_SVG;
     els.dieActionLabel.textContent = 'Casilla';
   }
 }
@@ -293,10 +420,6 @@ function stopTurnTimers() {
   if (rollAnimTimer) {
     clearInterval(rollAnimTimer);
     rollAnimTimer = null;
-  }
-  if (diceHideTimer) {
-    clearTimeout(diceHideTimer);
-    diceHideTimer = null;
   }
 }
 
@@ -328,7 +451,6 @@ function updateTileSizing() {
   const gap = count > 6 ? 6 : 10;
   els.tilesRow.style.gap = `${gap}px`;
 
-  // Tamaño contenido para que 1 casilla no sea enorme y muchas quepan en 1 fila
   const maxSquare = Math.min(124, Math.floor(availHeight * 0.72));
   const fitByWidth = Math.floor((availWidth - gap * (count - 1)) / count);
   const size = Math.max(42, Math.min(maxSquare, fitByWidth));
@@ -336,7 +458,6 @@ function updateTileSizing() {
   cards.forEach((card) => {
     card.style.width = `${size}px`;
     card.style.height = `${size}px`;
-    card.style.borderRadius = `${Math.max(10, Math.round(size * 0.16))}px`;
   });
 }
 
@@ -356,7 +477,7 @@ function makePlayerRecord(id, name, isHost, seatIdx) {
   return {
     id,
     name: (name || 'Jugador').slice(0, 16),
-    tileColors: [seatIdx % 2 === 0 ? 'ivory' : 'emerald'],
+    tileColors: [seatIdx % 2 === 0 ? 'sand' : 'terracotta'],
     lives: INITIAL_LIVES,
     ready: isHost,
     isHost,
@@ -380,6 +501,7 @@ function createRoom() {
 
   appState.room = {
     phase: 'lobby',
+    animal: appState.preferredAnimal || 'horse',
     players: [makePlayerRecord(myClientId, appState.myName, true, 0)],
     running: false,
     direction: 1,
@@ -419,6 +541,7 @@ function joinRoom() {
   appState.lastRenderedSeq = -1;
   appState.room = {
     phase: 'lobby',
+    animal: 'horse',
     players: [],
     running: false,
     direction: 1,
@@ -449,10 +572,12 @@ function leaveRoom(reasonToast = '') {
   network.disconnect();
   wakeLock.disable();
   closeSettingsMenu();
+  boardPeanaCanvas = null;
   appState.connected = false;
   appState.joinedConfirmed = false;
   appState.activeKnight = null;
   switchView('home');
+  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectRoomAnimal);
   if (reasonToast) showToast(reasonToast);
 }
 
@@ -555,6 +680,16 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'SET_ANIMAL': {
+      if (ANIMALS.some((a) => a.id === msg.animal)) {
+        appState.room.animal = msg.animal;
+        broadcastState();
+        renderCurrentView();
+        showToast(`Peana cambiada a ${getAnimalLabel(msg.animal)}`);
+      }
+      break;
+    }
+
     case 'ROLL_DICE': {
       hostHandleRollDice(msg.from);
       break;
@@ -596,6 +731,7 @@ function handleClientMessage(msg) {
     case 'STATE': {
       if (!msg.room) return;
       appState.room = msg.room;
+      if (!appState.room.animal) appState.room.animal = 'horse';
       const amInRoom = appState.room.players.some((p) => p.id === myClientId);
 
       if (amInRoom && !appState.joinedConfirmed) {
@@ -614,6 +750,7 @@ function handleClientMessage(msg) {
         clearPendingSteps();
         stopTurnTimers();
         appState.activeKnight = null;
+        boardPeanaCanvas = null;
         switchView('lobby');
       }
 
@@ -725,7 +862,7 @@ function startNewRoundAsHost() {
 
   appState.room.players.forEach((p, idx) => {
     p.lives = INITIAL_LIVES;
-    p.tileColors = [idx % 2 === 0 ? 'ivory' : 'emerald'];
+    p.tileColors = [idx % 2 === 0 ? 'sand' : 'terracotta'];
   });
 
   appState.room.phase = 'playing';
@@ -772,6 +909,7 @@ function returnToLobby() {
   stopHostLoop();
   stopTurnTimers();
   clearPendingSteps();
+  boardPeanaCanvas = null;
   appState.room.phase = 'lobby';
   appState.room.running = false;
   appState.room.turnState = 'waiting_roll';
@@ -793,7 +931,6 @@ function reorderPlayer(index, delta) {
   renderLobby();
 }
 
-// Tirada autoritativa de los 2 dados (Dado 1: 2 Caballo / 4 Casilla, Dado 2: 1..6)
 function hostHandleRollDice(requesterId) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
   if (appState.room.turnState !== 'waiting_roll') return;
@@ -801,7 +938,6 @@ function hostHandleRollDice(requesterId) {
   const currentPlayer = appState.room.players[appState.room.turnIndex];
   if (!currentPlayer || currentPlayer.id !== requesterId) return;
 
-  // Si estaba activo el trote automático del menú Test, lo pausamos
   if (appState.room.running) {
     appState.room.running = false;
     stopHostLoop();
@@ -831,7 +967,6 @@ function hostHandleRollDice(requesterId) {
   network.broadcast(rollEvent);
   playDiceRollAnimation(rollEvent);
 
-  // Tras 950ms de animación de dados, ejecutamos el resultado
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing') return;
     if (actionFace === 'knight') {
@@ -851,7 +986,6 @@ function runKnightHopSequence(remainingSteps) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
 
   if (remainingSteps <= 0) {
-    // El caballo terminó su recorrido: aplicar impacto de vida
     const track = buildTrack(appState.room.players);
     const landed = track[appState.room.knightGlobalIndex];
     if (landed) {
@@ -870,7 +1004,6 @@ function runKnightHopSequence(remainingSteps) {
       }
     }
 
-    // Comprobar si hay ganador (en partidas de 2 o más jugadores)
     const alivePlayers = appState.room.players.filter((p) => p.lives > 0);
     if (appState.room.players.length > 1 && alivePlayers.length <= 1) {
       appState.room.turnState = 'finished';
@@ -880,7 +1013,6 @@ function runKnightHopSequence(remainingSteps) {
       return;
     }
 
-    // Pasar al siguiente turno tras una pausa breve para leer el impacto
     turnMoveTimer = setTimeout(() => {
       if (appState.room.phase !== 'playing') return;
       appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
@@ -927,26 +1059,24 @@ function addTileToPlayer(player, side = 'right') {
   const colors = ensureTileColors(player, seatIdx);
   if (colors.length >= MAX_TILES) return false;
 
-  // Calcular índice global inicial de este jugador antes de insertar
   let playerStartGlobal = 0;
   for (let i = 0; i < seatIdx; i++) {
     playerStartGlobal += ensureTileColors(appState.room.players[i], i).length;
   }
 
   if (side === 'left') {
-    const nextColor = colors[0] === 'ivory' ? 'emerald' : 'ivory';
+    const nextColor = colors[0] === 'sand' ? 'terracotta' : 'sand';
     colors.unshift(nextColor);
-    // Desplazar índice del caballo si estaba en o después de este jugador para no moverlo de casilla
     if (appState.room.knightGlobalIndex >= playerStartGlobal) {
       appState.room.knightGlobalIndex += 1;
       if (appState.activeKnight && appState.activeKnight.playerId === player.id) {
         appState.activeKnight.tileIndex += 1;
+        appState.activeKnight.globalIndex = appState.room.knightGlobalIndex;
       }
     }
   } else {
-    const nextColor = colors[colors.length - 1] === 'ivory' ? 'emerald' : 'ivory';
+    const nextColor = colors[colors.length - 1] === 'sand' ? 'terracotta' : 'sand';
     colors.push(nextColor);
-    // Si el caballo estaba en un jugador posterior, desplazar su índice global
     const playerEndBefore = playerStartGlobal + colors.length - 1;
     if (appState.room.knightGlobalIndex >= playerEndBefore) {
       appState.room.knightGlobalIndex += 1;
@@ -964,7 +1094,7 @@ function removeTileFromPlayer(player) {
   return true;
 }
 
-// ==================== CONTROLES DE TESTEO DEL ANFITRIÓN ====================
+// ==================== CONTROLES DE TESTEO ====================
 function setHostRunning(running) {
   if (!appState.isHost) return;
   appState.room.running = running;
@@ -1022,7 +1152,6 @@ function triggerHostStep() {
 // ==================== ANIMACIONES SINCRONIZADAS ====================
 function playDiceRollAnimation(rollEvent) {
   if (rollAnimTimer) clearInterval(rollAnimTimer);
-  if (diceHideTimer) clearTimeout(diceHideTimer);
 
   els.diceTray.hidden = false;
   els.dieAction.classList.add('die-rolling');
@@ -1049,8 +1178,9 @@ function playDiceRollAnimation(rollEvent) {
     renderDieActionFace(rollEvent.actionFace);
     renderDieNumberFace(rollEvent.numberValue);
 
+    const animalName = getAnimalLabel(appState.room.animal);
     if (rollEvent.actionFace === 'knight') {
-      els.diceHeadline.textContent = `Caballo · Avanza ${rollEvent.numberValue}`;
+      els.diceHeadline.textContent = `${animalName} · Avanza ${rollEvent.numberValue}`;
       els.diceSubline.textContent = 'Cuidado donde aterriza';
     } else {
       els.diceHeadline.textContent = `Casilla · Dado ${rollEvent.numberValue}`;
@@ -1119,20 +1249,18 @@ function applyKnightLandingVisuals() {
     node.classList.toggle('radar-medallion-active', node.dataset.playerId === knight.playerId);
   });
 
+  boardPeanaCanvas = null;
   const tileCards = els.tilesRow.querySelectorAll('.tile-card');
   tileCards.forEach((card) => {
     const idx = Number(card.dataset.tileIndex);
-    const shouldHaveKnight = isOnMyPhone && idx === knight.tileIndex;
+    const shouldHavePeana = isOnMyPhone && idx === knight.tileIndex;
 
-    const existingPiece = card.querySelector('.knight-piece');
-    if (existingPiece) existingPiece.remove();
+    const existing = card.querySelector('.peana-3d-canvas');
+    if (existing) existing.remove();
 
-    if (shouldHaveKnight) {
-      card.classList.remove('tile-active');
-      void card.offsetWidth;
+    if (shouldHavePeana) {
       card.classList.add('tile-active');
-      const pieceFrag = els.knightTemplate.content.cloneNode(true);
-      card.appendChild(pieceFrag);
+      mountPeanaOnCard(card, true);
     } else {
       card.classList.remove('tile-active');
     }
@@ -1154,11 +1282,15 @@ function renderLobby() {
   const players = appState.room.players;
   const myIndex = players.findIndex((p) => p.id === myClientId);
   const me = myIndex >= 0 ? players[myIndex] : null;
+  const currentAnimal = appState.room.animal || 'horse';
 
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.lobbyMyRole.textContent = appState.isHost
     ? 'Anfitrión · Tu puesto en el círculo'
     : 'Tu puesto en el círculo';
+
+  els.lobbyAnimalName.textContent = getAnimalLabel(currentAnimal);
+  renderAnimalPills(els.lobbyAnimalPills, currentAnimal, selectRoomAnimal);
 
   els.lobbyPlayerCount.textContent = String(players.length);
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
@@ -1187,11 +1319,7 @@ function renderLobby() {
       const nameEl = document.createElement('div');
       nameEl.className = 'player-name';
       if (p.isHost) {
-        const crown = document.createElement('img');
-        crown.src = 'assets/icon-crown.png';
-        crown.alt = '';
-        crown.className = 'host-crown-mini';
-        nameEl.appendChild(crown);
+        nameEl.insertAdjacentHTML('beforeend', CROWN_SVG);
       }
       const nameSpan = document.createElement('span');
       nameSpan.textContent = p.name + (p.id === myClientId ? ' (tú)' : '');
@@ -1216,14 +1344,14 @@ function renderLobby() {
         const upBtn = document.createElement('button');
         upBtn.className = 'reorder-btn';
         upBtn.setAttribute('aria-label', 'Subir puesto');
-        upBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>';
+        upBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M18 15l-6-6-6 6"/></svg>';
         upBtn.disabled = idx === 0;
         upBtn.addEventListener('click', () => reorderPlayer(idx, -1));
 
         const downBtn = document.createElement('button');
         downBtn.className = 'reorder-btn';
         downBtn.setAttribute('aria-label', 'Bajar puesto');
-        downBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+        downBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M6 9l6 6 6-6"/></svg>';
         downBtn.disabled = idx === players.length - 1;
         downBtn.addEventListener('click', () => reorderPlayer(idx, 1));
 
@@ -1239,7 +1367,7 @@ function renderLobby() {
   els.btnReady.classList.toggle('btn-ready-done', isReady);
   els.btnReadyLabel.textContent = isReady
     ? 'Listo · Sonido activo'
-    : 'Estoy listo (activar sonido)';
+    : 'Estoy listo (sonido)';
 
   els.btnStartGame.hidden = !appState.isHost;
   els.btnStartGame.disabled = players.length === 0;
@@ -1251,33 +1379,36 @@ function renderBoard() {
   const me =
     myIndex >= 0
       ? players[myIndex]
-      : { tileColors: ['ivory'], lives: INITIAL_LIVES, name: appState.myName };
+      : { tileColors: ['sand'], lives: INITIAL_LIVES, name: appState.myName };
   const myColors = ensureTileColors(me, Math.max(0, myIndex));
   const track = buildTrack(players);
   const turnPlayer = players[appState.room.turnIndex] || null;
   const isMyTurn = Boolean(turnPlayer && turnPlayer.id === myClientId);
+  const currentAnimal = appState.room.animal || 'horse';
 
-  // HUD Izquierda: puesto, nombre y vidas reales
+  // HUD Izquierda: puesto, nombre y 3 vidas facetadas
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.boardPlayerName.textContent = me.name;
 
   els.boardLives.innerHTML = '';
   const currentLives = typeof me.lives === 'number' ? me.lives : INITIAL_LIVES;
   for (let i = 0; i < INITIAL_LIVES; i++) {
-    const img = document.createElement('img');
-    img.src = 'assets/icon-shield.png';
-    img.alt = i < currentLives ? 'Vida activa' : 'Vida perdida';
-    img.className = `shield-icon ${i >= currentLives ? 'shield-lost' : ''}`;
-    els.boardLives.appendChild(img);
+    const wrap = document.createElement('span');
+    wrap.innerHTML = SHIELD_SVG;
+    const svg = wrap.firstElementChild;
+    if (i >= currentLives) svg.classList.add('shield-lost');
+    els.boardLives.appendChild(svg);
   }
 
-  // Etiqueta de salida dentro de Ajustes
+  // Selector de animal dentro de Ajustes
+  renderAnimalPills(els.settingsAnimalPills, currentAnimal, selectRoomAnimal);
+
   els.btnBackLobbyLabel.textContent = appState.isHost ? 'Volver al lobby' : 'Salir de la sala';
   els.lobbyConfirmText.textContent = appState.isHost
     ? '¿Seguro que quieres volver al lobby con toda la mesa?'
     : '¿Seguro que quieres salir de la partida?';
 
-  // Medallones compactos de la mesa en el centro de la barra superior
+  // Medallones de la mesa
   els.tableRadar.innerHTML = '';
   players.forEach((p, idx) => {
     const pColors = ensureTileColors(p, idx);
@@ -1304,18 +1435,18 @@ function renderBoard() {
     els.tableRadar.appendChild(node);
   });
 
-  // Calcular posición global de mis casillas
   let myGlobalStart = 0;
   for (let i = 0; i < myIndex; i++) {
     myGlobalStart += ensureTileColors(players[i], i).length;
   }
 
-  // Renderizar fila única horizontal centrada
+  boardPeanaCanvas = null;
   els.tilesRow.innerHTML = '';
   myColors.forEach((color, t) => {
     const globalPos = myGlobalStart + t;
     const card = document.createElement('div');
-    card.className = `tile-card ${color === 'ivory' ? 'tile-ivory' : 'tile-emerald'}`;
+    const tileClass = color === 'terracotta' || color === 'emerald' ? 'tile-terracotta' : 'tile-sand';
+    card.className = `tile-card ${tileClass}`;
     card.dataset.tileIndex = String(t);
 
     const globalBadge = document.createElement('span');
@@ -1326,7 +1457,6 @@ function renderBoard() {
     els.tilesRow.appendChild(card);
   });
 
-  // Botones para añadir casilla a izquierda o derecha cuando te salió Casilla
   const showPlacement = isMyTurn && appState.room.turnState === 'placing_tile';
   els.btnPlaceLeft.hidden = !showPlacement;
   els.btnPlaceRight.hidden = !showPlacement;
@@ -1342,24 +1472,20 @@ function renderBoard() {
       );
       if (targetCard) {
         targetCard.classList.add('tile-active');
-        targetCard.appendChild(els.knightTemplate.content.cloneNode(true));
+        mountPeanaOnCard(targetCard, false);
       }
     }
   }
 
-  // Barra inferior de turnos y dados
   renderTurnDock(turnPlayer, isMyTurn);
-
-  // Panel flotante de Test (solo anfitrión)
   renderTestDrawer();
-
-  // Ajustar tamaño compacto de las casillas a la fila única horizontal
   requestAnimationFrame(updateTileSizing);
 }
 
 function renderTurnDock(turnPlayer, isMyTurn) {
   const state = appState.room.turnState;
   const roll = appState.room.lastRoll;
+  const animalName = getAnimalLabel(appState.room.animal);
 
   els.btnRollDice.hidden = true;
   els.turnStatusPill.hidden = true;
@@ -1394,7 +1520,7 @@ function renderTurnDock(turnPlayer, isMyTurn) {
         renderDieActionFace(roll.actionFace);
         renderDieNumberFace(roll.numberValue);
         if (roll.actionFace === 'knight') {
-          els.diceHeadline.textContent = `Caballo · Avanza ${roll.numberValue}`;
+          els.diceHeadline.textContent = `${animalName} · Avanza ${roll.numberValue}`;
           els.diceSubline.textContent = 'Saltando por la mesa...';
         } else {
           els.diceHeadline.textContent = `Casilla · Dado ${roll.numberValue}`;
@@ -1419,12 +1545,11 @@ function renderTestDrawer() {
 
   els.playPauseLabel.textContent = appState.room.running ? 'Pausar' : 'Arrancar';
   els.playPauseSvg.innerHTML = appState.room.running
-    ? '<rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/>'
+    ? '<rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/>'
     : '<polygon points="6 4 20 12 6 20 6 4"/>';
 
   els.btnStepOnce.disabled = appState.room.running;
   els.reverseLabel.textContent = appState.room.direction === 1 ? 'Horario' : 'Inverso';
-  els.reverseIconImg.style.transform = appState.room.direction === 1 ? 'scaleX(1)' : 'scaleX(-1)';
 
   els.speedPills.querySelectorAll('.speed-pill').forEach((btn) => {
     btn.classList.toggle('speed-pill-active', Number(btn.dataset.ms) === appState.room.speedMs);
@@ -1433,7 +1558,6 @@ function renderTestDrawer() {
 
 // ==================== EVENTOS DE USUARIO ====================
 function bindEvents() {
-  // Home
   els.btnCreate.addEventListener('click', createRoom);
   els.btnJoin.addEventListener('click', joinRoom);
   els.inputCode.addEventListener('input', () => {
@@ -1444,7 +1568,6 @@ function bindEvents() {
     if (e.key === 'Enter') joinRoom();
   });
 
-  // Lobby
   els.btnLobbyLeave.addEventListener('click', () => leaveRoom());
 
   els.btnCopyLink.addEventListener('click', async () => {
@@ -1491,7 +1614,7 @@ function bindEvents() {
 
   els.btnStartGame.addEventListener('click', startGameFromLobby);
 
-  // Ajustes (Tuerca + desplegable + doble confirmación)
+  // Ajustes
   els.btnSettings.addEventListener('click', (e) => {
     e.stopPropagation();
     sound.unlock();
@@ -1534,7 +1657,7 @@ function bindEvents() {
     returnToLobby();
   });
 
-  // Mecánica de Turnos y 2 Dados
+  // Turnos y 2 dados
   els.btnRollDice.addEventListener('click', () => {
     sound.unlock();
     sound.playClick();
@@ -1571,7 +1694,7 @@ function bindEvents() {
     startNewRoundAsHost();
   });
 
-  // Panel flotante de Test (solo anfitrión)
+  // Panel flotante Test
   els.btnTestToggle.addEventListener('click', () => {
     sound.unlock();
     sound.playClick();
@@ -1650,7 +1773,6 @@ function bindEvents() {
     showToast('Vidas restauradas a 3');
   });
 
-  // Recalcular fila de casillas al redimensionar o girar pantalla
   window.addEventListener('resize', updateTileSizing);
   window.addEventListener('orientationchange', () => {
     setTimeout(updateTileSizing, 120);
@@ -1672,7 +1794,9 @@ function init() {
     els.inputCode.value = sala;
   }
 
+  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectRoomAnimal);
   bindEvents();
+  start3DLoop();
 }
 
 init();
