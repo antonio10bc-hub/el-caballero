@@ -17,7 +17,7 @@ body {
     linear-gradient(180deg, #fdf9f0 0%, #f5ead6 58%, #ebd9bc 100%);
   background-size: 100% 100%, 26px 26px, 26px 26px, 100% 100%;
   color: #3d281a;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Nunito', system-ui, sans-serif;
   overflow: hidden;
   user-select: none;
   touch-action: manipulation;
@@ -92,7 +92,7 @@ body.rotate-bypassed .rotate-overlay {
 
 .rotate-title {
   margin: 0;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.2rem;
   color: #4a2e19;
 }
@@ -461,7 +461,7 @@ body.rotate-bypassed .rotate-overlay {
   text-transform: uppercase;
   letter-spacing: 0.24em;
   text-align: center;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.08rem;
   font-weight: 900;
 }
@@ -511,7 +511,7 @@ body.rotate-bypassed .rotate-overlay {
   border: 2px solid #d49019;
   border-radius: 5px;
   color: #3d210a;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.15rem;
   font-weight: 900;
   display: grid;
@@ -555,7 +555,7 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .lobby-code-inline strong {
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.04rem;
   letter-spacing: 0.16em;
   color: #4a2d18;
@@ -629,7 +629,7 @@ body.rotate-bypassed .rotate-overlay {
   border: 2.5px solid #d49019;
   border-radius: 6px;
   color: #3d210a;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.65rem;
   font-weight: 900;
   display: grid;
@@ -639,7 +639,7 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .seat-role-title {
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.28rem;
   font-weight: 900;
   color: #4a2d18;
@@ -667,7 +667,7 @@ body.rotate-bypassed .rotate-overlay {
 .peana-vote-title {
   margin: 0;
   width: 100%;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 1.08rem;
   font-weight: 900;
   color: #4a2d18;
@@ -917,7 +917,7 @@ body.rotate-bypassed .rotate-overlay {
 
 .section-head h2 {
   margin: 0;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 0.92rem;
   color: #4a2d18;
 }
@@ -997,7 +997,7 @@ body.rotate-bypassed .rotate-overlay {
   border: 1.5px solid #cf901e;
   border-radius: 4px;
   color: #3d210a;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-weight: 900;
   font-size: 0.76rem;
   display: grid;
@@ -1141,7 +1141,7 @@ body.rotate-bypassed .rotate-overlay {
   align-items: center;
   justify-content: center;
   color: #6b4d35;
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-weight: 900;
   font-size: 0.76rem;
   line-height: 1;
@@ -1168,7 +1168,7 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .radar-tile-dots {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Nunito', system-ui, sans-serif;
   font-size: 0.54rem;
   font-weight: 700;
   opacity: 0.84;
@@ -1221,7 +1221,7 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .settings-title {
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Titan One', system-ui, sans-serif;
   font-size: 0.86rem;
   font-weight: 900;
   color: #4a2d18;
@@ -1733,3 +1733,19 @@ body.rotate-bypassed .rotate-overlay {
   background: var(--pc-light);
   filter: brightness(0.98);
 }
+
+/* ==================== TEMA: JUGUETE DE MADERA ====================
+   Bloques gruesos de madera pintada con canto inferior marcado.
+   Titan One en titulos (solo tiene un peso), Nunito en texto. */
+.lobby-code-inline strong, .peana-vote-title, .player-seat-num, .radar-medallion, .retro-input-code, .rotate-title, .seat-badge-hero, .seat-badge-hex, .seat-role-title, .section-head h2, .settings-title, h1, h2, h3 { font-family: 'Titan One', system-ui, sans-serif; font-weight: 400; letter-spacing: 0.01em; font-variant: normal; text-transform: none; }
+.retro-panel, .retro-bar, .btn, .retro-chip-btn, .gear-btn, .retro-input, .player-row { border-radius: 16px; }
+
+  html, body { background: repeating-linear-gradient(90deg, #f3dcb8 0 60px, #efd4ad 60px 62px, #f5e0bf 62px 130px, #edd2a8 130px 132px); }
+  .retro-panel, .retro-bar { background: #fff4e0; border: none; box-shadow: 0 10px 0 #d49a5c, 0 10px 0 2px rgba(120,70,30,.25), 0 18px 24px rgba(120,70,30,.25); }
+  .btn, .retro-chip-btn, .gear-btn { border: none; border-radius: 14px; }
+  .btn-gold { background: #ffcf57; box-shadow: 0 7px 0 #d18f1f; }
+  .btn-olive { background: #7cc46e; box-shadow: 0 7px 0 #4e8a43; }
+  .btn-warm, .retro-chip-btn, .gear-btn { background: #fff7ea; box-shadow: 0 5px 0 #cf9b62; }
+  .tile-card { border: none; border-radius: 18px; }
+  .tile-sand { box-shadow: 0 10px 0 #d4a56c; } .tile-terracotta { box-shadow: 0 10px 0 #c47a45; }
+  
