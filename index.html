@@ -187,46 +187,33 @@
         </div>
 
         <div class="tiles-lane">
-          <button id="btn-place-left" class="place-edge-btn" hidden>
-            <svg class="place-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v3h2V4h4v3h2V4h4v6l-2 2v8H6v-8l-2-2V4z"/></svg>
-            <span>+ Izq</span>
-          </button>
-
           <div id="tiles-row" class="tiles-row"></div>
 
-          <button id="btn-place-right" class="place-edge-btn" hidden>
-            <svg class="place-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h4v3h2V4h4v3h2V4h4v6l-2 2v8H6v-8l-2-2V4z"/></svg>
-            <span>Der +</span>
-          </button>
+        </div>
+
+        <div id="turn-stage" class="turn-stage" hidden>
+          <div id="turn-intro" class="turn-intro" hidden>
+            <div id="turn-intro-badge" class="turn-intro-badge">2</div>
+            <div id="turn-intro-text" class="turn-intro-text">Tu turno</div>
+          </div>
+
+          <div id="dice-stage" class="dice-stage" hidden>
+            <button id="dice-tap" class="dice-tap" type="button" aria-label="Tirar los dados">
+              <div class="die3d"><div class="die3d-tilt"><div id="cube-action" class="die3d-cube"></div></div></div>
+              <div class="die3d"><div class="die3d-tilt"><div id="cube-number" class="die3d-cube"></div></div></div>
+            </button>
+            <span id="dice-hint" class="dice-hint">Toca para tirar</span>
+          </div>
+
+          <div id="target-picker" class="target-picker" hidden>
+            <p id="target-title" class="target-title">Manda 2 fichas a...</p>
+            <div id="target-list" class="target-list"></div>
+          </div>
         </div>
       </main>
 
       <footer class="turn-dock" id="turn-dock">
-        <div id="dice-tray" class="retro-bar dice-tray" hidden>
-          <div class="die-cube die-action" id="die-action">
-            <div id="die-action-icon" class="die-action-icon"></div>
-            <span id="die-action-label" class="die-mini-label">Caballo</span>
-          </div>
-          <div class="die-cube die-number" id="die-number" aria-label="Dado numérico"></div>
-          <div class="dice-readout">
-            <strong id="dice-headline">Tirando dados...</strong>
-            <span id="dice-subline"></span>
-          </div>
-        </div>
-
         <div id="turn-action-bar" class="turn-action-bar">
-          <button id="btn-roll-dice" class="btn btn-gold btn-roll" hidden>
-            <svg class="dice-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
-              <rect x="3" y="3" width="18" height="18" />
-              <circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" />
-              <circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" />
-              <circle cx="12" cy="12" r="1.4" fill="currentColor" />
-              <circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" />
-              <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" />
-            </svg>
-            <span>Tirar dados</span>
-          </button>
-
           <div id="turn-status-pill" class="retro-bar turn-status-pill" hidden>
             <span id="turn-status-text">Esperando turno...</span>
           </div>

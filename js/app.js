@@ -232,16 +232,18 @@ const els = {
   btnConfirmYes: $('btn-confirm-yes'),
   tilesStage: $('tiles-stage'),
   tilesRow: $('tiles-row'),
-  btnPlaceLeft: $('btn-place-left'),
-  btnPlaceRight: $('btn-place-right'),
-  diceTray: $('dice-tray'),
-  dieAction: $('die-action'),
-  dieActionIcon: $('die-action-icon'),
-  dieActionLabel: $('die-action-label'),
-  dieNumber: $('die-number'),
-  diceHeadline: $('dice-headline'),
-  diceSubline: $('dice-subline'),
-  btnRollDice: $('btn-roll-dice'),
+  turnStage: $('turn-stage'),
+  turnIntro: $('turn-intro'),
+  turnIntroBadge: $('turn-intro-badge'),
+  turnIntroText: $('turn-intro-text'),
+  diceStage: $('dice-stage'),
+  diceTap: $('dice-tap'),
+  cubeAction: $('cube-action'),
+  cubeNumber: $('cube-number'),
+  diceHint: $('dice-hint'),
+  targetPicker: $('target-picker'),
+  targetTitle: $('target-title'),
+  targetList: $('target-list'),
   turnStatusPill: $('turn-status-pill'),
   turnStatusText: $('turn-status-text'),
   btnNewRound: $('btn-new-round'),
@@ -497,24 +499,54 @@ function closeSettingsMenu() {
   els.btnSettings.setAttribute('aria-expanded', 'false');
 }
 
-function renderDieNumberFace(value) {
+// ==================== DADOS 3D ====================
+// Caras del cubo: front, top, right, left, bottom, back (y la rotacion del cubo que pone cada una delante)
+const CUBE_FACES = ['front', 'top', 'right', 'left', 'bottom', 'back'];
+const CUBE_SHOW = {
+  front: [0, 0],
+  top: [-90, 0],
+  right: [0, -90],
+  left: [0, 90],
+  bottom: [90, 0],
+  back: [0, 180],
+};
+// Dado de accion: 2 caras de caballo y 4 de fichas (igual que ACTION_DIE_FACES)
+const ACTION_CUBE = { front: 'knight', back: 'knight', top: 'tile', right: 'tile', left: 'tile', bottom: 'tile' };
+let diceBuiltFor = null;
+let diceAnimating = false;
+let diceResultText = '';
+let diceSpin = 0;
+
+function pipsHtml(value) {
   const pips = DIE_PIP_MAP[value] || DIE_PIP_MAP[1];
-  els.dieNumber.innerHTML = '';
-  for (let i = 0; i < 9; i++) {
-    const cell = document.createElement('span');
-    if (pips.includes(i)) cell.className = 'pip';
-    els.dieNumber.appendChild(cell);
-  }
+  let html = '';
+  for (let i = 0; i < 9; i++) html += `<span class="${pips.includes(i) ? 'pip' : ''}"></span>`;
+  return html;
 }
 
-function renderDieActionFace(face) {
-  if (face === 'knight') {
-    els.dieActionIcon.innerHTML = DIE_ANIMAL_SVG;
-    els.dieActionLabel.textContent = getAnimalLabel(appState.room.animal);
-  } else {
-    els.dieActionIcon.innerHTML = DIE_TILE_SVG;
-    els.dieActionLabel.textContent = 'Casilla';
-  }
+function buildDiceFaces() {
+  const animal = appState.room.animal || 'horse';
+  if (diceBuiltFor === animal) return;
+  diceBuiltFor = animal;
+  els.cubeAction.innerHTML = CUBE_FACES.map((f) => {
+    const isKnight = ACTION_CUBE[f] === 'knight';
+    return `<div class="die3d-face die3d-${f} ${isKnight ? 'face-knight' : 'face-tile'}">${isKnight ? DIE_ANIMAL_SVG : DIE_TILE_SVG}</div>`;
+  }).join('');
+  els.cubeNumber.innerHTML = CUBE_FACES.map(
+    (f, i) => `<div class="die3d-face die3d-${f} die3d-pips">${pipsHtml(i + 1)}</div>`
+  ).join('');
+}
+
+function setCubePose(cube, face, extraTurns, animate) {
+  const [rx, ry] = CUBE_SHOW[face];
+  cube.style.transition = animate ? 'transform 1.1s cubic-bezier(0.18, 0.9, 0.25, 1.08)' : 'none';
+  cube.style.transform = `rotateX(${rx + extraTurns * 360}deg) rotateY(${ry + extraTurns * 360}deg)`;
+}
+
+function resetDicePose() {
+  diceSpin = 0;
+  setCubePose(els.cubeAction, 'front', 0, false);
+  setCubePose(els.cubeNumber, 'front', 0, false);
 }
 
 function clearPendingSteps() {
@@ -535,9 +567,10 @@ function stopTurnTimers() {
     turnMoveTimer = null;
   }
   if (rollAnimTimer) {
-    clearInterval(rollAnimTimer);
+    clearTimeout(rollAnimTimer);
     rollAnimTimer = null;
   }
+  diceAnimating = false;
 }
 
 function clearSessionTimers() {
@@ -560,8 +593,7 @@ function updateTileSizing() {
   if (count === 0) return;
 
   const stageRect = els.tilesStage.getBoundingClientRect();
-  const placingActive = !els.btnPlaceLeft.hidden;
-  const sideReserve = placingActive ? 168 : 60;
+  const sideReserve = 60;
   const availWidth = Math.max(160, stageRect.width - sideReserve);
   const availHeight = Math.max(100, stageRect.height - 20);
 
@@ -863,8 +895,8 @@ function handleHostMessage(msg) {
       break;
     }
 
-    case 'PLACE_TILE': {
-      hostHandlePlaceTile(msg.from, msg.side);
+    case 'SEND_TILES': {
+      hostHandleSendTiles(msg.from, msg.targetId);
       break;
     }
 
@@ -962,11 +994,8 @@ function handleClientMessage(msg) {
       break;
     }
 
-    case 'TILE_BUILT': {
-      sound.playTileBuild();
-      if (msg.playerName) {
-        showToast(`${msg.playerName} añade una casilla (${msg.side === 'left' ? 'izquierda' : 'derecha'})`);
-      }
+    case 'TILES_SENT': {
+      handleTilesSentEvent(msg);
       break;
     }
 
@@ -1015,8 +1044,9 @@ function normalizeBoardIndices() {
   if (appState.room.turnIndex >= players.length) {
     appState.room.turnIndex = 0;
   }
-  if (appState.room.turnState === 'placing_tile') {
+  if (appState.room.turnState === 'choosing_target') {
     appState.room.turnState = 'waiting_roll';
+    appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   }
 }
 
@@ -1060,6 +1090,7 @@ function startNewRoundAsHost(resolveVotes = false) {
   appState.room.stepSeq += 1;
   appState.room.turnIndex = 0;
   appState.room.turnState = 'waiting_roll';
+  appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   appState.room.lastRoll = null;
   appState.room.winnerId = null;
 
@@ -1171,11 +1202,11 @@ function hostHandleRollDice(requesterId) {
       renderBoard();
       runKnightHopSequence(numberValue);
     } else {
-      appState.room.turnState = 'placing_tile';
+      appState.room.turnState = 'choosing_target';
       broadcastState();
       renderBoard();
     }
-  }, 1050);
+  }, 2300);
 }
 
 function runKnightHopSequence(remainingSteps) {
@@ -1213,6 +1244,7 @@ function runKnightHopSequence(remainingSteps) {
       if (appState.room.phase !== 'playing') return;
       appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
       appState.room.turnState = 'waiting_roll';
+      appState.room.turnNo = (appState.room.turnNo || 0) + 1;
       broadcastState();
       renderBoard();
     }, 900);
@@ -1226,28 +1258,59 @@ function runKnightHopSequence(remainingSteps) {
   }, hopInterval);
 }
 
-function hostHandlePlaceTile(requesterId, side) {
+// Fichas: el numero del dado son las casillas que el jugador manda a otro de la mesa
+function getTargetCandidates(rollerId) {
+  const alive = appState.room.players.filter((p) => p.lives > 0);
+  const others = alive.filter((p) => p.id !== rollerId);
+  return others.length > 0 ? others : alive;
+}
+
+function hostHandleSendTiles(requesterId, targetId) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
-  if (appState.room.turnState !== 'placing_tile') return;
+  if (appState.room.turnState !== 'choosing_target') return;
 
   const currentPlayer = appState.room.players[appState.room.turnIndex];
   if (!currentPlayer || currentPlayer.id !== requesterId) return;
+  const target = getTargetCandidates(currentPlayer.id).find((p) => p.id === targetId);
+  if (!target) return;
 
-  addTileToPlayer(currentPlayer, side === 'left' ? 'left' : 'right');
+  const count = appState.room.lastRoll?.numberValue || 1;
+  let added = 0;
+  for (let i = 0; i < count; i++) {
+    if (addTileToPlayer(target, 'right')) added += 1;
+  }
 
-  const builtMsg = {
-    type: 'TILE_BUILT',
-    playerId: currentPlayer.id,
-    playerName: currentPlayer.name,
-    side: side === 'left' ? 'left' : 'right',
+  const sentMsg = {
+    type: 'TILES_SENT',
+    fromId: currentPlayer.id,
+    fromName: currentPlayer.name,
+    targetId: target.id,
+    targetName: target.name,
+    count: added,
   };
-  network.broadcast(builtMsg);
-  sound.playTileBuild();
+  network.broadcast(sentMsg);
+  handleTilesSentEvent(sentMsg);
 
   appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
   appState.room.turnState = 'waiting_roll';
+  appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   broadcastState();
   renderBoard();
+}
+
+function handleTilesSentEvent(msg) {
+  sound.playTileBuild();
+  const fichas = msg.count === 1 ? 'ficha' : 'fichas';
+  if (msg.count <= 0) {
+    showToast(`${msg.targetName} ya tiene el máximo de casillas`);
+  } else if (msg.targetId === myClientId) {
+    sound.vibrate(60);
+    showToast(`${msg.fromName} te manda ${msg.count} ${fichas}`);
+  } else if (msg.fromId === myClientId) {
+    showToast(`Mandas ${msg.count} ${fichas} a ${msg.targetName}`);
+  } else {
+    showToast(`${msg.fromName} manda ${msg.count} ${fichas} a ${msg.targetName}`);
+  }
 }
 
 function addTileToPlayer(player, side = 'right') {
@@ -1347,45 +1410,32 @@ function triggerHostStep() {
 
 // ==================== ANIMACIONES SINCRONIZADAS ====================
 function playDiceRollAnimation(rollEvent) {
-  if (rollAnimTimer) clearInterval(rollAnimTimer);
-
-  els.diceTray.hidden = false;
-  els.dieAction.classList.add('die-rolling');
-  els.dieNumber.classList.add('die-rolling');
-  els.diceHeadline.textContent = `${rollEvent.playerName} tira los dados...`;
-  els.diceSubline.textContent = '';
-
+  if (rollAnimTimer) clearTimeout(rollAnimTimer);
+  buildDiceFaces();
+  diceAnimating = true;
+  diceResultText = '¡Tirando!';
+  if (appState.view === 'board') renderTurnStage();
   sound.playDiceRoll();
 
-  let tick = 0;
-  rollAnimTimer = setInterval(() => {
-    tick += 1;
-    renderDieActionFace(tick % 2 === 0 ? 'knight' : 'tile');
-    renderDieNumberFace(((tick * 3) % 6) + 1);
-  }, 85);
+  // Cara del dado de accion que muestra el resultado (fija segun el numero para que todos vean lo mismo)
+  const actionFaces = CUBE_FACES.filter((f) => ACTION_CUBE[f] === rollEvent.actionFace);
+  const actionFace = actionFaces[rollEvent.numberValue % actionFaces.length];
+  const numberFace = CUBE_FACES[rollEvent.numberValue - 1];
+  diceSpin += 2;
+  setCubePose(els.cubeAction, actionFace, diceSpin, true);
+  setCubePose(els.cubeNumber, numberFace, diceSpin + 1, true);
 
-  setTimeout(() => {
-    if (rollAnimTimer) {
-      clearInterval(rollAnimTimer);
-      rollAnimTimer = null;
-    }
-    els.dieAction.classList.remove('die-rolling');
-    els.dieNumber.classList.remove('die-rolling');
-    renderDieActionFace(rollEvent.actionFace);
-    renderDieNumberFace(rollEvent.numberValue);
-
-    const animalName = getAnimalLabel(appState.room.animal);
-    if (rollEvent.actionFace === 'knight') {
-      els.diceHeadline.textContent = `${animalName} · Avanza ${rollEvent.numberValue}`;
-      els.diceSubline.textContent = 'Cuidado donde aterriza';
-    } else {
-      els.diceHeadline.textContent = `Casilla · Dado ${rollEvent.numberValue}`;
-      els.diceSubline.textContent =
-        rollEvent.playerId === myClientId
-          ? 'Elige añadir a izquierda o derecha'
-          : `${rollEvent.playerName} coloca una casilla`;
-    }
-  }, 860);
+  rollAnimTimer = setTimeout(() => {
+    rollAnimTimer = null;
+    diceAnimating = false;
+    const n = rollEvent.numberValue;
+    diceResultText =
+      rollEvent.actionFace === 'knight'
+        ? `¡${getAnimalLabel(appState.room.animal)} avanza ${n}!`
+        : `¡${n} ${n === 1 ? 'ficha' : 'fichas'}!`;
+    sound.playClick();
+    if (appState.view === 'board') renderTurnStage();
+  }, 1150);
 }
 
 function handleKnightImpactEvent(impactMsg) {
@@ -1771,10 +1821,6 @@ function renderBoard() {
     els.tilesRow.appendChild(card);
   });
 
-  const showPlacement = isMyTurn && appState.room.turnState === 'placing_tile';
-  els.btnPlaceLeft.hidden = !showPlacement;
-  els.btnPlaceRight.hidden = !showPlacement;
-
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
 
   if (appState.activeKnight) {
@@ -1792,59 +1838,133 @@ function renderBoard() {
   }
 
   renderTurnDock(turnPlayer, isMyTurn);
+  renderTurnStage();
   renderTestDrawer();
   requestAnimationFrame(updateTileSizing);
 }
 
-function renderTurnDock(turnPlayer, isMyTurn) {
+function renderTurnDock() {
   const state = appState.room.turnState;
-  const roll = appState.room.lastRoll;
-  const animalName = getAnimalLabel(appState.room.animal);
-
-  els.btnRollDice.hidden = true;
   els.turnStatusPill.hidden = true;
   els.btnNewRound.hidden = true;
 
   if (state === 'finished') {
     const winner = appState.room.players.find((p) => p.id === appState.room.winnerId);
-    els.diceTray.hidden = true;
     els.turnStatusPill.hidden = false;
-    els.turnStatusText.textContent = winner
-      ? `Victoria de ${winner.name}`
-      : 'Fin de la partida';
+    els.turnStatusText.textContent = winner ? `Victoria de ${winner.name}` : 'Fin de la partida';
     els.btnNewRound.hidden = !appState.isHost;
+  }
+}
+
+// ==================== PANTALLA DE TURNO: AVISO, DADOS 3D Y ELEGIR JUGADOR ====================
+const TURN_INTRO_MS = 1400;
+let shownIntroTurnNo = null;
+let introUntil = 0;
+let introTimer = null;
+
+function getPlayerColor(player) {
+  return PLAYER_COLORS.find((c) => c.id === player?.color) || PLAYER_COLORS[0];
+}
+
+function renderTurnStage() {
+  const room = appState.room;
+  const players = room.players;
+  const state = room.turnState;
+  const turnPlayer = players[room.turnIndex] || null;
+  const isMyTurn = Boolean(turnPlayer && turnPlayer.id === myClientId);
+  buildDiceFaces();
+
+  // Cada turno nuevo empieza con el aviso "Tu turno" en el color del jugador
+  if (state === 'waiting_roll' && turnPlayer && room.turnNo !== shownIntroTurnNo) {
+    shownIntroTurnNo = room.turnNo;
+    introUntil = Date.now() + TURN_INTRO_MS;
+    resetDicePose();
+    diceResultText = '';
+    if (isMyTurn) sound.vibrate(40);
+    clearTimeout(introTimer);
+    introTimer = setTimeout(() => {
+      if (appState.view === 'board') renderTurnStage();
+    }, TURN_INTRO_MS + 20);
+  }
+
+  let mode = 'none';
+  if (state === 'waiting_roll' && turnPlayer) mode = Date.now() < introUntil ? 'intro' : 'dice';
+  else if (state === 'rolling') mode = 'dice';
+  else if (state === 'choosing_target') mode = 'target';
+
+  const active = mode !== 'none';
+  els.turnStage.hidden = !active;
+  els.tilesStage.classList.toggle('tiles-stage-overlay', active);
+  els.turnIntro.hidden = mode !== 'intro';
+  els.diceStage.hidden = mode !== 'dice';
+  els.targetPicker.hidden = mode !== 'target';
+  if (!active) return;
+
+  const pc = getPlayerColor(turnPlayer);
+  const seat = players.indexOf(turnPlayer) + 1;
+
+  if (mode === 'intro') {
+    els.turnIntroBadge.textContent = String(seat);
+    applyPlayerColor(els.turnIntroBadge, turnPlayer.color);
+    els.turnIntroText.textContent = isMyTurn ? 'Tu turno' : `Turno de ${turnPlayer.name}`;
+    els.turnIntroText.style.color = pc.border;
+    els.turnIntro.classList.remove('turn-intro-pop');
+    void els.turnIntro.offsetWidth;
+    els.turnIntro.classList.add('turn-intro-pop');
     return;
   }
 
-  if (state === 'waiting_roll') {
-    els.diceTray.hidden = true;
-    if (isMyTurn) {
-      els.btnRollDice.hidden = false;
-    } else if (turnPlayer) {
-      els.turnStatusPill.hidden = false;
-      els.turnStatusText.textContent = `Turno de ${turnPlayer.name}...`;
+  if (mode === 'dice') {
+    const canRoll = state === 'waiting_roll' && isMyTurn;
+    els.diceTap.disabled = !canRoll;
+    els.diceTap.classList.toggle('dice-idle', canRoll);
+    els.diceStage.style.setProperty('--turn-color', pc.border);
+    if (state === 'rolling') {
+      els.diceHint.textContent = diceResultText || '¡Tirando!';
+      els.diceHint.classList.toggle('dice-hint-result', !diceAnimating && Boolean(diceResultText));
+    } else {
+      els.diceHint.classList.remove('dice-hint-result');
+      els.diceHint.textContent = canRoll ? 'Toca para tirar' : `${turnPlayer.name} va a tirar`;
     }
     return;
   }
 
-  if (state === 'rolling' || state === 'moving_knight' || state === 'placing_tile') {
-    if (roll) {
-      els.diceTray.hidden = false;
-      if (!rollAnimTimer) {
-        renderDieActionFace(roll.actionFace);
-        renderDieNumberFace(roll.numberValue);
-        if (roll.actionFace === 'knight') {
-          els.diceHeadline.textContent = `${animalName} · Avanza ${roll.numberValue}`;
-          els.diceSubline.textContent = 'Saltando por la mesa...';
-        } else {
-          els.diceHeadline.textContent = `Casilla · Dado ${roll.numberValue}`;
-          els.diceSubline.textContent = isMyTurn
-            ? 'Pulsa + Izq o Der + junto a tus casillas'
-            : `${roll.playerName} está colocando su casilla`;
-        }
+  // Elegir a quien mandar las fichas
+  const n = room.lastRoll?.numberValue || 1;
+  const fichas = n === 1 ? 'ficha' : 'fichas';
+  els.targetTitle.textContent = isMyTurn
+    ? `Manda ${n} ${fichas} a...`
+    : `${turnPlayer.name} elige a quién manda ${n} ${fichas}`;
+  els.targetList.innerHTML = '';
+  getTargetCandidates(turnPlayer.id).forEach((p) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'target-btn';
+    btn.disabled = !isMyTurn;
+    const badge = document.createElement('span');
+    badge.className = 'target-badge';
+    badge.textContent = String(players.indexOf(p) + 1);
+    applyPlayerColor(badge, p.color);
+    const name = document.createElement('span');
+    name.className = 'target-name';
+    name.textContent = p.id === myClientId ? `${p.name} (tú)` : p.name;
+    const tiles = document.createElement('span');
+    tiles.className = 'target-tiles';
+    const count = ensureTileColors(p, players.indexOf(p)).length;
+    tiles.textContent = `${count} ${count === 1 ? 'casilla' : 'casillas'}`;
+    btn.append(badge, name, tiles);
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playClick();
+      els.targetList.querySelectorAll('.target-btn').forEach((b) => (b.disabled = true));
+      if (appState.isHost) {
+        hostHandleSendTiles(myClientId, p.id);
+      } else {
+        network.sendToHost({ type: 'SEND_TILES', targetId: p.id });
       }
-    }
-  }
+    });
+    els.targetList.appendChild(btn);
+  });
 }
 
 function renderTestDrawer() {
@@ -1937,33 +2057,14 @@ function bindEvents() {
   });
 
   // Turnos y 2 dados
-  els.btnRollDice.addEventListener('click', () => {
+  els.diceTap.addEventListener('click', () => {
+    if (els.diceTap.disabled) return;
     sound.unlock();
-    sound.playClick();
+    els.diceTap.disabled = true;
     if (appState.isHost) {
       hostHandleRollDice(myClientId);
     } else {
       network.sendToHost({ type: 'ROLL_DICE' });
-    }
-  });
-
-  els.btnPlaceLeft.addEventListener('click', () => {
-    sound.unlock();
-    sound.playClick();
-    if (appState.isHost) {
-      hostHandlePlaceTile(myClientId, 'left');
-    } else {
-      network.sendToHost({ type: 'PLACE_TILE', side: 'left' });
-    }
-  });
-
-  els.btnPlaceRight.addEventListener('click', () => {
-    sound.unlock();
-    sound.playClick();
-    if (appState.isHost) {
-      hostHandlePlaceTile(myClientId, 'right');
-    } else {
-      network.sendToHost({ type: 'PLACE_TILE', side: 'right' });
     }
   });
 

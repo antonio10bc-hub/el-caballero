@@ -1371,39 +1371,7 @@ body.rotate-bypassed .rotate-overlay {
   max-width: 100%;
 }
 
-.place-edge-btn {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 8px 10px;
-  border-radius: 5px;
-  border: 2px solid #d49019;
-  background: linear-gradient(180deg, #ffe588 0%, #f5b93a 100%);
-  color: #3d210a;
-  font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: 0 0 18px rgba(245, 185, 58, 0.55), 0 4px 0 #b87a14;
-  animation: pulse-place 1.15s ease-in-out infinite;
-}
 
-.place-edge-btn[hidden] {
-  display: none;
-}
-
-.place-svg {
-  width: 19px;
-  height: 19px;
-}
-
-@keyframes pulse-place {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
-}
 
 /* Casilla crema porcelana y melocotón galleta soleado */
 .tile-card {
@@ -1525,94 +1493,8 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .turn-status-pill[hidden],
-.btn-roll[hidden],
-.dice-tray[hidden] {
+.btn-roll[hidden] {
   display: none;
-}
-
-.dice-tray {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 12px;
-}
-
-.die-cube {
-  width: 42px;
-  height: 42px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #ffffff 0%, #f5e8ce 100%);
-  border: 2px solid #c9a274;
-  box-shadow:
-    inset 2px 2px 0 #ffffff,
-    inset -2px -2px 0 rgba(186, 148, 100, 0.35),
-    0 3px 0 #b89468;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.die-rolling {
-  animation: die-tumble 0.17s linear infinite;
-}
-
-@keyframes die-tumble {
-  0% { transform: rotate(-10deg) scale(1.04); }
-  50% { transform: rotate(10deg) scale(0.95); }
-  100% { transform: rotate(-10deg) scale(1.04); }
-}
-
-.die-action {
-  background: linear-gradient(180deg, #ffe794 0%, #f5b93a 100%);
-  border-color: #cf8a18;
-  color: #3d210a;
-}
-
-.die-action-icon svg {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.die-mini-label {
-  font-size: 0.5rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  line-height: 1;
-  margin-top: 2px;
-}
-
-.die-number {
-  padding: 5px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  place-items: center;
-}
-
-.pip {
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  background: #472c18;
-}
-
-.dice-readout {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-
-.dice-readout strong {
-  font-size: 0.84rem;
-  color: #4a2d18;
-}
-
-.dice-readout span {
-  font-size: 0.72rem;
-  color: #826246;
 }
 
 /* ==================== MENÚ FLOTANTE DE TESTEO ==================== */
@@ -1749,3 +1631,253 @@ body.rotate-bypassed .rotate-overlay {
   .tile-card { border: none; border-radius: 18px; }
   .tile-sand { box-shadow: 0 10px 0 #d4a56c; } .tile-terracotta { box-shadow: 0 10px 0 #c47a45; }
   
+
+/* ==================== TURNO: AVISO, DADOS 3D Y ELEGIR JUGADOR ==================== */
+.tiles-stage-overlay .tiles-lane,
+.tiles-stage-overlay .edge-chevron {
+  visibility: hidden;
+}
+
+.turn-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 20;
+}
+
+.turn-stage[hidden],
+.turn-intro[hidden],
+.dice-stage[hidden],
+.target-picker[hidden] {
+  display: none;
+}
+
+.turn-intro {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.turn-intro-pop {
+  animation: intro-pop 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes intro-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.turn-intro-badge {
+  width: clamp(64px, 18vh, 96px);
+  height: clamp(64px, 18vh, 96px);
+  border-radius: 22px;
+  border: 3px solid;
+  display: grid;
+  place-items: center;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: clamp(2rem, 9vh, 3.2rem);
+}
+
+.turn-intro-text {
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: clamp(2.2rem, 12vh, 4rem);
+  line-height: 1;
+  text-shadow: 0 4px 0 rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+/* Dados 3D */
+.dice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.dice-tap {
+  --die: clamp(70px, 26vh, 116px);
+  display: flex;
+  gap: calc(var(--die) * 0.55);
+  padding: calc(var(--die) * 0.2) calc(var(--die) * 0.3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dice-tap:disabled {
+  cursor: default;
+}
+
+.dice-idle .die3d {
+  animation: dice-bob 1.4s ease-in-out infinite;
+}
+
+.dice-idle .die3d:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+@keyframes dice-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.die3d {
+  width: var(--die);
+  height: var(--die);
+  perspective: 600px;
+}
+
+.die3d-tilt {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(-22deg) rotateY(-28deg);
+}
+
+.die3d-cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.die3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 18%;
+  background: linear-gradient(160deg, #fffdf7 0%, #f6e7cc 100%);
+  border: 3px solid #d9a96a;
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.7), inset 0 -6px 0 rgba(196, 140, 80, 0.25);
+  display: grid;
+  place-items: center;
+  color: #4a2d18;
+  backface-visibility: hidden;
+}
+
+.die3d-front { transform: translateZ(calc(var(--die) / 2)); }
+.die3d-back { transform: rotateY(180deg) translateZ(calc(var(--die) / 2)); }
+.die3d-right { transform: rotateY(90deg) translateZ(calc(var(--die) / 2)); }
+.die3d-left { transform: rotateY(-90deg) translateZ(calc(var(--die) / 2)); }
+.die3d-top { transform: rotateX(90deg) translateZ(calc(var(--die) / 2)); }
+.die3d-bottom { transform: rotateX(-90deg) translateZ(calc(var(--die) / 2)); }
+
+.die3d-face svg {
+  width: 58%;
+  height: 58%;
+}
+
+.face-knight { color: #c2512f; }
+.face-tile { color: #6b8f3a; }
+
+.die3d-pips {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 16%;
+}
+
+.die3d-pips span {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.die3d-pips .pip::after {
+  content: '';
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #4a2d18;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.dice-hint {
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 0.95rem;
+  color: var(--turn-color, #8a6a4e);
+  letter-spacing: 0.02em;
+}
+
+.dice-hint-result {
+  font-size: clamp(1.3rem, 7vh, 2rem);
+  animation: intro-pop 0.36s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* Elegir a quien mandar las fichas */
+.target-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+}
+
+.target-title {
+  margin: 0;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: clamp(1.3rem, 7vh, 2rem);
+  color: #4a2d18;
+  text-align: center;
+}
+
+.target-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.target-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 92px;
+  padding: 10px 12px 9px;
+  border: none;
+  border-radius: 18px;
+  background: #fff4e0;
+  box-shadow: 0 7px 0 #d49a5c, 0 12px 18px rgba(120, 70, 30, 0.2);
+  font-family: inherit;
+  color: #4a2d18;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.target-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #d49a5c;
+}
+
+.target-btn:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.target-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 2.5px solid;
+  display: grid;
+  place-items: center;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 1.6rem;
+}
+
+.target-name {
+  font-weight: 900;
+  font-size: 0.95rem;
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-tiles {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #8a6a4e;
+}
