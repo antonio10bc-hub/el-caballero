@@ -1271,6 +1271,22 @@ body.rotate-bypassed .rotate-overlay {
   color: #7c5f45;
 }
 
+.settings-speed-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 5px;
+  background: #fffaf0;
+  border: 1.5px solid #dfc5a0;
+}
+
+.settings-speed-block .speed-pill {
+  font-size: 0.8rem;
+  padding: 5px 12px;
+}
+
 .settings-animal-block {
   padding: 8px 9px;
   border-radius: 5px;

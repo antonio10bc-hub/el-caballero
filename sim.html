@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El Caballero | Simulador de mesa</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <style>
+    :root {
+      --bg: #17120e;
+      --bar: #241c16;
+      --line: #3b3026;
+      --text: #f3e6d2;
+      --muted: #a8957c;
+      --gold: #f5b93a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 600 13px/1.3 system-ui, -apple-system, sans-serif; overflow: hidden; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; background: var(--bar); border-bottom: 1px solid var(--line); }
+    .bar h1 { margin: 0; font-size: 14px; letter-spacing: .02em; }
+    .group { display: flex; align-items: center; gap: 6px; }
+    .label { color: var(--muted); font-size: 12px; }
+    .pill { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .pill button { border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--text); padding: 5px 11px; font: inherit; cursor: pointer; }
+    .pill button:last-child { border-right: 0; }
+    .pill button.on { background: var(--gold); color: #2a1806; }
+    .btn { border: 1px solid var(--line); background: #2f251d; color: var(--text); padding: 5px 11px; border-radius: 8px; font: inherit; cursor: pointer; }
+    .btn:hover { border-color: var(--gold); }
+    .btn.primary { background: var(--gold); color: #2a1806; border-color: var(--gold); }
+    select { background: #2f251d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font: inherit; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .status { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .status strong { color: var(--gold); letter-spacing: .08em; }
+    .flash { animation: flash 1s ease-out; }
+    @keyframes flash { from { color: #8fe08a; } to { color: var(--muted); } }
+
+    .table { position: absolute; inset: var(--bar-h, 46px) 0 0 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: var(--gap); padding: var(--gap); }
+    .slot { position: relative; }
+    .phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: var(--pw); height: var(--ph); padding: var(--bz); background: #0b0b0d; border-radius: 58px; box-shadow: 0 0 0 2px #45464d, 0 0 0 5px #1c1c20, 0 18px 40px rgba(0,0,0,.55); }
+    .phone::before { /* Dynamic Island (landscape, lado izquierdo) */
+      content: ""; position: absolute; left: 8px; top: 50%; width: 22px; height: 112px; margin-top: -56px; border-radius: 12px; background: #000; z-index: 2;
+    }
+    .phone::after { /* botones laterales */
+      content: ""; position: absolute; left: 110px; top: -7px; width: 64px; height: 4px; border-radius: 3px; background: #45464d; box-shadow: 90px 0 0 #45464d, 470px 0 0 #45464d;
+    }
+    .screen { position: relative; width: 100%; height: 100%; border-radius: 42px; overflow: hidden; background: #000; }
+    .screen iframe { display: block; width: 100%; height: 100%; border: 0; background: #faf2e2; }
+    .tag { position: absolute; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .tag b { color: var(--text); }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; background: #555; }
+  </style>
+</head>
+<body>
+  <header class="bar" id="bar">
+    <h1>Simulador · El Caballero</h1>
+
+    <div class="group">
+      <span class="label">Móviles</span>
+      <select id="sel-count">
+        <option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <span class="label">Velocidad</span>
+      <div class="pill" id="speed">
+        <button data-speed="1" class="on">x1</button>
+        <button data-speed="3">x3</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="label">Sonido</span>
+      <select id="sel-sound">
+        <option value="1" selected>Solo móvil 1</option>
+        <option value="all">Todos</option>
+        <option value="none">Ninguno</option>
+      </select>
+    </div>
+
+    <label class="chk"><input type="checkbox" id="chk-autostart" checked /> Empezar sola</label>
+    <label class="chk"><input type="checkbox" id="chk-reload" checked /> Recargar al guardar cambios</label>
+
+    <button class="btn primary" id="btn-start">Empezar partida</button>
+    <button class="btn" id="btn-restart">Nueva sala</button>
+
+    <span class="status" id="status">Preparando…</span>
+  </header>
+
+  <main class="table" id="table"></main>
+
+  <script>
+    // iPhone 15 en horizontal: 852 x 393 puntos de pantalla
+    const SCREEN_W = 852;
+    const SCREEN_H = 393;
+    const BEZEL = 14;
+    const PHONE_W = SCREEN_W + BEZEL * 2;
+    const PHONE_H = SCREEN_H + BEZEL * 2;
+    const TAG_H = 20;
+    const NAMES = ['Ana', 'Bruno', 'Carla', 'David', 'Elena', 'Fran'];
+    const COLORS = { red: '#f49189', blue: '#8fb8ee', green: '#98d694', yellow: '#f8d872', purple: '#bea0e6', orange: '#f8ae76', pink: '#f2a5cc', teal: '#86d3cd' };
+    // Archivos que se vigilan para recargar la mesa entera al guardar
+    const WATCH = ['index.html', 'styles.css', 'js/app.js', 'js/audio.js', 'js/lowpoly3d.js', 'js/network.js', 'js/wakeLock.js'];
+
+    const $ = (id) => document.getElementById(id);
+    const prefs = JSON.parse(localStorage.getItem('ec_sim_prefs') || '{}');
+    const state = {
+      count: prefs.count || 4,
+      speed: prefs.speed || 1,
+      sound: prefs.sound || '1',
+      autostart: prefs.autostart ?? true,
+      reload: prefs.reload ?? true,
+      roomCode: null,
+      phones: [],
+      statuses: {},
+      started: false,
+      session: 0,
+    };
+
+    function savePrefs() {
+      const { count, speed, sound, autostart, reload } = state;
+      localStorage.setItem('ec_sim_prefs', JSON.stringify({ count, speed, sound, autostart, reload }));
+    }
+
+    function isMuted(n) {
+      if (state.sound === 'all') return false;
+      if (state.sound === 'none') return true;
+      return n !== 1;
+    }
+
+    function phoneUrl(n, extra) {
+      const p = new URLSearchParams({ sim: n, name: NAMES[n - 1], mute: isMuted(n) ? '1' : '0', v: state.session, ...extra });
+      return `index.html?${p}`;
+    }
+
+    function buildTable() {
+      const table = $('table');
+      table.innerHTML = '';
+      state.phones = [];
+      for (let n = 1; n <= state.count; n++) {
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+        slot.innerHTML = `
+          <div class="phone"><div class="screen"><iframe title="Móvil ${n}" allow="autoplay; screen-wake-lock"></iframe></div></div>
+          <div class="tag"><span class="dot"></span><b>Móvil ${n}</b> · ${NAMES[n - 1]} <span class="tag-extra"></span></div>`;
+        table.appendChild(slot);
+        state.phones.push({ n, slot, frame: slot.querySelector('iframe'), dot: slot.querySelector('.dot'), extra: slot.querySelector('.tag-extra') });
+      }
+      layout();
+    }
+
+    // Elige columnas y escala para que los moviles quepan lo mas grandes posible
+    function layout() {
+      const bar = $('bar').getBoundingClientRect().height;
+      document.documentElement.style.setProperty('--bar-h', `${bar}px`);
+      const gap = 18;
+      const W = window.innerWidth - gap * 2;
+      const H = window.innerHeight - bar - gap * 2;
+      const n = state.count;
+      let best = { scale: 0, cols: 1 };
+      for (let cols = 1; cols <= n; cols++) {
+        const rows = Math.ceil(n / cols);
+        const scale = Math.min((W - gap * (cols - 1)) / (cols * PHONE_W), (H - gap * (rows - 1)) / (rows * (PHONE_H + TAG_H)));
+        if (scale > best.scale) best = { scale, cols };
+      }
+      const s = Math.min(1, best.scale);
+      const root = document.documentElement.style;
+      root.setProperty('--gap', `${gap}px`);
+      root.setProperty('--pw', `${PHONE_W}px`);
+      root.setProperty('--ph', `${PHONE_H}px`);
+      root.setProperty('--bz', `${BEZEL}px`);
+      state.phones.forEach(({ slot }) => {
+        slot.style.width = `${PHONE_W * s}px`;
+        slot.style.height = `${PHONE_H * s + TAG_H}px`;
+        slot.querySelector('.phone').style.transform = `scale(${s})`;
+        slot.querySelector('.tag').style.top = `${PHONE_H * s + 3}px`;
+      });
+    }
+
+    function send(n, msg) {
+      const phone = state.phones[n - 1];
+      phone?.frame.contentWindow?.postMessage({ source: 'ec-sim-parent', ...msg }, '*');
+    }
+
+    function broadcast(msg) {
+      state.phones.forEach(({ n }) => send(n, msg));
+    }
+
+    // Arranca una mesa nueva: el movil 1 crea la sala y el resto entra con el codigo
+    function restart() {
+      state.session = Date.now();
+      state.roomCode = null;
+      state.statuses = {};
+      state.started = false;
+      buildTable();
+      state.phones[0].frame.src = phoneUrl(1, { autocreate: '1', speed: state.speed });
+      setStatus('Creando sala…');
+    }
+
+    function joinOthers(code) {
+      state.phones.slice(1).forEach(({ n, frame }, i) => {
+        // escalonado para que los JOIN no lleguen todos a la vez
+        setTimeout(() => { frame.src = phoneUrl(n, { join: code }); }, 300 + i * 350);
+      });
+    }
+
+    function setStatus(html, flash = false) {
+      const el = $('status');
+      el.innerHTML = html;
+      if (flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+    }
+
+    function renderStatus() {
+      const host = state.statuses[1];
+      if (!host || !state.roomCode) return;
+      const fase = host.phase === 'playing' ? 'en partida' : 'en el lobby';
+      setStatus(`Sala <strong>${state.roomCode}</strong> · ${host.players}/${state.count} jugadores · ${fase} · x${host.gameSpeed}`);
+    }
+
+    window.addEventListener('message', (e) => {
+      const msg = e.data;
+      if (!msg || msg.source !== 'ec-sim' || msg.type !== 'status') return;
+      const phone = state.phones[msg.sim - 1];
+      if (!phone || e.source !== phone.frame.contentWindow) return;
+      state.statuses[msg.sim] = msg;
+      if (msg.me?.color) phone.dot.style.background = COLORS[msg.me.color] || '#555';
+      phone.extra.textContent = msg.me ? `· ${'♥'.repeat(Math.max(0, msg.me.lives))}${msg.isHost ? ' · anfitrión' : ''}` : '';
+
+      if (msg.sim === 1 && msg.isHost && msg.roomCode && !state.roomCode) {
+        state.roomCode = msg.roomCode;
+        joinOthers(msg.roomCode);
+      }
+      if (msg.sim === 1 && msg.gameSpeed && msg.gameSpeed !== state.speed) {
+        state.speed = msg.gameSpeed;
+        renderSpeed();
+        savePrefs();
+      }
+      if (msg.sim === 1 && state.autostart && !state.started && msg.phase === 'lobby' && msg.players >= state.count) {
+        state.started = true;
+        setTimeout(() => send(1, { type: 'start' }), 600);
+      }
+      if (msg.sim === 1 && msg.phase === 'playing') state.started = true;
+      renderStatus();
+    });
+
+    // ---------- Recarga al guardar ----------
+    let fingerprints = null;
+    async function fingerprint() {
+      const parts = await Promise.all(WATCH.map(async (f) => {
+        try {
+          const r = await fetch(`${f}?_=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+          return `${r.headers.get('last-modified')}|${r.headers.get('etag')}|${r.headers.get('content-length')}`;
+        } catch { return 'x'; }
+      }));
+      return parts;
+    }
+    async function watchLoop() {
+      if (state.reload && document.visibilityState === 'visible') {
+        const next = await fingerprint();
+        if (fingerprints && next.some((v, i) => v !== fingerprints[i])) {
+          const changed = WATCH.filter((_, i) => next[i] !== fingerprints[i]).join(', ');
+          fingerprints = next;
+          restart();
+          setStatus(`Cambios en ${changed} · mesa recargada`, true);
+        } else {
+          fingerprints = next;
+        }
+      }
+      setTimeout(watchLoop, 1000);
+    }
+
+    // ---------- Controles ----------
+    function renderSpeed() {
+      $('speed').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === state.speed));
+    }
+
+    $('speed').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      state.speed = Number(b.dataset.speed);
+      renderSpeed();
+      savePrefs();
+      send(1, { type: 'speed', speed: state.speed });
+    });
+    $('sel-count').addEventListener('change', (e) => { state.count = Number(e.target.value); savePrefs(); restart(); });
+    $('sel-sound').addEventListener('change', (e) => {
+      state.sound = e.target.value;
+      savePrefs();
+      state.phones.forEach(({ n }) => send(n, { type: 'mute', muted: isMuted(n) }));
+    });
+    $('chk-autostart').addEventListener('change', (e) => { state.autostart = e.target.checked; savePrefs(); });
+    $('chk-reload').addEventListener('change', (e) => { state.reload = e.target.checked; savePrefs(); });
+    $('btn-start').addEventListener('click', () => send(1, { type: 'start' }));
+    $('btn-restart').addEventListener('click', restart);
+    window.addEventListener('resize', layout);
+
+    $('sel-count').value = String(state.count);
+    $('sel-sound').value = state.sound;
+    $('chk-autostart').checked = state.autostart;
+    $('chk-reload').checked = state.reload;
+    renderSpeed();
+    restart();
+    watchLoop();
+  </script>
+</body>
+</html>

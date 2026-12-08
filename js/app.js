@@ -61,12 +61,74 @@ const DIE_TILE_SVG = `
   </svg>
 `;
 
+// ==================== SIMULADOR (sim.html) ====================
+// Cada movil del simulador es un iframe con ?sim=N: identidad, nombre y sonido propios
+const URL_PARAMS = new URLSearchParams(window.location.search);
+const SIM_SLOT = (URL_PARAMS.get('sim') || '').replace(/[^0-9]/g, '');
+const SIM_NAME = (URL_PARAMS.get('name') || '').trim().slice(0, 16);
+
+function postToSim(payload) {
+  if (!SIM_SLOT || window.parent === window) return;
+  window.parent.postMessage({ source: 'ec-sim', sim: Number(SIM_SLOT), ...payload }, '*');
+}
+
+// ==================== VELOCIDAD DE JUEGO (x1 / x3) ====================
+// La elige el anfitrion y viaja en el estado de la sala. Escala todos los temporizadores
+// de este modulo y las animaciones CSS / Web Animations (playbackRate).
+const GAME_SPEEDS = [1, 3];
+let gameSpeed = 1;
+const ms = (value) => value / gameSpeed;
+const realSetTimeout = window.setTimeout.bind(window);
+// Sombrea setTimeout solo dentro de este modulo: el ritmo del juego va a gameSpeed.
+// Lo que no es ritmo de juego (red, sincronizacion, toasts) usa realSetTimeout.
+function setTimeout(fn, delay = 0, ...args) {
+  return realSetTimeout(fn, ms(delay), ...args);
+}
+
+function applyGameSpeed(speed) {
+  const next = GAME_SPEEDS.includes(Number(speed)) ? Number(speed) : 1;
+  if (next !== gameSpeed) {
+    gameSpeed = next;
+    document.documentElement.dataset.speed = String(next);
+    syncAnimationRates();
+  }
+  renderSpeedPills();
+}
+
+function syncAnimationRates() {
+  if (typeof document.getAnimations !== 'function') return;
+  for (const anim of document.getAnimations()) {
+    if (anim.playbackRate !== gameSpeed) anim.playbackRate = gameSpeed;
+  }
+}
+
+function setGameSpeed(speed) {
+  const next = GAME_SPEEDS.includes(Number(speed)) ? Number(speed) : 1;
+  if (!appState.room) return;
+  if (!appState.isHost) {
+    network.sendToHost({ type: 'SET_SPEED', speed: next });
+    return;
+  }
+  appState.room.gameSpeed = next;
+  applyGameSpeed(next);
+  broadcastState();
+  renderCurrentView();
+}
+
+function renderSpeedPills() {
+  if (!els.gameSpeedPills) return;
+  els.gameSpeedPills.querySelectorAll('[data-speed]').forEach((btn) => {
+    btn.classList.toggle('speed-pill-active', Number(btn.dataset.speed) === gameSpeed);
+  });
+}
+
 // ==================== IDENTIDAD Y UTILIDADES ====================
 function getOrCreateClientId() {
-  let id = sessionStorage.getItem('ec_client_id');
+  const key = SIM_SLOT ? `ec_client_id_sim${SIM_SLOT}` : 'ec_client_id';
+  let id = sessionStorage.getItem(key);
   if (!id) {
     id = 'p_' + Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem('ec_client_id', id);
+    sessionStorage.setItem(key, id);
   }
   return id;
 }
@@ -241,6 +303,7 @@ const appState = {
     running: false,
     direction: 1,
     speedMs: 680,
+    gameSpeed: 1,
     knightGlobalIndex: 0,
     stepSeq: 0,
     turnIndex: 0,
@@ -357,6 +420,7 @@ const els = {
   btnReverse: $('btn-reverse'),
   reverseLabel: $('reverse-label'),
   speedPills: $('speed-pills'),
+  gameSpeedPills: $('game-speed-pills'),
   testTileCount: $('test-tile-count'),
   btnTestTileMinus: $('btn-test-tile-minus'),
   btnTestTilePlus: $('btn-test-tile-plus'),
@@ -462,7 +526,7 @@ function start3DLoop() {
     } else if (appState.view === 'lobby') {
       ensureLobbyPeanaGridBuilt();
       lobbyPeanaSlots.forEach((slot) => {
-        const hopProgress = slot.hopStart > 0 ? Math.min(1, (now - slot.hopStart) / 340) : 1;
+        const hopProgress = slot.hopStart > 0 ? Math.min(1, (now - slot.hopStart) / ms(340)) : 1;
         if (slot.particles.length > 0) {
           const alive = stepParticles(slot.particles);
           if (!alive) slot.particles = [];
@@ -477,7 +541,7 @@ function start3DLoop() {
     }
     if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
       const hopElapsed = now - peanaHopStart;
-      const hopProgress = Math.min(1, hopElapsed / 340);
+      const hopProgress = Math.min(1, hopElapsed / ms(340));
       if (peanaParticles.length > 0) {
         const stillAlive = stepParticles(peanaParticles);
         if (!stillAlive) peanaParticles = [];
@@ -491,6 +555,7 @@ function start3DLoop() {
         peanaParticles
       );
     }
+    if (gameSpeed !== 1) syncAnimationRates();
     rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
@@ -569,7 +634,7 @@ function showToast(message) {
   els.toast.textContent = message;
   els.toast.classList.add('toast-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
+  toastTimer = realSetTimeout(() => {
     els.toast.classList.remove('toast-visible');
   }, 2400);
 }
@@ -711,6 +776,7 @@ function updateTileSizing() {
 
 // ==================== FLUJO DE CONEXIÓN ====================
 function resolvePlayerName() {
+  if (SIM_NAME) return SIM_NAME;
   const saved = localStorage.getItem('ec_player_name');
   if (saved) return saved;
   return FALLBACK_NAMES[Math.floor(Math.random() * FALLBACK_NAMES.length)];
@@ -793,6 +859,7 @@ function createRoom() {
     running: false,
     direction: 1,
     speedMs: 680,
+    gameSpeed: 1,
     knightGlobalIndex: 0,
     stepSeq: 0,
     turnIndex: 0,
@@ -800,6 +867,10 @@ function createRoom() {
     lastRoll: null,
     winnerId: null,
   };
+
+  const initialSpeed = Number(URL_PARAMS.get('speed'));
+  if (GAME_SPEEDS.includes(initialSpeed)) appState.room.gameSpeed = initialSpeed;
+  applyGameSpeed(appState.room.gameSpeed);
 
   wakeLock.enable();
   openLobbyView();
@@ -834,6 +905,7 @@ function joinRoom() {
     running: false,
     direction: 1,
     speedMs: 680,
+    gameSpeed: 1,
     knightGlobalIndex: 0,
     stepSeq: 0,
     turnIndex: 0,
@@ -911,7 +983,7 @@ function startJoinHandshake() {
   }, 1800);
 
   clearTimeout(joinTimeoutTimer);
-  joinTimeoutTimer = setTimeout(() => {
+  joinTimeoutTimer = realSetTimeout(() => {
     if (!appState.joinedConfirmed && appState.view !== 'home') {
       showToast('Aún sin respuesta del anfitrión. Revisa el código.');
     }
@@ -989,6 +1061,11 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'SET_SPEED': {
+      setGameSpeed(msg.speed);
+      break;
+    }
+
     case 'DRAW_TILE': {
       hostHandleDrawTile(msg.from);
       break;
@@ -1043,6 +1120,7 @@ function handleClientMessage(msg) {
       appState.room = msg.room;
       if (!appState.room.animal) appState.room.animal = 'horse';
       if (!appState.room.animalVotes) appState.room.animalVotes = {};
+      applyGameSpeed(appState.room.gameSpeed || 1);
       const amInRoom = appState.room.players.some((p) => p.id === myClientId);
 
       if (amInRoom && !appState.joinedConfirmed) {
@@ -1527,7 +1605,7 @@ let bagRevealKind = null;
 
 function playBagRevealAnimation(kind) {
   bagRevealKind = kind;
-  bagRevealUntil = Date.now() + 750;
+  bagRevealUntil = Date.now() + ms(750);
   els.bagTap.classList.remove('bag-shake');
   void els.bagTap.offsetWidth;
   els.bagTap.classList.add('bag-shake');
@@ -1599,7 +1677,7 @@ function playReceiveAnimation(kind) {
   const k = tileKind(kind);
   const BURST_MS = 900;
   const duration = 850;
-  receiveReadyAt = Date.now() + BURST_MS + duration + 80;
+  receiveReadyAt = Date.now() + ms(BURST_MS + duration + 80);
   els.btnPlaceLeft.disabled = true;
   els.btnPlaceRight.disabled = true;
   els.incomingPile.classList.add('incoming-pile-hot');
@@ -1856,7 +1934,7 @@ function scheduleStepLanding(stepMsg) {
   const localExecuteAt = stepMsg.executeAt - appState.clockOffsetMs;
   const delay = Math.max(0, Math.min(800, localExecuteAt - Date.now()));
 
-  const timer = setTimeout(() => {
+  const timer = realSetTimeout(() => {
     pendingStepTimers.delete(timer);
     if (appState.view !== 'board') return;
     if (stepMsg.seq <= appState.lastRenderedSeq) return;
@@ -1917,6 +1995,49 @@ function applyKnightLandingVisuals() {
 function renderCurrentView() {
   if (appState.view === 'lobby') renderLobby();
   if (appState.view === 'board') renderBoard();
+  reportToSim();
+}
+
+function reportToSim() {
+  if (!SIM_SLOT) return;
+  const room = appState.room;
+  postToSim({
+    type: 'status',
+    view: appState.view,
+    isHost: appState.isHost,
+    roomCode: appState.roomCode,
+    phase: room?.phase || null,
+    players: room?.players?.length || 0,
+    gameSpeed,
+    me: room?.players?.find((p) => p.id === myClientId) || null,
+  });
+}
+
+function setSoundMuted(muted) {
+  sound.setMuted(muted);
+  els.soundStatusBadge.textContent = muted ? 'OFF' : 'ON';
+  els.soundStatusBadge.className = `settings-badge ${muted ? 'settings-badge-off' : 'settings-badge-on'}`;
+}
+
+function bindSimBridge() {
+  if (!SIM_SLOT) return;
+  if (URL_PARAMS.get('mute') === '1') setSoundMuted(true);
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    if (!msg || msg.source !== 'ec-sim-parent') return;
+    if (msg.type === 'start' && appState.isHost && appState.room?.phase === 'lobby') startGameFromLobby();
+    if (msg.type === 'speed' && appState.room) setGameSpeed(msg.speed);
+    if (msg.type === 'mute') setSoundMuted(Boolean(msg.muted));
+  });
+  realSetTimeout(() => {
+    if (URL_PARAMS.get('autocreate') === '1') createRoom();
+    const code = (URL_PARAMS.get('join') || '').trim().toUpperCase().slice(0, 4);
+    if (code.length === 4) {
+      els.inputCode.value = code;
+      joinRoom();
+    }
+    reportToSim();
+  }, 50);
 }
 
 function submitMyRename(rawName) {
@@ -2193,7 +2314,7 @@ function renderGameOver() {
     eliminatedSeenAt = Date.now();
     setTimeout(() => renderBoard(), 1900);
   }
-  const showOut = isOut && !eliminatedDismissed && Date.now() - eliminatedSeenAt >= 1800;
+  const showOut = isOut && !eliminatedDismissed && Date.now() - eliminatedSeenAt >= ms(1800);
   const show = over || showOut;
   els.gameOver.hidden = !show;
   els.views.board.classList.toggle('is-over', show);
@@ -2448,7 +2569,7 @@ function renderTurnStage() {
   // Cada turno nuevo empieza con el aviso "Tu turno" en el color del jugador
   if (state === 'waiting_draw' && turnPlayer && room.turnNo !== shownIntroTurnNo) {
     shownIntroTurnNo = room.turnNo;
-    introUntil = isMyTurn ? Date.now() + TURN_INTRO_MS : 0;
+    introUntil = isMyTurn ? Date.now() + ms(TURN_INTRO_MS) : 0;
     resetDicePose();
     diceResultText = '';
     bagRevealKind = null;
@@ -2769,6 +2890,14 @@ function bindEvents() {
     renderBoard();
   });
 
+  els.gameSpeedPills.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-speed]');
+    if (!btn) return;
+    sound.unlock();
+    sound.playClick();
+    setGameSpeed(Number(btn.dataset.speed));
+  });
+
   els.speedPills.addEventListener('click', (e) => {
     const btn = e.target.closest('.speed-pill');
     if (!btn || !appState.isHost) return;
@@ -2843,6 +2972,7 @@ function init() {
 
   bindEvents();
   start3DLoop();
+  bindSimBridge();
 }
 
 init();
