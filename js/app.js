@@ -1532,6 +1532,7 @@ const ROLL_HOLD_MS = 2600;
 const KNIGHT_SPOTLIGHT_MS = 1400;
 const LANDING_PAUSE_MS = 2000;
 const RELOCATE_PAUSE_MS = 1600;
+const REVERSE_PAUSE_MS = 450;
 const ELIM_ROULETTE_DELAY_MS = 1800;
 
 function currentTurnPlayer() {
@@ -1683,7 +1684,15 @@ function runKnightHopSequence(remainingSteps, totalSteps = remainingSteps) {
     return;
   }
   triggerHostStep(null, { stepNo: totalSteps - remainingSteps + 1, stepTotal: totalSteps });
-  const hopInterval = Math.min(620, Math.max(420, appState.room.speedMs));
+  let hopInterval = Math.min(620, Math.max(420, appState.room.speedMs));
+  // Cambio de sentido a mitad de recorrido: gira en ese momento y los pasos que quedan van hacia atras
+  const slot = buildTrack(appState.room.players)[appState.room.knightGlobalIndex];
+  if (slot && slot.kind === 'reverse' && remainingSteps > 1) {
+    appState.room.direction *= -1;
+    // El aviso llega cuando el caballo ya ha caido en la ficha (mismo margen que el paso)
+    realSetTimeout(() => applyTileDamage(slot, 0, 'reverse'), LEAD_TIME_MS + 30);
+    hopInterval += REVERSE_PAUSE_MS;
+  }
   turnMoveTimer = setTimeout(() => {
     runKnightHopSequence(remainingSteps - 1, totalSteps);
   }, hopInterval);
@@ -1720,6 +1729,7 @@ function applyTileDamage(slot, amount, effect) {
     victimName: victim.name,
     tileIndex: slot.tileIndex,
     remainingLives: victim.lives,
+    direction: appState.room.direction,
   };
   network.broadcast(impactMsg);
   handleKnightImpactEvent(impactMsg);
@@ -2193,6 +2203,22 @@ function playKnightBurst(card) {
   setTimeout(() => fx.remove(), 1300);
 }
 
+let damagedTile = null;
+
+// Corazon que se parte por la mitad en el centro de la pantalla
+function playHeartBreak(damage) {
+  const heart = 'M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z';
+  const crack = '12,5.9 10.4,9 13.2,12 10.8,15 12.6,18 12,21';
+  const half = (side) => `<svg viewBox="0 0 24 24" class="hb-half hb-${side}"><clipPath id="hb-clip-${side}"><polygon points="${
+    side === 'l' ? `0,0 12,0 ${crack} 12,24 0,24` : `24,0 12,0 ${crack} 12,24 24,24`
+  }"/></clipPath><path d="${heart}" clip-path="url(#hb-clip-${side})" fill="#ef6b6b" stroke="#4a2c1a" stroke-width="0.9" stroke-linejoin="round"/><path d="M6.5 6.2 C 5.4 6.6 4.8 7.6 4.9 8.8" fill="none" stroke="#ffd2cc" stroke-width="1.6" stroke-linecap="round" clip-path="url(#hb-clip-${side})"/></svg>`;
+  const el = document.createElement('div');
+  el.className = 'heart-break';
+  el.innerHTML = `<div class="hb-heart">${half('l')}${half('r')}</div><span class="hb-label">−${damage}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1900);
+}
+
 function handleKnightImpactEvent(impactMsg) {
   const effect = impactMsg.effect || 'normal';
   const isMine = impactMsg.victimId === myClientId;
@@ -2207,13 +2233,23 @@ function handleKnightImpactEvent(impactMsg) {
   };
 
   if (effect === 'reverse') {
+    if (impactMsg.direction) {
+      appState.room.direction = impactMsg.direction;
+      els.tilesStage.classList.toggle('tiles-stage-reverse', impactMsg.direction === -1);
+    }
     sound.playTileBuild();
     flash('tile-fx-reverse');
     showToast('¡Cambio de sentido! El caballo da la vuelta');
   } else {
     sound.playHit();
     if (isMine) sound.vibrate(effect === 'bomb' ? [120, 60, 160] : 90);
-    if (isMine && impactMsg.damage > 0) flashScreenEdges('red');
+    if (isMine && impactMsg.damage > 0) {
+      flashScreenEdges('red');
+      // La ficha donde ha caido se queda roja durante la pausa y sale un corazon partiendose
+      damagedTile = { playerId: impactMsg.victimId, tileIndex: impactMsg.tileIndex, until: Date.now() + ms(LANDING_PAUSE_MS) };
+      if (card) card.classList.add('tile-damage');
+      setTimeout(() => playHeartBreak(impactMsg.damage), effect === 'bomb' ? 650 : 120);
+    }
     flash(effect === 'bomb' ? 'tile-fx-boom' : 'tile-hit-flash');
     if (effect === 'bomb' && isMine) playBombExplosion(card, impactMsg.damage);
     const vidas = impactMsg.damage === 1 ? 'vida' : 'vidas';
@@ -2239,7 +2275,7 @@ function scheduleStepLanding(stepMsg) {
     if (stepMsg.seq <= appState.lastRenderedSeq) return;
 
     appState.lastRenderedSeq = stepMsg.seq;
-    appState.room.direction = stepMsg.direction;
+    if (!appState.isHost) appState.room.direction = stepMsg.direction;
     appState.activeKnight = {
       playerId: stepMsg.playerId,
       tileIndex: stepMsg.tileIndex,
@@ -2966,6 +3002,14 @@ function renderBoard() {
       );
       if (targetCard) {
         targetCard.classList.add('tile-active');
+        if (
+          damagedTile &&
+          damagedTile.playerId === myClientId &&
+          damagedTile.tileIndex === appState.activeKnight.tileIndex &&
+          Date.now() < damagedTile.until
+        ) {
+          targetCard.classList.add('tile-damage');
+        }
         mountPeanaOnCard(targetCard, playSpotlightHop);
         if (playSpotlightHop) {
           sound.vibrate(40);
@@ -2994,11 +3038,16 @@ function getRollReach() {
   const revealed =
     room.lastRoll && (room.turnState === 'knight_ready' || (room.turnState === 'rolling' && rollRevealedTurnNo === room.turnNo));
   const steps = revealed ? [room.lastRoll.numberValue] : [1, 2, 3];
-  return steps.map((k) => ({
-    k,
-    slot: track[(((room.knightGlobalIndex + room.direction * k) % track.length) + track.length) % track.length],
-    chosen: Boolean(revealed),
-  }));
+  // Recorrido real: si pasa por un cambio de sentido, los pasos siguientes vuelven hacia atras
+  const path = [];
+  let pos = room.knightGlobalIndex;
+  let dir = room.direction;
+  for (let k = 1; k <= 3; k++) {
+    pos = (((pos + dir) % track.length) + track.length) % track.length;
+    path[k] = track[pos];
+    if (track[pos].kind === 'reverse') dir = -dir;
+  }
+  return steps.map((k) => ({ k, slot: path[k], chosen: Boolean(revealed) }));
 }
 
 function reachDiceHtml(steps, cls = '') {
