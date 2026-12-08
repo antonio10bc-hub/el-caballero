@@ -186,8 +186,21 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"><path d="M9 6l6 6-6 6"/></svg>
         </div>
 
+        <div id="incoming-pile" class="incoming-pile" hidden>
+          <span class="incoming-stack" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="incoming-text">3 fichas para colocar</span>
+        </div>
+
         <div class="tiles-lane">
+          <button id="btn-place-left" class="place-edge-btn" type="button" hidden>
+            <span class="place-plus">+</span>
+            <span>Izquierda</span>
+          </button>
           <div id="tiles-row" class="tiles-row"></div>
+          <button id="btn-place-right" class="place-edge-btn" type="button" hidden>
+            <span class="place-plus">+</span>
+            <span>Derecha</span>
+          </button>
 
         </div>
 

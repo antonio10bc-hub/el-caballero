@@ -232,6 +232,10 @@ const els = {
   btnConfirmYes: $('btn-confirm-yes'),
   tilesStage: $('tiles-stage'),
   tilesRow: $('tiles-row'),
+  incomingPile: $('incoming-pile'),
+  incomingText: $('incoming-text'),
+  btnPlaceLeft: $('btn-place-left'),
+  btnPlaceRight: $('btn-place-right'),
   turnStage: $('turn-stage'),
   turnIntro: $('turn-intro'),
   turnIntroBadge: $('turn-intro-badge'),
@@ -593,7 +597,7 @@ function updateTileSizing() {
   if (count === 0) return;
 
   const stageRect = els.tilesStage.getBoundingClientRect();
-  const sideReserve = 60;
+  const sideReserve = els.btnPlaceLeft.hidden ? 60 : 250;
   const availWidth = Math.max(160, stageRect.width - sideReserve);
   const availHeight = Math.max(100, stageRect.height - 20);
 
@@ -900,6 +904,11 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'PLACE_RECEIVED': {
+      hostHandlePlaceReceived(msg.from, msg.side);
+      break;
+    }
+
     case 'LEAVE': {
       const idx = appState.room.players.findIndex((pl) => pl.id === msg.from);
       if (idx !== -1 && !appState.room.players[idx].isHost) {
@@ -1044,7 +1053,15 @@ function normalizeBoardIndices() {
   if (appState.room.turnIndex >= players.length) {
     appState.room.turnIndex = 0;
   }
-  if (appState.room.turnState === 'choosing_target') {
+  const pending = appState.room.pendingTiles;
+  const pendingGone =
+    appState.room.turnState === 'placing_received' &&
+    (!pending || !players.some((p) => p.id === pending.targetId));
+  if (pendingGone) {
+    appState.room.pendingTiles = null;
+    appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
+  }
+  if (appState.room.turnState === 'choosing_target' || appState.room.turnState === 'sending' || pendingGone) {
     appState.room.turnState = 'waiting_roll';
     appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   }
@@ -1093,6 +1110,7 @@ function startNewRoundAsHost(resolveVotes = false) {
   appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   appState.room.lastRoll = null;
   appState.room.winnerId = null;
+  appState.room.pendingTiles = null;
 
   const track = buildTrack(appState.room.players);
   const firstSlot = track[0];
@@ -1274,11 +1292,14 @@ function hostHandleSendTiles(requesterId, targetId) {
   const target = getTargetCandidates(currentPlayer.id).find((p) => p.id === targetId);
   if (!target) return;
 
-  const count = appState.room.lastRoll?.numberValue || 1;
-  let added = 0;
-  for (let i = 0; i < count; i++) {
-    if (addTileToPlayer(target, 'right')) added += 1;
-  }
+  const rolled = appState.room.lastRoll?.numberValue || 1;
+  const room = Math.max(0, MAX_TILES - ensureTileColors(target, appState.room.players.indexOf(target)).length);
+  const count = Math.min(rolled, room);
+
+  // Parte 1: el que tira lanza las fichas (se ve en su pantalla mientras dura 'sending')
+  appState.room.turnState = 'sending';
+  broadcastState();
+  renderBoard();
 
   const sentMsg = {
     type: 'TILES_SENT',
@@ -1286,30 +1307,160 @@ function hostHandleSendTiles(requesterId, targetId) {
     fromName: currentPlayer.name,
     targetId: target.id,
     targetName: target.name,
-    count: added,
+    count,
   };
   network.broadcast(sentMsg);
   handleTilesSentEvent(sentMsg);
 
+  // Parte 2: el receptor las recibe y las coloca una a una a izquierda o derecha
+  turnMoveTimer = setTimeout(() => {
+    if (appState.room.phase !== 'playing' || appState.room.turnState !== 'sending') return;
+    if (count > 0) {
+      appState.room.turnState = 'placing_received';
+      appState.room.pendingTiles = {
+        targetId: target.id,
+        targetName: target.name,
+        fromName: currentPlayer.name,
+        count,
+        seq: appState.room.turnNo || 0,
+      };
+    } else {
+      advanceTurnAfterTiles();
+    }
+    broadcastState();
+    renderBoard();
+  }, THROW_MS);
+}
+
+function advanceTurnAfterTiles() {
+  appState.room.pendingTiles = null;
   appState.room.turnIndex = getNextAliveTurnIndex(appState.room.turnIndex);
   appState.room.turnState = 'waiting_roll';
   appState.room.turnNo = (appState.room.turnNo || 0) + 1;
+}
+
+function hostHandlePlaceReceived(requesterId, side) {
+  if (!appState.isHost || appState.room.phase !== 'playing') return;
+  if (appState.room.turnState !== 'placing_received') return;
+  const pending = appState.room.pendingTiles;
+  if (!pending || pending.targetId !== requesterId || pending.count <= 0) return;
+  const target = appState.room.players.find((p) => p.id === requesterId);
+  if (!target) return;
+
+  const placed = addTileToPlayer(target, side === 'left' ? 'left' : 'right');
+  pending.count = placed ? pending.count - 1 : 0;
+  if (pending.count <= 0) advanceTurnAfterTiles();
   broadcastState();
   renderBoard();
 }
 
 function handleTilesSentEvent(msg) {
-  sound.playTileBuild();
   const fichas = msg.count === 1 ? 'ficha' : 'fichas';
   if (msg.count <= 0) {
     showToast(`${msg.targetName} ya tiene el máximo de casillas`);
   } else if (msg.targetId === myClientId) {
     sound.vibrate(60);
-    showToast(`${msg.fromName} te manda ${msg.count} ${fichas}`);
-  } else if (msg.fromId === myClientId) {
-    showToast(`Mandas ${msg.count} ${fichas} a ${msg.targetName}`);
+    showToast(`¡${msg.fromName} te lanza ${msg.count} ${fichas}!`);
+  } else if (msg.fromId !== myClientId) {
+    showToast(`${msg.fromName} lanza ${msg.count} ${fichas} a ${msg.targetName}`);
+  }
+}
+
+// ==================== ANIMACION DE FICHAS: LANZAR Y RECIBIR ====================
+const THROW_MS = 1300;
+
+function flyTiles(count, from, toRect, { stagger = 120, duration = 700, arc = -120, onEach } = {}) {
+  const tx = toRect.left + toRect.width / 2;
+  const ty = toRect.top + toRect.height / 2;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.className = `fly-tile ${i % 2 ? 'fly-tile-alt' : ''}`;
+    document.body.appendChild(el);
+    const fx = from.x + (i - (count - 1) / 2) * 14;
+    const mx = (fx + tx) / 2;
+    const my = Math.min(from.y, ty) + arc;
+    const spin = (i % 2 ? -1 : 1) * (300 + i * 40);
+    const anim = el.animate(
+      [
+        { transform: `translate(${fx}px, ${from.y}px) translate(-50%, -50%) rotate(0deg) scale(1)` },
+        { transform: `translate(${mx}px, ${my}px) translate(-50%, -50%) rotate(${spin / 2}deg) scale(1.2)`, offset: 0.5 },
+        { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) rotate(${spin}deg) scale(0.7)` },
+      ],
+      { duration, delay: i * stagger, easing: 'cubic-bezier(0.3, 0, 0.4, 1)', fill: 'both' }
+    );
+    anim.onfinish = () => {
+      el.remove();
+      if (onEach) onEach(i);
+    };
+  }
+}
+
+function bounce(el) {
+  if (!el) return;
+  el.classList.remove('bounce-hit');
+  void el.offsetWidth;
+  el.classList.add('bounce-hit');
+}
+
+// Parte 1: en la pantalla del que tira, las fichas salen disparadas hacia el jugador elegido
+function playThrowAnimation(targetBtn, count) {
+  const stage = els.turnStage.getBoundingClientRect();
+  const to = targetBtn.getBoundingClientRect();
+  const n = Math.max(1, count);
+  const stagger = Math.min(140, 700 / n);
+  sound.playDiceRoll();
+  flyTiles(n, { x: stage.left + stage.width / 2, y: stage.bottom - 10 }, to, {
+    stagger,
+    duration: 620,
+    arc: -90,
+    onEach: (i) => {
+      bounce(targetBtn);
+      sound.playTileBuild();
+      if (i === n - 1) sound.vibrate(30);
+    },
+  });
+}
+
+// Parte 2: en la pantalla del receptor, las fichas llegan volando a su montón
+let receivedAnimSeq = null;
+let receiveReadyAt = 0;
+
+function playReceiveAnimation(count) {
+  const pileRect = els.incomingPile.getBoundingClientRect();
+  const stagger = Math.min(150, 800 / Math.max(1, count));
+  const duration = 650;
+  receiveReadyAt = Date.now() + duration + stagger * (count - 1) + 60;
+  els.btnPlaceLeft.disabled = true;
+  els.btnPlaceRight.disabled = true;
+  flyTiles(count, { x: window.innerWidth / 2, y: -40 }, pileRect, {
+    stagger,
+    duration,
+    arc: 40,
+    onEach: (i) => {
+      bounce(els.incomingPile);
+      sound.playTileBuild();
+      if (i === count - 1) {
+        sound.vibrate(50);
+        els.btnPlaceLeft.disabled = false;
+        els.btnPlaceRight.disabled = false;
+      }
+    },
+  });
+}
+
+let lastPlacedSide = null;
+
+function placeReceivedTile(side) {
+  if (Date.now() < receiveReadyAt) return;
+  sound.unlock();
+  sound.playTileBuild();
+  lastPlacedSide = side;
+  els.btnPlaceLeft.disabled = true;
+  els.btnPlaceRight.disabled = true;
+  if (appState.isHost) {
+    hostHandlePlaceReceived(myClientId, side);
   } else {
-    showToast(`${msg.fromName} manda ${msg.count} ${fichas} a ${msg.targetName}`);
+    network.sendToHost({ type: 'PLACE_RECEIVED', side });
   }
 }
 
@@ -1821,6 +1972,31 @@ function renderBoard() {
     els.tilesRow.appendChild(card);
   });
 
+  // Fichas recibidas: montón + botones de colocar a izquierda o derecha
+  const pending = appState.room.pendingTiles;
+  const placingMine =
+    appState.room.turnState === 'placing_received' && pending && pending.targetId === myClientId && pending.count > 0;
+  els.incomingPile.hidden = !placingMine;
+  els.btnPlaceLeft.hidden = !placingMine;
+  els.btnPlaceRight.hidden = !placingMine;
+  if (placingMine) {
+    els.incomingText.textContent = `${pending.count} ${pending.count === 1 ? 'ficha' : 'fichas'} de ${pending.fromName} · colócalas`;
+    els.incomingPile.dataset.count = String(Math.min(3, pending.count));
+    if (receivedAnimSeq !== pending.seq) {
+      receivedAnimSeq = pending.seq;
+      requestAnimationFrame(() => playReceiveAnimation(pending.count));
+    } else if (Date.now() >= receiveReadyAt) {
+      els.btnPlaceLeft.disabled = false;
+      els.btnPlaceRight.disabled = false;
+    }
+  }
+  if (lastPlacedSide) {
+    const cards = els.tilesRow.querySelectorAll('.tile-card');
+    const card = lastPlacedSide === 'left' ? cards[0] : cards[cards.length - 1];
+    if (card) card.classList.add('tile-new');
+    lastPlacedSide = null;
+  }
+
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
 
   if (appState.activeKnight) {
@@ -1845,8 +2021,24 @@ function renderBoard() {
 
 function renderTurnDock() {
   const state = appState.room.turnState;
+  const players = appState.room.players;
+  const turnPlayer = players[appState.room.turnIndex] || null;
+  const pending = appState.room.pendingTiles;
   els.turnStatusPill.hidden = true;
   els.btnNewRound.hidden = true;
+
+  if (state === 'placing_received' && pending) {
+    if (pending.targetId !== myClientId) {
+      els.turnStatusPill.hidden = false;
+      els.turnStatusText.textContent = `${pending.targetName} coloca sus fichas`;
+    }
+    return;
+  }
+  if (state !== 'finished' && turnPlayer && turnPlayer.id !== myClientId) {
+    els.turnStatusPill.hidden = false;
+    els.turnStatusText.textContent = `Turno de ${turnPlayer.name}`;
+    return;
+  }
 
   if (state === 'finished') {
     const winner = appState.room.players.find((p) => p.id === appState.room.winnerId);
@@ -1887,10 +2079,12 @@ function renderTurnStage() {
     }, TURN_INTRO_MS + 20);
   }
 
+  // Solo el jugador del turno ve el aviso, los dados y la eleccion; el resto sigue viendo su tablero
   let mode = 'none';
-  if (state === 'waiting_roll' && turnPlayer) mode = Date.now() < introUntil ? 'intro' : 'dice';
+  if (!isMyTurn) mode = 'none';
+  else if (state === 'waiting_roll') mode = Date.now() < introUntil ? 'intro' : 'dice';
   else if (state === 'rolling') mode = 'dice';
-  else if (state === 'choosing_target') mode = 'target';
+  else if (state === 'choosing_target' || state === 'sending') mode = 'target';
 
   const active = mode !== 'none';
   els.turnStage.hidden = !active;
@@ -1906,7 +2100,7 @@ function renderTurnStage() {
   if (mode === 'intro') {
     els.turnIntroBadge.textContent = String(seat);
     applyPlayerColor(els.turnIntroBadge, turnPlayer.color);
-    els.turnIntroText.textContent = isMyTurn ? 'Tu turno' : `Turno de ${turnPlayer.name}`;
+    els.turnIntroText.textContent = 'Tu turno';
     els.turnIntroText.style.color = pc.border;
     els.turnIntro.classList.remove('turn-intro-pop');
     void els.turnIntro.offsetWidth;
@@ -1924,23 +2118,22 @@ function renderTurnStage() {
       els.diceHint.classList.toggle('dice-hint-result', !diceAnimating && Boolean(diceResultText));
     } else {
       els.diceHint.classList.remove('dice-hint-result');
-      els.diceHint.textContent = canRoll ? 'Toca para tirar' : `${turnPlayer.name} va a tirar`;
+      els.diceHint.textContent = 'Toca para tirar';
     }
     return;
   }
 
-  // Elegir a quien mandar las fichas
+  // Elegir a quien mandar las fichas (se mantiene durante el lanzamiento)
+  if (state === 'sending') return;
   const n = room.lastRoll?.numberValue || 1;
   const fichas = n === 1 ? 'ficha' : 'fichas';
-  els.targetTitle.textContent = isMyTurn
-    ? `Manda ${n} ${fichas} a...`
-    : `${turnPlayer.name} elige a quién manda ${n} ${fichas}`;
+  els.targetTitle.textContent = `Lanza ${n} ${fichas} a...`;
   els.targetList.innerHTML = '';
   getTargetCandidates(turnPlayer.id).forEach((p) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'target-btn';
-    btn.disabled = !isMyTurn;
+    btn.disabled = false;
     const badge = document.createElement('span');
     badge.className = 'target-badge';
     badge.textContent = String(players.indexOf(p) + 1);
@@ -1957,6 +2150,10 @@ function renderTurnStage() {
       sound.unlock();
       sound.playClick();
       els.targetList.querySelectorAll('.target-btn').forEach((b) => (b.disabled = true));
+      els.targetTitle.textContent = `¡Lanzando a ${p.name}!`;
+      btn.classList.add('target-btn-chosen');
+      const room0 = Math.max(0, MAX_TILES - count);
+      playThrowAnimation(btn, Math.min(n, room0));
       if (appState.isHost) {
         hostHandleSendTiles(myClientId, p.id);
       } else {
@@ -2057,6 +2254,9 @@ function bindEvents() {
   });
 
   // Turnos y 2 dados
+  els.btnPlaceLeft.addEventListener('click', () => placeReceivedTile('left'));
+  els.btnPlaceRight.addEventListener('click', () => placeReceivedTile('right'));
+
   els.diceTap.addEventListener('click', () => {
     if (els.diceTap.disabled) return;
     sound.unlock();
