@@ -1719,6 +1719,17 @@ body.rotate-bypassed .rotate-overlay {
   box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.6), 0 2px 0 var(--pc-border) !important;
 }
 
-.player-row {
-  border-left: 5px solid var(--pc-border, #dec39e);
+/* Tarjeta de la mesa entera con el color del jugador */
+.player-row.player-row-colored {
+  background: var(--pc-light);
+  border-color: var(--pc-border);
+}
+
+.player-row-me.player-row-colored {
+  border-width: 2px;
+}
+
+.player-row-me.player-row-colored:hover {
+  background: var(--pc-light);
+  filter: brightness(0.98);
 }

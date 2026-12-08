@@ -587,14 +587,14 @@ function resolvePlayerName() {
 
 // Colores clasicos en pastel: cada jugador de la mesa recibe uno libre al entrar
 const PLAYER_COLORS = [
-  { id: 'red', label: 'Rojo', bg: '#f7a8a1', border: '#d9776e', text: '#5a1f1a' },
-  { id: 'blue', label: 'Azul', bg: '#a9c9f2', border: '#6f9bd6', text: '#17345c' },
-  { id: 'green', label: 'Verde', bg: '#b3e2b0', border: '#78bb74', text: '#1f4a1d' },
-  { id: 'yellow', label: 'Amarillo', bg: '#fbe49a', border: '#dbb94e', text: '#4f3b06' },
-  { id: 'purple', label: 'Morado', bg: '#cfb8ec', border: '#9f84cc', text: '#36205a' },
-  { id: 'orange', label: 'Naranja', bg: '#fbc49a', border: '#e0915c', text: '#56280a' },
-  { id: 'pink', label: 'Rosa', bg: '#f7bfdc', border: '#d987b2', text: '#5a1a3c' },
-  { id: 'teal', label: 'Turquesa', bg: '#a6e0dc', border: '#62b3ad', text: '#11423f' },
+  { id: 'red', label: 'Rojo', light: '#fde6e3', bg: '#f49189', border: '#d2665c', text: '#5a1f1a' },
+  { id: 'blue', label: 'Azul', light: '#e3eefc', bg: '#8fb8ee', border: '#5c8bcf', text: '#17345c' },
+  { id: 'green', label: 'Verde', light: '#e5f6e3', bg: '#98d694', border: '#66ad61', text: '#1f4a1d' },
+  { id: 'yellow', label: 'Amarillo', light: '#fef6d9', bg: '#f8d872', border: '#d3ac36', text: '#4f3b06' },
+  { id: 'purple', label: 'Morado', light: '#f0e8fa', bg: '#bea0e6', border: '#8f6fc4', text: '#36205a' },
+  { id: 'orange', label: 'Naranja', light: '#feebdc', bg: '#f8ae76', border: '#d97f42', text: '#56280a' },
+  { id: 'pink', label: 'Rosa', light: '#fdebf4', bg: '#f2a5cc', border: '#d0729f', text: '#5a1a3c' },
+  { id: 'teal', label: 'Turquesa', light: '#e2f5f3', bg: '#86d3cd', border: '#4ea69f', text: '#11423f' },
 ];
 
 function pickFreePlayerColor(players) {
@@ -1572,7 +1572,12 @@ function renderLobby() {
       seatNum.className = 'player-seat-num';
       seatNum.textContent = String(idx + 1);
       applyPlayerColor(seatNum, p.color);
-      if (p.color) li.style.setProperty('--pc-border', PLAYER_COLORS.find((c) => c.id === p.color)?.border || '');
+      const pc = PLAYER_COLORS.find((c) => c.id === p.color);
+      if (pc) {
+        li.classList.add('player-row-colored');
+        li.style.setProperty('--pc-light', pc.light);
+        li.style.setProperty('--pc-border', pc.border);
+      }
 
       const nameWrap = document.createElement('div');
       nameWrap.className = 'player-name-wrap';
