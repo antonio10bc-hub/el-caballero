@@ -14,7 +14,6 @@ import {
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const FALLBACK_NAMES = ['Caballero', 'Escudero', 'Heraldo', 'Alquimista', 'Bardo', 'Centinela'];
 // Dado de pasos del caballo
-const STEP_DIE_FACES = [1, 1, 2, 2, 3, 3];
 const INITIAL_LIVES = 3;
 const LEAD_TIME_MS = 135;
 const MIN_TILES = 1;
@@ -213,9 +212,68 @@ const TILE_KINDS = {
   },
 };
 
-// Vidas maximas de la partida (ajuste de sala); la curacion no pasa de aqui
+// ==================== OPCIONES DE SALA (las elige el anfitrion en el lobby) ====================
+const ROOM_OPTIONS = {
+  lives: { values: [2, 3, 4, 5], label: (v) => `${v} vidas` },
+  dice: { values: ['short', 'classic'], label: (v) => (v === 'classic' ? 'Dado 1-6' : 'Dado 1-3') },
+  specials: { values: ['low', 'normal', 'high'], label: (v) => ({ low: 'Pocas especiales', normal: 'Especiales normal', high: 'Muchas especiales' })[v] },
+};
+const DEFAULT_ROOM_SETTINGS = { lives: INITIAL_LIVES, dice: 'short', specials: 'normal' };
+const SPECIALS_FACTOR = { low: 0.5, normal: 1, high: 2 };
+// Caras del dado: 1-3 (caras opuestas iguales) o clasico 1-6
+const DIE_FACE_MAPS = {
+  short: { front: 1, back: 1, top: 2, bottom: 2, right: 3, left: 3 },
+  classic: { front: 1, back: 6, top: 2, bottom: 5, right: 3, left: 4 },
+};
+
+function roomSettings() {
+  return { ...DEFAULT_ROOM_SETTINGS, ...(appState.room?.settings || {}) };
+}
+
+// Vidas maximas de la partida; la curacion no pasa de aqui
 function maxLives() {
-  return appState.room?.settings?.lives || INITIAL_LIVES;
+  return roomSettings().lives;
+}
+
+function dieFaceMap() {
+  return DIE_FACE_MAPS[roomSettings().dice] || DIE_FACE_MAPS.short;
+}
+
+function maxDieValue() {
+  return Math.max(...Object.values(dieFaceMap()));
+}
+
+function cycleRoomOption(key) {
+  const opt = ROOM_OPTIONS[key];
+  if (!opt || !appState.isHost || appState.room.phase !== 'lobby') return;
+  const settings = roomSettings();
+  const i = opt.values.indexOf(settings[key]);
+  settings[key] = opt.values[(i + 1) % opt.values.length];
+  appState.room.settings = settings;
+  appState.room.players.forEach((p) => {
+    p.lives = settings.lives;
+  });
+  broadcastState();
+  renderLobby();
+}
+
+function renderLobbyOptions() {
+  const settings = roomSettings();
+  const host = appState.isHost;
+  els.lobbyOptions.innerHTML = Object.entries(ROOM_OPTIONS)
+    .map(([key, opt]) => {
+      const text = opt.label(settings[key]);
+      return host
+        ? `<button type="button" class="lobby-option" data-option="${key}" title="Cambiar">${text}</button>`
+        : `<span class="lobby-option lobby-option-ro">${text}</span>`;
+    })
+    .join('');
+}
+
+function renderVibrationBadge() {
+  const on = sound.vibrationOn;
+  els.vibrationStatusBadge.textContent = on ? 'ON' : 'OFF';
+  els.vibrationStatusBadge.className = `settings-badge ${on ? 'settings-badge-on' : 'settings-badge-off'}`;
 }
 
 // Fichas extra en cadena (hielo / muelle) como mucho por tirada
@@ -234,11 +292,13 @@ function countTileKindsOnBoard() {
 
 function drawRandomTileKind() {
   const onBoard = countTileKindsOnBoard();
+  const factor = SPECIALS_FACTOR[roomSettings().specials] || 1;
+  const weightOf = (k) => k.weight * (k.special ? factor : 1);
   const entries = Object.entries(TILE_KINDS).filter(([id, k]) => !k.max || (onBoard[id] || 0) < k.max);
-  const total = entries.reduce((sum, [, k]) => sum + k.weight, 0);
+  const total = entries.reduce((sum, [, k]) => sum + weightOf(k), 0);
   let r = Math.random() * total;
   for (const [id, k] of entries) {
-    r -= k.weight;
+    r -= weightOf(k);
     if (r <= 0) return id;
   }
   return 'normal';
@@ -426,6 +486,9 @@ const els = {
   settingsMenu: $('settings-menu'),
   btnSoundToggle: $('btn-sound-toggle'),
   soundStatusBadge: $('sound-status-badge'),
+  btnVibrationToggle: $('btn-vibration-toggle'),
+  vibrationStatusBadge: $('vibration-status-badge'),
+  lobbyOptions: $('lobby-options'),
   settingsAnimalPills: $('settings-animal-pills'),
   btnBackLobby: $('btn-back-lobby'),
   btnBackLobbyLabel: $('btn-back-lobby-label'),
@@ -470,17 +533,6 @@ const els = {
   btnPlayAgain: $('btn-play-again'),
   btnGameOverLeave: $('btn-game-over-leave'),
   confettiLayer: $('confetti-layer'),
-  testFloatWrap: $('test-float-wrap'),
-  testDrawer: $('test-drawer'),
-  btnTestToggle: $('btn-test-toggle'),
-  btnTestClose: $('btn-test-close'),
-  btnPlayPause: $('btn-play-pause'),
-  playPauseSvg: $('play-pause-svg'),
-  playPauseLabel: $('play-pause-label'),
-  btnStepOnce: $('btn-step-once'),
-  btnReverse: $('btn-reverse'),
-  reverseLabel: $('reverse-label'),
-  speedPills: $('speed-pills'),
   goSummary: $('game-over-summary'),
   lobbySeatBanner: $('lobby-seat-banner'),
   btnBagInfo: $('btn-bag-info'),
@@ -491,10 +543,6 @@ const els = {
   btnHowtoSettings: $('btn-howto-settings'),
   btnHowtoClose: $('btn-howto-close'),
   gameSpeedPills: $('game-speed-pills'),
-  testTileCount: $('test-tile-count'),
-  btnTestTileMinus: $('btn-test-tile-minus'),
-  btnTestTilePlus: $('btn-test-tile-plus'),
-  btnTestResetLives: $('btn-test-reset-lives'),
 };
 
 // ==================== BUCLE 3D EN TIEMPO REAL ====================
@@ -761,8 +809,6 @@ const CUBE_SHOW = {
   bottom: [90, 0],
   back: [0, 180],
 };
-// Dado de pasos 1, 1, 2, 2, 3, 3 (caras opuestas iguales)
-const STEP_CUBE = { front: 1, back: 1, top: 2, bottom: 2, right: 3, left: 3 };
 let diceBuilt = false;
 let diceAnimating = false;
 let diceResultText = '';
@@ -776,12 +822,14 @@ function pipsHtml(value) {
 }
 
 function buildDiceFaces() {
-  if (diceBuilt) return;
-  diceBuilt = true;
+  const mode = roomSettings().dice;
+  if (diceBuilt === mode) return;
+  diceBuilt = mode;
+  const faceMap = dieFaceMap();
   els.cubeNumber.innerHTML =
     CUBE_FACES.map((f) => `<div class="die3d-core die3d-${f}"></div>`).join('') +
     CUBE_FACES.map(
-      (f) => `<div class="die3d-face die3d-${f} die3d-pips">${pipsHtml(STEP_CUBE[f])}</div>`
+      (f) => `<div class="die3d-face die3d-${f} die3d-pips">${pipsHtml(faceMap[f])}</div>`
     ).join('');
 }
 
@@ -920,7 +968,7 @@ function makePlayerRecord(id, name, isHost, seatIdx, color = PLAYER_COLORS[0].id
     color,
     name: (name || 'Jugador').slice(0, 16),
     tileColors: [seatIdx % 2 === 0 ? 'sand' : 'terracotta'],
-    lives: INITIAL_LIVES,
+    lives: maxLives(),
     ready: true,
     isHost,
   };
@@ -946,6 +994,7 @@ function createRoom() {
     phase: 'lobby',
     animal: 'horse',
     animalVotes: {},
+    settings: { ...DEFAULT_ROOM_SETTINGS },
     players: [makePlayerRecord(myClientId, appState.myName, true, 0)],
     running: false,
     direction: 1,
@@ -2042,7 +2091,8 @@ function hostHandleRollDice(requesterId) {
     stopHostLoop();
   }
 
-  const numberValue = STEP_DIE_FACES[Math.floor(Math.random() * STEP_DIE_FACES.length)];
+  const dieFaces = Object.values(dieFaceMap());
+  const numberValue = dieFaces[Math.floor(Math.random() * dieFaces.length)];
   appState.room.turnState = 'rolling';
   appState.room.lastRoll = { playerId: player.id, playerName: player.name, numberValue };
   hostSync();
@@ -2429,40 +2479,6 @@ function addTileToPlayer(player, side = 'right', kind = 'normal', fromId = null)
   return true;
 }
 
-function removeTileFromPlayer(player) {
-  const seatIdx = appState.room.players.findIndex((p) => p.id === player.id);
-  const colors = ensureTileColors(player, seatIdx);
-  if (colors.length <= MIN_TILES) return false;
-  colors.pop();
-  ensureTileKinds(player, seatIdx).length = colors.length;
-  ensureTileFrom(player, seatIdx).length = colors.length;
-  normalizeBoardIndices();
-  return true;
-}
-
-// ==================== CONTROLES DE TESTEO ====================
-function setHostRunning(running) {
-  if (!appState.isHost) return;
-  appState.room.running = running;
-  stopHostLoop();
-  broadcastState();
-  renderTestDrawer();
-
-  if (running) {
-    triggerHostStep();
-    scheduleNextHostTick();
-  }
-}
-
-function scheduleNextHostTick() {
-  stopHostLoop();
-  if (!appState.isHost || !appState.room.running || appState.room.phase !== 'playing') return;
-  hostLoopTimer = setTimeout(() => {
-    if (!appState.room.running || appState.room.phase !== 'playing') return;
-    triggerHostStep();
-    scheduleNextHostTick();
-  }, appState.room.speedMs);
-}
 
 function triggerHostStep(forcedGlobal = null, extra = {}) {
   if (!appState.isHost) return;
@@ -2507,7 +2523,9 @@ function playDiceRollAnimation(rollEvent) {
   if (appState.view === 'board') renderTurnStage();
   sound.playDiceRoll();
 
-  const faces = CUBE_FACES.filter((f) => STEP_CUBE[f] === rollEvent.numberValue);
+  buildDiceFaces();
+  const faceMap = dieFaceMap();
+  const faces = CUBE_FACES.filter((f) => faceMap[f] === rollEvent.numberValue);
   const face = faces[(appState.room.turnNo || 0) % faces.length];
   diceSpin += 2;
   setDiceLanded(false);
@@ -2879,6 +2897,7 @@ function renderLobby() {
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   applyPlayerColor(els.lobbyMySeat, myIndex >= 0 ? players[myIndex].color : null);
   els.lobbyMyRole.textContent = appState.isHost ? 'Anfitrión' : 'Jugador';
+  renderLobbyOptions();
   const myColor = myIndex >= 0 ? PLAYER_COLORS.find((c) => c.id === players[myIndex].color) : null;
   els.lobbySeatBanner.classList.toggle('seat-banner-colored', Boolean(myColor));
   if (myColor) {
@@ -3154,7 +3173,7 @@ function buildHowTo() {
       text: 'Para otro… o para ti',
     },
     { art: `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, text: 'Colócala a un lado' },
-    { art: `${miniDie(1)}${miniDie(2)}${miniDie(3)}`, text: 'Dado de 1 a 3' },
+    { art: maxDieValue() > 3 ? `${miniDie(1)}${miniDie(3)}${miniDie(6)}` : `${miniDie(1)}${miniDie(2)}${miniDie(3)}`, text: `Dado de 1 a ${maxDieValue()}` },
     {
       art: `<span class="howto-hop"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><svg viewBox="0 0 90 20" class="howto-arcs"><path d="M8 18 Q22 0 36 18 M36 18 Q50 0 64 18 M64 18 Q76 4 86 14" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span class="howto-tiles">${miniTile()}${miniTile('', 'mini-tile-alt')}${miniTile()}${miniTile('', 'mini-tile-alt')}</span></span>`,
       text: 'El caballo salta de móvil en móvil',
@@ -3309,7 +3328,7 @@ function renderBoard() {
   const me =
     myIndex >= 0
       ? players[myIndex]
-      : { tileColors: ['sand'], lives: INITIAL_LIVES, name: appState.myName };
+      : { tileColors: ['sand'], lives: maxLives(), name: appState.myName };
   const myColors = ensureTileColors(me, Math.max(0, myIndex));
   const myKinds = ensureTileKinds(me, Math.max(0, myIndex));
   const track = buildTrack(players);
@@ -3322,9 +3341,9 @@ function renderBoard() {
   els.boardPlayerName.textContent = me.name;
 
   els.boardLives.innerHTML = '';
-  const currentLives = typeof me.lives === 'number' ? me.lives : INITIAL_LIVES;
+  const currentLives = typeof me.lives === 'number' ? me.lives : maxLives();
   const prevLives = seenLives.has(myClientId) ? seenLives.get(myClientId) : currentLives;
-  for (let i = 0; i < INITIAL_LIVES; i++) {
+  for (let i = 0; i < maxLives(); i++) {
     const wrap = document.createElement('span');
     wrap.innerHTML = SHIELD_SVG;
     const svg = wrap.firstElementChild;
@@ -3478,7 +3497,6 @@ function renderBoard() {
   renderTurnDock(turnPlayer, isMyTurn);
   renderGameOver();
   renderTurnStage();
-  renderTestDrawer();
   requestAnimationFrame(updateTileSizing);
 }
 
@@ -3493,12 +3511,13 @@ function getRollReach() {
   if (track.length === 0) return [];
   const revealed =
     room.lastRoll && (room.turnState === 'knight_ready' || (room.turnState === 'rolling' && rollRevealedTurnNo === room.turnNo));
-  const steps = revealed ? [room.lastRoll.numberValue] : [1, 2, 3];
+  const top = maxDieValue();
+  const steps = revealed ? [room.lastRoll.numberValue] : Array.from({ length: top }, (_, i) => i + 1);
   // Recorrido real: si pasa por un cambio de sentido, los pasos siguientes vuelven hacia atras
   const path = [];
   let pos = room.knightGlobalIndex;
   let dir = room.direction;
-  for (let k = 1; k <= 3; k++) {
+  for (let k = 1; k <= top; k++) {
     pos = (((pos + dir) % track.length) + track.length) % track.length;
     path[k] = track[pos];
     if (track[pos].kind === 'reverse') dir = -dir;
@@ -3767,29 +3786,6 @@ function renderTurnStage() {
   });
 }
 
-function renderTestDrawer() {
-  els.testFloatWrap.hidden = !appState.isHost;
-  if (!appState.isHost) return;
-
-  const me = appState.room.players.find((p) => p.id === myClientId);
-  const myCount = me ? ensureTileColors(me, 0).length : 1;
-  els.testTileCount.textContent = String(myCount);
-  els.btnTestTileMinus.disabled = myCount <= MIN_TILES;
-  els.btnTestTilePlus.disabled = myCount >= MAX_TILES;
-
-  els.playPauseLabel.textContent = appState.room.running ? 'Pausar' : 'Arrancar';
-  els.playPauseSvg.innerHTML = appState.room.running
-    ? '<rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/>'
-    : '<polygon points="6 4 20 12 6 20 6 4"/>';
-
-  els.btnStepOnce.disabled = appState.room.running;
-  els.reverseLabel.textContent = appState.room.direction === 1 ? 'Horario' : 'Inverso';
-
-  els.speedPills.querySelectorAll('.speed-pill').forEach((btn) => {
-    btn.classList.toggle('speed-pill-active', Number(btn.dataset.ms) === appState.room.speedMs);
-  });
-}
-
 // ==================== EVENTOS DE USUARIO ====================
 function bindEvents() {
   els.btnForceLandscape.addEventListener('click', () => {
@@ -3868,6 +3864,23 @@ function bindEvents() {
     if (!nextMuted) sound.playClick();
   });
 
+  renderVibrationBadge();
+  els.btnVibrationToggle.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    sound.setVibration(!sound.vibrationOn);
+    renderVibrationBadge();
+    sound.vibrate(60);
+  });
+
+  els.lobbyOptions.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-option]');
+    if (!btn || !appState.isHost) return;
+    sound.unlock();
+    sound.playClick();
+    cycleRoomOption(btn.dataset.option);
+  });
+
   els.btnBackLobby.addEventListener('click', () => {
     sound.playClick();
     els.lobbyConfirmBox.hidden = false;
@@ -3933,97 +3946,12 @@ function bindEvents() {
     startNewRoundAsHost(false);
   });
 
-  // Panel flotante Test
-  els.btnTestToggle.addEventListener('click', () => {
-    sound.unlock();
-    sound.playClick();
-    els.testDrawer.hidden = !els.testDrawer.hidden;
-  });
-
-  els.btnTestClose.addEventListener('click', () => {
-    sound.playClick();
-    els.testDrawer.hidden = true;
-  });
-
-  els.btnPlayPause.addEventListener('click', () => {
-    sound.unlock();
-    sound.playClick();
-    setHostRunning(!appState.room.running);
-  });
-
-  els.btnStepOnce.addEventListener('click', () => {
-    sound.unlock();
-    if (!appState.room.running) triggerHostStep();
-  });
-
-  els.btnReverse.addEventListener('click', () => {
-    sound.unlock();
-    sound.playClick();
-    appState.room.direction = appState.room.direction === 1 ? -1 : 1;
-    broadcastState();
-    renderBoard();
-  });
-
   els.gameSpeedPills.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-speed]');
     if (!btn) return;
     sound.unlock();
     sound.playClick();
     setGameSpeed(Number(btn.dataset.speed));
-  });
-
-  els.speedPills.addEventListener('click', (e) => {
-    const btn = e.target.closest('.speed-pill');
-    if (!btn || !appState.isHost) return;
-    sound.unlock();
-    sound.playClick();
-    appState.room.speedMs = Number(btn.dataset.ms);
-    broadcastState();
-    renderTestDrawer();
-    if (appState.room.running) {
-      scheduleNextHostTick();
-    }
-  });
-
-  els.btnTestTilePlus.addEventListener('click', () => {
-    if (!appState.isHost) return;
-    sound.playTileBuild();
-    const me = appState.room.players.find((p) => p.id === myClientId);
-    if (me && addTileToPlayer(me, 'right')) {
-      broadcastState();
-      renderBoard();
-    }
-  });
-
-  els.btnTestTileMinus.addEventListener('click', () => {
-    if (!appState.isHost) return;
-    sound.playClick();
-    const me = appState.room.players.find((p) => p.id === myClientId);
-    if (me && removeTileFromPlayer(me)) {
-      broadcastState();
-      renderBoard();
-    }
-  });
-
-  els.btnTestResetLives.addEventListener('click', () => {
-    if (!appState.isHost) return;
-    sound.playClick();
-    appState.room.players.forEach((p, idx) => {
-      p.lives = INITIAL_LIVES;
-      if (p.out) {
-        p.out = false;
-        p.outAnnounced = false;
-        p.tileColors = [idx % 2 === 0 ? 'sand' : 'terracotta'];
-        p.tileKinds = ['normal'];
-      }
-    });
-    if (appState.room.turnState === 'finished') {
-      appState.room.winnerId = null;
-      beginTurn(appState.room.turnIndex);
-    }
-    broadcastState();
-    renderBoard();
-    showToast('Vidas restauradas a 3');
   });
 
   window.addEventListener('resize', () => {

@@ -4,6 +4,7 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.vibrationOn = localStorage.getItem('ec_vibration') !== 'off';
     this.noiseBuffer = null;
   }
 
@@ -194,8 +195,18 @@ class SoundEngine {
     osc.stop(now + 0.055);
   }
 
+  setVibration(on) {
+    this.vibrationOn = Boolean(on);
+    try {
+      localStorage.setItem('ec_vibration', this.vibrationOn ? 'on' : 'off');
+    } catch (_) {
+      // Ignorar
+    }
+  }
+
+  // La vibracion va aparte del sonido: se puede jugar en silencio con vibracion o al reves
   vibrate(ms = 24) {
-    if (this.muted) return;
+    if (!this.vibrationOn) return;
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate(ms);

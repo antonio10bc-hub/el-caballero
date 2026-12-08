@@ -103,6 +103,7 @@
           <div class="seat-banner seat-banner-clean" id="lobby-seat-banner">
             <div class="seat-badge-hero" id="lobby-my-seat">#1</div>
             <strong class="seat-role-title" id="lobby-my-role">Anfitrión</strong>
+            <div id="lobby-options" class="lobby-options" aria-label="Opciones de la partida"></div>
           </div>
 
           <div class="retro-panel peana-picker-card">
@@ -154,6 +155,14 @@
                 <span>Sonido y efectos</span>
               </span>
               <span id="sound-status-badge" class="settings-badge settings-badge-on">ON</span>
+            </button>
+
+            <button id="btn-vibration-toggle" class="settings-item" type="button">
+              <span class="settings-item-left">
+                <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/></svg>
+                <span>Vibración</span>
+              </span>
+              <span id="vibration-status-badge" class="settings-badge settings-badge-on">ON</span>
             </button>
 
             <button id="btn-howto-settings" class="settings-item" type="button">
@@ -296,48 +305,6 @@
         </div>
       </div>
 
-      <div id="test-float-wrap" class="test-float-wrap" hidden>
-        <div id="test-drawer" class="retro-panel test-drawer" hidden>
-          <div class="test-drawer-head">
-            <span class="micro-label">Panel de Testeo</span>
-            <button id="btn-test-close" class="retro-chip-btn">Cerrar</button>
-          </div>
-
-          <div class="test-btn-grid">
-            <button id="btn-play-pause" class="btn btn-gold btn-xs">
-              <svg id="play-pause-svg" class="ui-svg-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-              <span id="play-pause-label">Arrancar</span>
-            </button>
-            <button id="btn-step-once" class="btn btn-warm btn-xs">Paso +1</button>
-            <button id="btn-reverse" class="btn btn-warm btn-xs">
-              <span id="reverse-label">Horario</span>
-            </button>
-          </div>
-
-          <div class="test-row">
-            <span class="micro-label">Ritmo</span>
-            <div class="speed-pills" id="speed-pills">
-              <button class="speed-pill" data-ms="1100">Lento</button>
-              <button class="speed-pill speed-pill-active" data-ms="680">Normal</button>
-              <button class="speed-pill" data-ms="380">Rápido</button>
-              <button class="speed-pill" data-ms="230">Turbo</button>
-            </div>
-          </div>
-
-          <div class="test-row">
-            <span class="micro-label">Casillas test (<span id="test-tile-count">1</span>)</span>
-            <div class="test-mini-actions">
-              <button id="btn-test-tile-minus" class="retro-chip-btn">-1</button>
-              <button id="btn-test-tile-plus" class="retro-chip-btn">+1</button>
-              <button id="btn-test-reset-lives" class="retro-chip-btn">Vidas x3</button>
-            </div>
-          </div>
-        </div>
-
-        <button id="btn-test-toggle" class="test-fab" title="Abrir controles de testeo">
-          <span>Test</span>
-        </button>
-      </div>
     </section>
   </div>
 

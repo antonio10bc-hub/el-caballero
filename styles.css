@@ -1513,80 +1513,8 @@ body.rotate-bypassed .rotate-overlay {
   display: none;
 }
 
-/* ==================== MENÚ FLOTANTE DE TESTEO ==================== */
-.test-float-wrap {
-  position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(10px, env(safe-area-inset-bottom));
-  z-index: 65;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.test-float-wrap[hidden] {
-  display: none;
-}
-
-.test-fab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 11px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #fffefb 0%, #f2e4cc 100%);
-  border: 2px solid #cfa97d;
-  color: #543722;
-  font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #bda07a, 0 6px 12px rgba(112, 76, 38, 0.14);
-}
-
-.test-drawer {
-  width: 304px;
-  max-width: calc(100vw - 24px);
-  padding: 10px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.test-drawer[hidden] {
-  display: none;
-}
-
-.test-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.test-drawer-head .micro-label {
-  margin: 0;
-}
-
-.test-btn-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr 1fr;
-  gap: 6px;
-}
-
-.test-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.test-row .micro-label {
-  margin: 0;
-}
-
-.speed-pills,
-.test-mini-actions {
+/* ==================== PASTILLAS DE OPCIONES ==================== */
+.speed-pills {
   display: flex;
   gap: 4px;
 }
@@ -3041,3 +2969,10 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .radar-medallion-offline::after { content: '⚡'; position: absolute; top: -6px; right: -4px; font-size: 11px; }
 .player-row-offline { opacity: 0.55; }
 .player-row-offline .player-tags { color: #c8281f; }
+/* Opciones de sala en la franja del lobby (el anfitrion las cambia tocandolas) */
+.lobby-options { margin-left: auto; display: flex; gap: 5px; flex-wrap: nowrap; min-width: 0; }
+.lobby-option { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 0.72rem; line-height: 1; padding: 5px 8px; border: none; border-radius: 3px; background: #fffdf7; color: #4a2d18; box-shadow: 1px 2px 0 rgba(90,60,30,.22); white-space: nowrap; }
+button.lobby-option { cursor: pointer; }
+button.lobby-option::after { content: ' ▸'; color: #d98e16; }
+button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(90,60,30,.22); }
+.lobby-option-ro { opacity: 0.8; }
