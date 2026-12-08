@@ -200,8 +200,6 @@ const els = {
   },
   btnForceLandscape: $('btn-force-landscape'),
   homeCanvas: $('home-3d-canvas'),
-  homeAnimalPills: $('home-animal-pills'),
-  inputName: $('input-name'),
   inputCode: $('input-code'),
   btnCreate: $('btn-create'),
   btnJoin: $('btn-join'),
@@ -435,12 +433,6 @@ function renderAnimalPills(container, currentId, onPick, voteCounts = null) {
   });
 }
 
-function selectHomeAnimal(animalId) {
-  appState.preferredAnimal = animalId;
-  localStorage.setItem('ec_animal', animalId);
-  renderAnimalPills(els.homeAnimalPills, animalId, selectHomeAnimal);
-}
-
 function voteLobbyAnimal(animalId) {
   if (appState.isHost) {
     if (!appState.room.animalVotes) appState.room.animalVotes = {};
@@ -586,11 +578,6 @@ function updateTileSizing() {
 
 // ==================== FLUJO DE CONEXIÓN ====================
 function resolvePlayerName() {
-  const typed = els.inputName.value.trim();
-  if (typed) {
-    localStorage.setItem('ec_player_name', typed);
-    return typed;
-  }
   const saved = localStorage.getItem('ec_player_name');
   if (saved) return saved;
   return FALLBACK_NAMES[Math.floor(Math.random() * FALLBACK_NAMES.length)];
@@ -700,7 +687,6 @@ function leaveRoom(reasonToast = '') {
   appState.joinedConfirmed = false;
   appState.activeKnight = null;
   switchView('home');
-  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectHomeAnimal);
   if (reasonToast) showToast(reasonToast);
 }
 
@@ -1451,7 +1437,6 @@ function submitMyRename(rawName) {
 
   appState.myName = clean;
   localStorage.setItem('ec_player_name', clean);
-  els.inputName.value = clean;
 
   if (appState.isHost) {
     const me = appState.room.players.find((p) => p.id === myClientId);
@@ -2028,16 +2013,12 @@ function bindEvents() {
 
 // ==================== ARRANQUE ====================
 function init() {
-  const savedName = localStorage.getItem('ec_player_name');
-  if (savedName) els.inputName.value = savedName;
-
   const params = new URLSearchParams(window.location.search);
   const sala = (params.get('sala') || '').trim().toUpperCase().slice(0, 4);
   if (sala.length === 4) {
     els.inputCode.value = sala;
   }
 
-  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectHomeAnimal);
   bindEvents();
   start3DLoop();
 }

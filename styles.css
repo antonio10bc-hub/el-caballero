@@ -375,49 +375,37 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .home-col-brand {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.preview-3d-box {
-  width: 144px;
-  height: 144px;
-  background: radial-gradient(circle at 50% 45%, #fffef9 0%, #f6e7cb 82%);
-  border: 2px solid #d6b286;
-  border-radius: 6px;
-  box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 rgba(196, 156, 108, 0.35);
   display: grid;
   place-items: center;
-  margin-bottom: 7px;
+  min-height: 0;
 }
 
-.brand-title {
-  margin: 0;
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: clamp(1.3rem, 2.8vw, 1.75rem);
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  color: #4a2d18;
-  text-shadow: 0 2px 0 #ffffff;
-}
-
-.brand-subtitle {
-  margin: 3px 0 0;
-  color: #87684e;
-  font-size: 0.78rem;
-  font-weight: 700;
+.home-peana-canvas {
+  width: min(100%, 72vh, 340px);
+  aspect-ratio: 1;
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
 }
 
 .home-col-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: center;
+  gap: 14px;
 }
 
-.field-group {
-  margin: 0;
+.home-col-form .btn-lg {
+  padding-top: 18px;
+  padding-bottom: 18px;
+  font-size: 1.15rem;
+}
+
+.home-col-form .join-row .retro-input,
+.home-col-form .join-row .btn {
+  padding-top: 13px;
+  padding-bottom: 13px;
 }
 
 .field-label,
