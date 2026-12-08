@@ -651,16 +651,210 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .peana-picker-card {
-  padding: 10px 12px;
+  padding: 10px 12px 8px;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
   flex: 1;
+  min-height: 0;
 }
 
-.peana-picker-body {
-  min-width: 0;
+.peana-vote-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.peana-vote-title {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #4a2d18;
+  letter-spacing: 0.02em;
+}
+
+.peana-vote-sub {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #96724c;
+  white-space: nowrap;
+}
+
+.peana-vote-grid {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px 6px;
+  align-items: center;
+  justify-items: center;
+}
+
+.peana-vote-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  transition: transform 0.16s ease;
+}
+
+.peana-vote-slot:active {
+  transform: scale(0.94);
+}
+
+.peana-vote-canvas-wrap {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.peana-vote-canvas {
+  position: relative;
+  z-index: 3;
+  width: 74px;
+  height: 74px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.peana-vote-name {
+  position: relative;
+  z-index: 4;
+  margin-top: -4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #7a5c42;
+  transition: color 0.15s ease;
+}
+
+.peana-slot-mine .peana-vote-name {
+  color: #b86a0c;
+  font-weight: 800;
+}
+
+.peana-vote-badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 8;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe588 0%, #f2b434 100%);
+  border: 2px solid #4a2d18;
+  color: #3a1f08;
+  font-size: 0.74rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(96, 56, 14, 0.32);
+  animation: vote-pop 0.24s cubic-bezier(0.22, 1.5, 0.36, 1) both;
+}
+
+.peana-vote-badge[hidden] {
+  display: none;
+}
+
+@keyframes vote-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* VFX especial para la peana ganadora */
+.peana-slot-leading .peana-vote-canvas-wrap {
+  transform: scale(1.12);
+}
+
+.peana-slot-leading .peana-vote-name {
+  color: #4a2d18;
+  font-weight: 900;
+}
+
+.peana-vfx-aura,
+.peana-vfx-rays,
+.peana-vfx-sparks {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+.peana-slot-leading .peana-vfx-aura {
+  display: block;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 108, 0.78) 0%, rgba(246, 182, 48, 0.3) 48%, transparent 72%);
+  z-index: 1;
+  animation: aura-pulse 1.8s ease-in-out infinite;
+}
+
+.peana-slot-leading .peana-vfx-rays {
+  display: block;
+  inset: -10px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 214, 92, 0.36) 0deg 14deg,
+    transparent 14deg 36deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 22%, black 46%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 22%, black 46%, transparent 72%);
+  z-index: 1;
+  animation: rays-spin 9s linear infinite;
+}
+
+.peana-slot-leading .peana-vfx-sparks {
+  display: block;
+  inset: -4px;
+  z-index: 5;
+}
+
+.vfx-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #fff9d2;
+  box-shadow: 0 0 8px #f5b632;
+  transform: rotate(45deg);
+}
+
+.vd1 { left: 14%; top: 22%; animation: spark-float 1.7s ease-in-out infinite; }
+.vd2 { right: 16%; top: 18%; animation: spark-float 2.1s ease-in-out 0.4s infinite; }
+.vd3 { left: 20%; bottom: 16%; animation: spark-float 1.9s ease-in-out 0.8s infinite; }
+.vd4 { right: 18%; bottom: 20%; animation: spark-float 2.2s ease-in-out 0.2s infinite; }
+
+@keyframes aura-pulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.85; }
+  50% { transform: scale(1.09); opacity: 1; }
+}
+
+@keyframes rays-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spark-float {
+  0%, 100% { transform: translateY(0) rotate(45deg) scale(0.75); opacity: 0.45; }
+  50% { transform: translateY(-7px) rotate(90deg) scale(1.25); opacity: 1; }
 }
 
 .lobby-start-footer {

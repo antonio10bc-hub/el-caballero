@@ -203,9 +203,8 @@ const els = {
   lobbyRoomCode: $('lobby-room-code'),
   lobbyMySeat: $('lobby-my-seat'),
   lobbyMyRole: $('lobby-my-role'),
-  lobbyCanvas: $('lobby-3d-canvas'),
   lobbyVoteSummary: $('lobby-vote-summary'),
-  lobbyAnimalPills: $('lobby-animal-pills'),
+  lobbyPeanaGrid: $('lobby-peana-grid'),
   lobbyPlayerCount: $('lobby-player-count'),
   lobbyReorderHint: $('lobby-reorder-hint'),
   lobbyPlayerList: $('lobby-player-list'),
@@ -259,11 +258,75 @@ const els = {
 };
 
 // ==================== BUCLE 3D EN TIEMPO REAL ====================
-function getLobbyPreviewAnimal() {
-  const { leaders } = tallyAnimalVotes(appState.room);
-  const myVote = appState.room.animalVotes?.[myClientId];
-  if (myVote && leaders.includes(myVote)) return myVote;
-  return leaders[0] || 'horse';
+// Estado de animacion de las 6 peanas votables en el Lobby
+const lobbyPeanaSlots = new Map();
+
+function ensureLobbyPeanaGridBuilt() {
+  if (lobbyPeanaSlots.size > 0) return;
+  els.lobbyPeanaGrid.innerHTML = '';
+
+  ANIMALS.forEach((item, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'peana-vote-slot';
+    btn.dataset.animal = item.id;
+    btn.setAttribute('aria-label', `Votar por ${item.label}`);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'peana-vote-canvas-wrap';
+
+    const aura = document.createElement('span');
+    aura.className = 'peana-vfx-aura';
+    aura.setAttribute('aria-hidden', 'true');
+
+    const rays = document.createElement('span');
+    rays.className = 'peana-vfx-rays';
+    rays.setAttribute('aria-hidden', 'true');
+
+    const sparks = document.createElement('span');
+    sparks.className = 'peana-vfx-sparks';
+    sparks.setAttribute('aria-hidden', 'true');
+    sparks.innerHTML = '<span class="vfx-dot vd1"></span><span class="vfx-dot vd2"></span><span class="vfx-dot vd3"></span><span class="vfx-dot vd4"></span>';
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'peana-vote-canvas';
+    canvas.width = 112;
+    canvas.height = 112;
+
+    const badge = document.createElement('span');
+    badge.className = 'peana-vote-badge';
+    badge.hidden = true;
+
+    const label = document.createElement('span');
+    label.className = 'peana-vote-name';
+    label.textContent = item.label;
+
+    wrap.append(aura, rays, canvas, sparks);
+    btn.append(wrap, badge, label);
+
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playClick();
+      wakeLock.enable();
+      const entry = lobbyPeanaSlots.get(item.id);
+      if (entry) {
+        entry.hopStart = performance.now();
+        entry.particles = createImpactParticles(canvas.width, canvas.height);
+      }
+      voteLobbyAnimal(item.id);
+    });
+
+    els.lobbyPeanaGrid.appendChild(btn);
+    lobbyPeanaSlots.set(item.id, {
+      id: item.id,
+      btn,
+      canvas,
+      badge,
+      phase: idx * 0.72,
+      hopStart: 0,
+      particles: [],
+    });
+  });
 }
 
 function start3DLoop() {
@@ -273,7 +336,15 @@ function start3DLoop() {
     if (appState.view === 'home') {
       renderLowPolyPeana(els.homeCanvas, appState.preferredAnimal, angle, 1, null);
     } else if (appState.view === 'lobby') {
-      renderLowPolyPeana(els.lobbyCanvas, getLobbyPreviewAnimal(), angle, 1, null);
+      ensureLobbyPeanaGridBuilt();
+      lobbyPeanaSlots.forEach((slot) => {
+        const hopProgress = slot.hopStart > 0 ? Math.min(1, (now - slot.hopStart) / 340) : 1;
+        if (slot.particles.length > 0) {
+          const alive = stepParticles(slot.particles);
+          if (!alive) slot.particles = [];
+        }
+        renderLowPolyPeana(slot.canvas, slot.id, angle + slot.phase, hopProgress, slot.particles);
+      });
     } else if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
       const hopElapsed = now - peanaHopStart;
       const hopProgress = Math.min(1, hopElapsed / 340);
@@ -1343,17 +1414,38 @@ function renderLobby() {
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.lobbyMyRole.textContent = appState.isHost ? 'Anfitrión' : 'Jugador';
 
-  // Resumen de votacion de peana
+  // Resumen discreto junto al titulo y actualizacion de las 6 peanas flotantes
   if (totalVotes === 0) {
-    els.lobbyVoteSummary.textContent = 'Vota la peana · Por defecto: Caballo';
+    els.lobbyVoteSummary.textContent = 'Por defecto: Caballo';
   } else if (leaders.length === 1) {
-    els.lobbyVoteSummary.textContent = `Más votada: ${getAnimalLabel(leaders[0])} (${maxVotes})`;
+    els.lobbyVoteSummary.textContent = `Gana: ${getAnimalLabel(leaders[0])}`;
   } else {
-    const tiedNames = leaders.map(getAnimalLabel).join(' / ');
-    els.lobbyVoteSummary.textContent = `Empate (${maxVotes}): ${tiedNames} · Sorteo`;
+    els.lobbyVoteSummary.textContent = 'Empate (sorteo al empezar)';
   }
 
-  renderAnimalPills(els.lobbyAnimalPills, myVote, voteLobbyAnimal, counts);
+  ensureLobbyPeanaGridBuilt();
+  lobbyPeanaSlots.forEach((slot) => {
+    const count = counts[slot.id] || 0;
+    const isLeading = totalVotes > 0 && leaders.includes(slot.id);
+    const isMine = myVote === slot.id;
+
+    slot.btn.classList.toggle('peana-slot-leading', isLeading);
+    slot.btn.classList.toggle('peana-slot-mine', isMine);
+
+    if (count > 0) {
+      const prevText = slot.badge.textContent;
+      slot.badge.textContent = String(count);
+      if (slot.badge.hidden || prevText !== String(count)) {
+        slot.badge.hidden = false;
+        slot.badge.style.animation = 'none';
+        void slot.badge.offsetWidth;
+        slot.badge.style.animation = '';
+      }
+    } else {
+      slot.badge.hidden = true;
+      slot.badge.textContent = '';
+    }
+  });
 
   els.lobbyPlayerCount.textContent = String(players.length);
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
