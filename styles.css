@@ -2680,6 +2680,19 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 }
 .edge-flash-orange { box-shadow: inset 0 0 0 10px #ff9a2e, inset 0 0 70px 30px rgba(255, 150, 40, 0.75); }
 .edge-flash-red { box-shadow: inset 0 0 0 14px #e8302a, inset 0 0 110px 50px rgba(232, 40, 30, 0.8); animation-duration: 1s; }
+.edge-flash-step {
+  animation: none;
+  opacity: 0;
+}
+.edge-flash-step-on {
+  animation: edge-flash-step 1.5s ease-out forwards;
+}
+@keyframes edge-flash-step {
+  0% { opacity: 0.25; }
+  14% { opacity: 1; }
+  45% { opacity: 0.75; }
+  100% { opacity: 0; }
+}
 @keyframes edge-flash {
   0% { opacity: 0; }
   12% { opacity: 1; }

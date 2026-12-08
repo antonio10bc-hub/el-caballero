@@ -1903,6 +1903,20 @@ function flashScreenEdges(kind) {
   setTimeout(() => el.remove(), 1100);
 }
 
+// Destello naranja por cada paso del caballo, en el movil donde cae: si salta a otro
+// movil, el destello salta con el. Un solo elemento que se reinicia en cada paso.
+let knightStepFlash = null;
+function pulseKnightStepEdges() {
+  if (!knightStepFlash || !knightStepFlash.isConnected) {
+    knightStepFlash = document.createElement('div');
+    knightStepFlash.className = 'edge-flash edge-flash-orange edge-flash-step';
+    document.body.appendChild(knightStepFlash);
+  }
+  knightStepFlash.classList.remove('edge-flash-step-on');
+  void knightStepFlash.offsetWidth;
+  knightStepFlash.classList.add('edge-flash-step-on');
+}
+
 // VFX sobre la casilla del caballo: onda y rayos naranjas
 function playKnightBurst(card) {
   const r = card.getBoundingClientRect();
@@ -2010,6 +2024,7 @@ function applyKnightLandingVisuals() {
   if (isOnMyPhone) {
     sound.playHoof(knight.seq);
     sound.vibrate(24);
+    pulseKnightStepEdges();
   }
 }
 
@@ -2523,7 +2538,6 @@ function renderBoard() {
         mountPeanaOnCard(targetCard, playSpotlightHop);
         if (playSpotlightHop) {
           sound.vibrate(40);
-          flashScreenEdges('orange');
           playKnightBurst(targetCard);
         }
       }
