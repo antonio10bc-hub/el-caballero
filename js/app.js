@@ -1221,7 +1221,6 @@ function handleClientMessage(msg) {
 
     case 'STEP': {
       scheduleStepLanding(msg);
-      if (msg.relocated) announceKnightRelocation(msg);
       break;
     }
 
@@ -1383,7 +1382,13 @@ const BANNER_MS = 1700;
 function runOpeningSequence() {
   if (!appState.isHost) return;
   const players = appState.room.players;
-  const n = players.length;
+  runRoulette(players, 'opening', OPENING_FIRST_MS, (chosen) => openingShowPeana(players.indexOf(chosen)));
+}
+
+// Ruleta de bordes amarillos por los candidatos (en orden de mesa) que frena en uno al azar.
+// Solo sigue mientras la partida este en el estado indicado.
+function runRoulette(candidates, state, firstDelay, onDone) {
+  const n = candidates.length;
   if (n === 0) return;
   const winner = Math.floor(Math.random() * n);
   const laps = n <= 2 ? 4 : n <= 4 ? 3 : 2;
@@ -1391,22 +1396,24 @@ function runOpeningSequence() {
   let tick = 0;
 
   const nextTick = () => {
-    if (appState.room.phase !== 'playing' || appState.room.turnState !== 'opening') return;
-    const idx = tick % n;
+    if (appState.room.phase !== 'playing' || appState.room.turnState !== state) return;
     const final = tick === totalTicks - 1;
-    const msg = { type: 'ROULETTE_TICK', playerId: players[idx].id, final, executeAt: Date.now() + LEAD_TIME_MS };
+    const msg = { type: 'ROULETTE_TICK', playerId: candidates[tick % n].id, final, executeAt: Date.now() + LEAD_TIME_MS };
     network.broadcast(msg);
     scheduleRouletteTick(msg);
     tick += 1;
     if (final) {
-      turnMoveTimer = setTimeout(() => openingShowPeana(winner), PEANA_APPEAR_PAUSE_MS + 500);
+      turnMoveTimer = setTimeout(() => {
+        if (appState.room.phase !== 'playing' || appState.room.turnState !== state) return;
+        onDone(candidates[winner]);
+      }, PEANA_APPEAR_PAUSE_MS + 500);
       return;
     }
     // Frena poco a poco: rapido al principio, lento al final
     const t = tick / totalTicks;
     turnMoveTimer = setTimeout(nextTick, 85 + 540 * t * t * t);
   };
-  turnMoveTimer = setTimeout(nextTick, OPENING_FIRST_MS);
+  turnMoveTimer = setTimeout(nextTick, firstDelay);
 }
 
 function openingShowPeana(winner) {
@@ -1525,7 +1532,8 @@ const SELF_THROW_MS = 800;
 const ROLL_HOLD_MS = 2600;
 const KNIGHT_SPOTLIGHT_MS = 1400;
 const LANDING_PAUSE_MS = 2000;
-const RELOCATE_PAUSE_MS = 1400;
+const RELOCATE_PAUSE_MS = 1600;
+const ELIM_ROULETTE_DELAY_MS = 1800;
 
 function currentTurnPlayer() {
   return appState.room.players[appState.room.turnIndex] || null;
@@ -1751,27 +1759,30 @@ function finishTurnAfterLanding() {
   broadcastState();
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing') return;
-    // Si el caballo se ha quedado en las fichas de un eliminado, salta al vivo mas cercano
-    // y las fichas de los eliminados se quitan de la mesa
-    const relocateTo = removeEliminatedTiles(findKnightRelocationIndex());
-    const deadNow = appState.room.players.filter((p) => p.out && !p.outAnnounced);
-    if (relocateTo !== null) {
+    // Si alguien ha quedado eliminado: sus fichas salen de la mesa y una ruleta
+    // (como la de apertura) decide al azar en que jugador vivo aparece el caballo
+    const deadNow = appState.room.players.filter((p) => p.lives <= 0 && !p.out);
+    if (deadNow.length) {
+      removeEliminatedTiles();
+      deadNow.forEach((p) => {
+        p.outAnnounced = true;
+      });
+      appState.room.turnState = 'roulette';
       hostSync();
-      triggerHostStep(relocateTo);
-      if (deadNow.length) {
-        deadNow.forEach((p) => {
-          p.outAnnounced = true;
-        });
-        const track = buildTrack(appState.room.players);
-        const elim = { type: 'ELIMINATED', deadIds: deadNow.map((p) => p.id), toId: track[relocateTo]?.playerId || null };
-        network.broadcast(elim);
-        showEliminationCard(elim);
-      }
-      turnMoveTimer = setTimeout(() => {
-        if (appState.room.phase !== 'playing') return;
-        beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
-        hostSync();
-      }, RELOCATE_PAUSE_MS);
+      const elim = { type: 'ELIMINATED', deadIds: deadNow.map((p) => p.id) };
+      network.broadcast(elim);
+      showEliminationCard(elim);
+      const alive = appState.room.players.filter((p) => p.lives > 0);
+      runRoulette(alive, 'roulette', ELIM_ROULETTE_DELAY_MS, (chosen) => {
+        const tiles = buildTrack(appState.room.players).filter((t) => t.playerId === chosen.id);
+        const slot = tiles[Math.floor(Math.random() * tiles.length)];
+        if (slot) triggerHostStep(slot.globalIndex, { appear: true });
+        turnMoveTimer = setTimeout(() => {
+          if (appState.room.phase !== 'playing') return;
+          beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
+          hostSync();
+        }, RELOCATE_PAUSE_MS);
+      });
       return;
     }
     beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
@@ -1779,61 +1790,13 @@ function finishTurnAfterLanding() {
   }, LANDING_PAUSE_MS);
 }
 
-// Quita de la mesa las fichas de los eliminados. Recibe un indice de la pista antigua
-// (o null) y devuelve el mismo hueco en la pista nueva; tambien reubica el indice del caballo.
-function removeEliminatedTiles(oldTargetIndex) {
-  const players = appState.room.players;
-  const dying = players.filter((p) => p.lives <= 0 && !p.out);
-  if (dying.length === 0) return oldTargetIndex;
-  const oldTrack = buildTrack(players);
-  const target = oldTargetIndex !== null ? oldTrack[oldTargetIndex] : null;
-  const knight = oldTrack[appState.room.knightGlobalIndex];
-  dying.forEach((p) => {
-    p.out = true;
+// Quita de la mesa las fichas de los eliminados; el caballo queda fuera hasta la ruleta
+function removeEliminatedTiles() {
+  appState.room.players.forEach((p) => {
+    if (p.lives <= 0) p.out = true;
   });
-  const newTrack = buildTrack(players);
-  const findIn = (slot) =>
-    slot ? newTrack.findIndex((t) => t.playerId === slot.playerId && t.tileIndex === slot.tileIndex) : -1;
-  const knightIdx = findIn(knight);
-  // Si el caballo estaba en una ficha quitada se queda "en el aire" hasta el salto
-  appState.room.knightGlobalIndex = knightIdx;
-  const targetIdx = findIn(target);
-  return targetIdx >= 0 ? targetIdx : null;
-}
-
-// Casilla de un jugador vivo mas cercana (en cualquier sentido) a la posicion del caballo.
-// Devuelve null si el caballo ya esta en un vivo. Empate: una de las dos al azar.
-function findKnightRelocationIndex() {
-  const players = appState.room.players;
-  const track = buildTrack(players);
-  const current = track[appState.room.knightGlobalIndex];
-  if (!current) return null;
-  const owner = players.find((p) => p.id === current.playerId);
-  if (!owner || owner.lives > 0) return null;
-
-  const n = track.length;
-  let best = Infinity;
-  let candidates = [];
-  track.forEach((slot) => {
-    const alive = players.find((p) => p.id === slot.playerId)?.lives > 0;
-    if (!alive) return;
-    const forward = (slot.globalIndex - current.globalIndex + n) % n;
-    const dist = Math.min(forward, n - forward);
-    if (dist < best) {
-      best = dist;
-      candidates = [slot.globalIndex];
-    } else if (dist === best && !candidates.includes(slot.globalIndex)) {
-      candidates.push(slot.globalIndex);
-    }
-  });
-  if (candidates.length === 0) return null;
-  return candidates[Math.floor(Math.random() * candidates.length)];
-}
-
-function announceKnightRelocation(stepMsg) {
-  const target = appState.room.players.find((p) => p.id === stepMsg.playerId);
-  if (!target) return;
-  showToast(stepMsg.playerId === myClientId ? 'El caballo salta a tus fichas' : `El caballo salta a las fichas de ${target.name}`);
+  appState.room.knightGlobalIndex = -1;
+  appState.activeKnight = null;
 }
 
 function handleTileDrawnEvent(msg) {
@@ -2090,13 +2053,11 @@ function triggerHostStep(forcedGlobal = null, extra = {}) {
     direction: appState.room.direction,
     speedMs: appState.room.speedMs,
     executeAt: Date.now() + LEAD_TIME_MS,
-    relocated: forcedGlobal !== null && !extra.appear,
     ...extra,
   };
 
   network.broadcast(stepPayload);
   scheduleStepLanding(stepPayload);
-  if (stepPayload.relocated) announceKnightRelocation(stepPayload);
 }
 
 // ==================== ANIMACIONES SINCRONIZADAS ====================
@@ -2203,7 +2164,6 @@ function showEliminationCard(msg) {
   };
   const dead = (msg.deadIds || []).map((id) => players.find((p) => p.id === id)).filter(Boolean);
   if (dead.length === 0) return;
-  const to = players.find((p) => p.id === msg.toId);
   const el = document.createElement('div');
   el.className = 'elim-card';
   el.innerHTML = `
@@ -2213,7 +2173,7 @@ function showEliminationCard(msg) {
     </div>
     <div class="elim-row elim-row-sub">
       <span class="elim-tiles"><i></i><i></i><i></i></span><span class="elim-arrow">→</span><span class="elim-trash">✕</span>
-      ${to ? `<span class="elim-sep"></span><span class="elim-horse">${DIE_ANIMAL_SVG}</span><span class="elim-arrow">→</span>${badge(to)}` : ''}
+      <span class="elim-sep"></span><span class="elim-horse">${DIE_ANIMAL_SVG}</span><span class="elim-arrow">→</span><span class="elim-q">?</span>
     </div>`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2800);
@@ -3078,6 +3038,10 @@ function renderTurnDock() {
   }
   if (state === 'opening') {
     say('¿Quién empieza?');
+    return;
+  }
+  if (state === 'roulette') {
+    say('¿Dónde aparece la peana?');
     return;
   }
   if (!turnPlayer) return;
