@@ -224,6 +224,8 @@ function ensureTileKinds(player, seatIndex) {
 }
 
 function ensureTileColors(player, seatIndex) {
+  // Eliminado: sus fichas ya no estan en la mesa
+  if (player.out) return [];
   if (Array.isArray(player.tileColors) && player.tileColors.length > 0) {
     return player.tileColors;
   }
@@ -697,9 +699,11 @@ function pipsHtml(value) {
 function buildDiceFaces() {
   if (diceBuilt) return;
   diceBuilt = true;
-  els.cubeNumber.innerHTML = CUBE_FACES.map(
-    (f) => `<div class="die3d-face die3d-${f} die3d-pips">${pipsHtml(STEP_CUBE[f])}</div>`
-  ).join('');
+  els.cubeNumber.innerHTML =
+    CUBE_FACES.map((f) => `<div class="die3d-core die3d-${f}"></div>`).join('') +
+    CUBE_FACES.map(
+      (f) => `<div class="die3d-face die3d-${f} die3d-pips">${pipsHtml(STEP_CUBE[f])}</div>`
+    ).join('');
 }
 
 function setCubePose(cube, face, extraTurns, animate) {
@@ -708,8 +712,13 @@ function setCubePose(cube, face, extraTurns, animate) {
   cube.style.transform = `rotateX(${rx + extraTurns * 360}deg) rotateY(${ry + extraTurns * 360}deg)`;
 }
 
+function setDiceLanded(landed) {
+  els.diceTap.classList.toggle('die3d-landed', landed);
+}
+
 function resetDicePose() {
   diceSpin = 0;
+  setDiceLanded(false);
   setCubePose(els.cubeNumber, 'front', 0, false);
 }
 
@@ -1281,6 +1290,7 @@ function startNewRoundAsHost(resolveVotes = false) {
 
   appState.room.players.forEach((p, idx) => {
     p.lives = INITIAL_LIVES;
+    p.out = false;
     p.tileColors = [idx % 2 === 0 ? 'sand' : 'terracotta'];
     p.tileKinds = ['normal'];
   });
@@ -1577,8 +1587,10 @@ function finishTurnAfterLanding() {
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing') return;
     // Si el caballo se ha quedado en las fichas de un eliminado, salta al vivo mas cercano
-    const relocateTo = findKnightRelocationIndex();
+    // y las fichas de los eliminados se quitan de la mesa
+    const relocateTo = removeEliminatedTiles(findKnightRelocationIndex());
     if (relocateTo !== null) {
+      hostSync();
       triggerHostStep(relocateTo);
       turnMoveTimer = setTimeout(() => {
         if (appState.room.phase !== 'playing') return;
@@ -1590,6 +1602,28 @@ function finishTurnAfterLanding() {
     beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
     hostSync();
   }, LANDING_PAUSE_MS);
+}
+
+// Quita de la mesa las fichas de los eliminados. Recibe un indice de la pista antigua
+// (o null) y devuelve el mismo hueco en la pista nueva; tambien reubica el indice del caballo.
+function removeEliminatedTiles(oldTargetIndex) {
+  const players = appState.room.players;
+  const dying = players.filter((p) => p.lives <= 0 && !p.out);
+  if (dying.length === 0) return oldTargetIndex;
+  const oldTrack = buildTrack(players);
+  const target = oldTargetIndex !== null ? oldTrack[oldTargetIndex] : null;
+  const knight = oldTrack[appState.room.knightGlobalIndex];
+  dying.forEach((p) => {
+    p.out = true;
+  });
+  const newTrack = buildTrack(players);
+  const findIn = (slot) =>
+    slot ? newTrack.findIndex((t) => t.playerId === slot.playerId && t.tileIndex === slot.tileIndex) : -1;
+  const knightIdx = findIn(knight);
+  // Si el caballo estaba en una ficha quitada se queda "en el aire" hasta el salto
+  appState.room.knightGlobalIndex = knightIdx;
+  const targetIdx = findIn(target);
+  return targetIdx >= 0 ? targetIdx : null;
 }
 
 // Casilla de un jugador vivo mas cercana (en cualquier sentido) a la posicion del caballo.
@@ -1894,11 +1928,13 @@ function playDiceRollAnimation(rollEvent) {
   const faces = CUBE_FACES.filter((f) => STEP_CUBE[f] === rollEvent.numberValue);
   const face = faces[(appState.room.turnNo || 0) % faces.length];
   diceSpin += 2;
+  setDiceLanded(false);
   setCubePose(els.cubeNumber, face, diceSpin, true);
 
   rollAnimTimer = setTimeout(() => {
     rollAnimTimer = null;
     diceAnimating = false;
+    setDiceLanded(true);
     const n = rollEvent.numberValue;
     diceResultText = `¡${getAnimalLabel(appState.room.animal)} avanza ${n}!`;
     sound.playClick();
@@ -3026,8 +3062,13 @@ function bindEvents() {
   els.btnTestResetLives.addEventListener('click', () => {
     if (!appState.isHost) return;
     sound.playClick();
-    appState.room.players.forEach((p) => {
+    appState.room.players.forEach((p, idx) => {
       p.lives = INITIAL_LIVES;
+      if (p.out) {
+        p.out = false;
+        p.tileColors = [idx % 2 === 0 ? 'sand' : 'terracotta'];
+        p.tileKinds = ['normal'];
+      }
     });
     if (appState.room.turnState === 'finished') {
       appState.room.winnerId = null;

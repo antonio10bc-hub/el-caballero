@@ -1772,12 +1772,30 @@ body.rotate-bypassed .rotate-overlay {
   backface-visibility: hidden;
 }
 
-.die3d-front { transform: translateZ(calc(var(--die) / 2)); }
-.die3d-back { transform: rotateY(180deg) translateZ(calc(var(--die) / 2)); }
-.die3d-right { transform: rotateY(90deg) translateZ(calc(var(--die) / 2)); }
-.die3d-left { transform: rotateY(-90deg) translateZ(calc(var(--die) / 2)); }
-.die3d-top { transform: rotateX(90deg) translateZ(calc(var(--die) / 2)); }
-.die3d-bottom { transform: rotateX(-90deg) translateZ(calc(var(--die) / 2)); }
+.die3d-cube > * { --dz: calc(var(--die) / 2); }
+.die3d-front { transform: translateZ(var(--dz)); }
+.die3d-back { transform: rotateY(180deg) translateZ(var(--dz)); }
+.die3d-right { transform: rotateY(90deg) translateZ(var(--dz)); }
+.die3d-left { transform: rotateY(-90deg) translateZ(var(--dz)); }
+.die3d-top { transform: rotateX(90deg) translateZ(var(--dz)); }
+.die3d-bottom { transform: rotateX(-90deg) translateZ(var(--dz)); }
+
+/* Nucleo macizo: rellena las esquinas redondeadas para que el dado no se vea hueco */
+.die3d-cube > .die3d-core {
+  --dz: calc(var(--die) / 2 - 2px);
+  position: absolute;
+  inset: 3%;
+  border-radius: 10%;
+  background: #e2bf8a;
+}
+
+/* Al caer, el dado se pone de frente: el numero que ha salido queda sin dudas */
+.die3d-tilt {
+  transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.die3d-landed .die3d-tilt {
+  transform: rotateX(0deg) rotateY(0deg);
+}
 
 .die3d-face svg {
   width: 58%;
