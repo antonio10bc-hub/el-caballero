@@ -30,10 +30,9 @@ const DIE_PIP_MAP = {
 };
 
 const SHIELD_SVG = `
-  <svg viewBox="0 0 24 24" class="shield-svg" aria-hidden="true">
-    <polygon points="12,2 21,5 19,14 12,22 5,14 3,5" fill="#e55b48" stroke="#4a2c1a" stroke-width="1.8" stroke-linejoin="miter"/>
-    <polygon points="12,3.5 19.2,6 17.6,13.5 12,20" fill="#c94030"/>
-    <polygon points="12,3.5 4.8,6 6.4,13.5 12,20" fill="#f47864"/>
+  <svg viewBox="0 0 24 24" class="shield-svg heart-svg" aria-hidden="true">
+    <path d="M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z" fill="#ef6b6b" stroke="#4a2c1a" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M6.5 6.2 C 5.4 6.6 4.8 7.6 4.9 8.8" fill="none" stroke="#ffd2cc" stroke-width="1.8" stroke-linecap="round"/>
   </svg>
 `;
 
@@ -2242,6 +2241,7 @@ function renderBoard() {
     if (p.lives <= 0) {
       node.classList.add('radar-medallion-dead');
     }
+    applyPlayerColor(node, p.color);
 
     const num = document.createElement('span');
     num.textContent = String(idx + 1);

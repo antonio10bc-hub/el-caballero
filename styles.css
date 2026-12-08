@@ -2639,3 +2639,9 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .target-row .target-btn { flex-direction: row; gap: 10px; padding: 7px 16px 7px 8px; min-width: 0; }
 .target-row .target-badge { width: 38px; height: 38px; font-size: 1.2rem; border-radius: 10px; }
 .target-row .target-name { font-size: 1.1rem; }
+
+/* Colores de jugador en la barra de partida (por encima del dorado del tema) */
+.seat-badge-hex.player-colored, .radar-medallion.player-colored, .seat-badge-hero.player-colored, .player-seat-num.player-colored { background: var(--pc-bg) !important; color: var(--pc-text) !important; }
+.radar-medallion-turn { outline: 3px solid #67ad60; outline-offset: 2px; }
+.radar-medallion-active { transform: scale(1.14); outline: 3px solid #f5b632; outline-offset: 2px; }
+.heart-svg { width: 19px; height: 19px; }
