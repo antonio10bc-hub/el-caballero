@@ -2819,9 +2819,6 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .reach-dice-tile { position: absolute; top: -15px; left: 50%; translate: -50% 0; z-index: 3; animation: preview-bob 1.6s ease-in-out infinite; }
 .reach-dice-dock { margin-left: 8px; }
 .reach-dice-dock .mini-die { width: 20px; height: 20px; }
-.reach-dice-radar { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; gap: 2px; }
-.reach-dice-radar .mini-die { width: 15px; height: 15px; padding: 1.5px; border-radius: 3px; }
-.reach-dice-radar .mini-die .pip::after { width: 3px; height: 3px; }
 @keyframes preview-bob { 0%, 100% { translate: -50% 0; } 50% { translate: -50% -3px; } }
 .reach-border {
   position: fixed; inset: 5px; z-index: 930; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; border-radius: 6px;

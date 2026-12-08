@@ -3026,13 +3026,6 @@ function renderRollPreview() {
     card.classList.add('tile-preview');
     card.insertAdjacentHTML('beforeend', reachDiceHtml(steps, 'reach-dice-tile'));
   });
-  // Radar: mini dados bajo cada jugador alcanzable
-  const byPlayer = new Map();
-  reach.forEach((r) => byPlayer.set(r.slot.playerId, [...(byPlayer.get(r.slot.playerId) || []), r.k]));
-  els.tableRadar.querySelectorAll('.radar-medallion').forEach((node) => {
-    const steps = byPlayer.get(node.dataset.playerId);
-    if (steps) node.insertAdjacentHTML('beforeend', reachDiceHtml(steps, 'reach-dice-radar'));
-  });
   return mine;
 }
 
