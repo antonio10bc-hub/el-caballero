@@ -341,6 +341,8 @@ const els = {
   gameOverTitle: $('game-over-title'),
   gameOverWinner: $('game-over-winner'),
   gameOverWait: $('game-over-wait'),
+  gameOverLabel: $('game-over-label'),
+  btnKeepWatching: $('btn-keep-watching'),
   btnPlayAgain: $('btn-play-again'),
   btnGameOverLeave: $('btn-game-over-leave'),
   confettiLayer: $('confetti-layer'),
@@ -2166,28 +2168,67 @@ function spawnConfetti() {
   }
 }
 
+// Eliminado: sin vidas mientras los demas siguen jugando (se puede seguir mirando)
+let eliminatedSeenAt = 0;
+let eliminatedDismissed = false;
+
+function stopConfetti() {
+  if (confettiTimer) clearInterval(confettiTimer);
+  confettiTimer = null;
+  els.confettiLayer.replaceChildren();
+}
+
 function renderGameOver() {
   const room = appState.room;
-  const over = room.phase === 'playing' && room.turnState === 'finished';
-  els.gameOver.hidden = !over;
-  els.views.board.classList.toggle('is-over', over);
-  if (!over) {
-    if (confettiTimer) clearInterval(confettiTimer);
-    confettiTimer = null;
-    els.confettiLayer.replaceChildren();
+  const playing = room.phase === 'playing';
+  const over = playing && room.turnState === 'finished';
+  const me = room.players.find((p) => p.id === myClientId);
+  const isOut = playing && !over && room.players.length > 1 && me && me.lives <= 0;
+  if (!isOut) {
+    eliminatedSeenAt = 0;
+    eliminatedDismissed = false;
+  } else if (!eliminatedSeenAt) {
+    // dejamos ver el efecto de la casilla antes del cartel
+    eliminatedSeenAt = Date.now();
+    setTimeout(() => renderBoard(), 1900);
+  }
+  const showOut = isOut && !eliminatedDismissed && Date.now() - eliminatedSeenAt >= 1800;
+  const show = over || showOut;
+  els.gameOver.hidden = !show;
+  els.views.board.classList.toggle('is-over', show);
+  els.gameOver.classList.toggle('is-eliminated', showOut);
+  if (!show) {
+    stopConfetti();
+    return;
+  }
+  if (showOut) {
+    stopConfetti();
+    els.gameOverTitle.textContent = '¡Eliminado!';
+    els.gameOverTitle.classList.add('lost');
+    els.gameOverLabel.textContent = 'Te has quedado sin vidas';
+    els.gameOverWinner.hidden = true;
+    els.btnPlayAgain.hidden = true;
+    els.gameOverWait.hidden = true;
+    els.btnKeepWatching.hidden = false;
     return;
   }
   const winner = room.players.find((p) => p.id === room.winnerId);
   const iWon = winner && winner.id === myClientId;
   els.gameOverTitle.textContent = iWon ? '¡Has ganado!' : winner ? 'Has perdido' : 'Fin de la partida';
   els.gameOverTitle.classList.toggle('lost', !iWon);
+  els.gameOverLabel.textContent = 'Ganador';
+  els.gameOverWinner.hidden = false;
   els.gameOverWinner.textContent = winner ? winner.name : 'Nadie';
   if (winner) applyPlayerColor(els.gameOverWinner, winner.color);
   els.btnPlayAgain.hidden = !appState.isHost;
   els.gameOverWait.hidden = appState.isHost;
-  if (!confettiTimer) {
+  els.btnKeepWatching.hidden = true;
+  // Confeti solo para quien gana
+  if (iWon && !confettiTimer) {
     confettiTimer = setInterval(spawnConfetti, 180);
     sound.playTileBuild();
+  } else if (!iWon) {
+    stopConfetti();
   }
 }
 
@@ -2669,6 +2710,12 @@ function bindEvents() {
     sound.unlock();
     sound.playClick();
     startNewRoundAsHost(false);
+  });
+
+  els.btnKeepWatching.addEventListener('click', () => {
+    sound.playClick();
+    eliminatedDismissed = true;
+    renderBoard();
   });
 
   els.btnGameOverLeave.addEventListener('click', () => {

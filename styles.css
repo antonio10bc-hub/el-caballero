@@ -2645,3 +2645,7 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .radar-medallion-turn { outline: 3px solid #67ad60; outline-offset: 2px; }
 .radar-medallion-active { transform: scale(1.14); outline: 3px solid #f5b632; outline-offset: 2px; }
 .heart-svg { width: 19px; height: 19px; }
+
+#btn-keep-watching[hidden], .game-over-winner[hidden] { display: none; }
+.game-over.is-eliminated .game-over-title { transform: rotate(-3deg); }
+.game-over-title.lost { color: #a8c8f0 !important; }
