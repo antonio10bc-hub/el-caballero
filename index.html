@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#121016" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>El Caballero — Tablero Multipantalla</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Librerías ligeras por CDN (sin build step, listas para Vercel estático) -->
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Toast de notificaciones -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- ==================== VISTA 1: INICIO ==================== -->
+    <section id="view-home" class="view view--active">
+      <div class="home-card">
+        <div class="brand">
+          <div class="brand-crest" aria-hidden="true">
+            <svg viewBox="0 0 64 64" class="knight-svg">
+              <path d="M47 54H17c-1.7 0-3-1.3-3-3v-3c0-1.7 1.3-3 3-3h30c1.7 0 3 1.3 3 3v3c0 1.7-1.3 3-3 3zm-3-12H20l2.5-8.5c1-3.3 3.7-5.8 7-6.5l1.5-.3-5.2-1.9c-2.6-1-4.3-3.5-4.3-6.3v-1.2c0-2.5 1.4-4.8 3.6-5.9l8.2-4.1c1.3-.7 2.9-.5 4 .5l1.8 1.6 3.9-2.2c1.2-.7 2.7.2 2.7 1.6v4.6c0 1.8-.6 3.6-1.7 5l-1.3 1.7c2.4 2.8 3.8 6.4 3.8 10.2V42z" />
+            </svg>
+          </div>
+          <h1 class="brand-title">EL CABALLERO</h1>
+          <p class="brand-subtitle">Tablero circular multipantalla para la mesa</p>
+        </div>
+
+        <div class="field-group">
+          <label for="input-name" class="field-label">Tu nombre</label>
+          <input
+            id="input-name"
+            class="text-input"
+            type="text"
+            maxlength="16"
+            placeholder="Ej. Antonio"
+            autocomplete="nickname"
+          />
+        </div>
+
+        <div class="home-actions">
+          <button id="btn-create" class="btn btn--primary btn--lg">
+            <span>Crear nueva sala</span>
+            <span class="btn-sub">Serás el anfitrión de la mesa</span>
+          </button>
+
+          <div class="divider"><span>o únete a una partida</span></div>
+
+          <div class="join-row">
+            <input
+              id="input-code"
+              class="text-input text-input--code"
+              type="text"
+              maxlength="4"
+              placeholder="ABCD"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+            />
+            <button id="btn-join" class="btn btn--secondary">Unirse</button>
+          </div>
+        </div>
+
+        <p id="home-error" class="error-msg" hidden></p>
+      </div>
+    </section>
+
+    <!-- ==================== VISTA 2: LOBBY ==================== -->
+    <section id="view-lobby" class="view">
+      <header class="top-bar">
+        <button id="btn-lobby-leave" class="icon-btn" title="Salir de la sala">
+          ← Salir
+        </button>
+        <div class="conn-pill" id="lobby-conn-status">
+          <span class="conn-dot"></span>
+          <span class="conn-text">Conectando...</span>
+        </div>
+      </header>
+
+      <div class="lobby-content">
+        <!-- Código y QR -->
+        <div class="room-header-card">
+          <div class="room-code-block">
+            <span class="micro-label">Código de sala</span>
+            <div class="room-code-display" id="lobby-room-code">----</div>
+            <div class="room-share-actions">
+              <button id="btn-copy-link" class="chip-btn">Copiar enlace</button>
+              <button id="btn-open-tab" class="chip-btn" title="Útil para probar con varias pestañas en el ordenador">
+                + Pestaña de prueba
+              </button>
+              <button id="btn-toggle-qr" class="chip-btn">Ver QR</button>
+            </div>
+          </div>
+          <div id="qr-container" class="qr-box" hidden>
+            <div id="qr-canvas"></div>
+            <span class="qr-hint">Escanea para entrar directo</span>
+          </div>
+        </div>
+
+        <!-- Tu puesto en el círculo -->
+        <div class="seat-banner">
+          <div class="seat-badge" id="lobby-my-seat">#1</div>
+          <div class="seat-info">
+            <strong id="lobby-my-role">Tu posición en el círculo</strong>
+            <p>Colocad los móviles en la mesa en orden <strong>1 → 2 → 3...</strong> en sentido horario.</p>
+          </div>
+        </div>
+
+        <!-- Lista de jugadores -->
+        <div class="players-section">
+          <div class="section-head">
+            <h2>Jugadores en la mesa (<span id="lobby-player-count">0</span>)</h2>
+            <span class="micro-label" id="lobby-reorder-hint" hidden>Usa ↑↓ para ordenar</span>
+          </div>
+          <ul id="lobby-player-list" class="player-list"></ul>
+        </div>
+      </div>
+
+      <footer class="lobby-footer">
+        <button id="btn-ready" class="btn btn--secondary btn--lg">
+          Estoy listo (activar sonido)
+        </button>
+        <button id="btn-start-game" class="btn btn--primary btn--lg" hidden>
+          Empezar en la mesa ♞
+        </button>
+      </footer>
+    </section>
+
+    <!-- ==================== VISTA 3: TABLERO ==================== -->
+    <section id="view-board" class="view view--board">
+      <!-- Barra superior minimalista -->
+      <header class="board-topbar">
+        <div class="board-identity">
+          <span class="seat-pill" id="board-seat-pill">#1</span>
+          <span class="player-name-pill" id="board-player-name">Jugador</span>
+        </div>
+
+        <div class="board-status-icons">
+          <button id="btn-sound-toggle" class="mini-icon-btn" title="Activar/Silenciar sonido">
+            🔊
+          </button>
+          <span id="wakelock-pill" class="mini-pill" title="Pantalla siempre encendida">
+            ☀️ Activa
+          </span>
+          <button id="btn-back-lobby" class="mini-icon-btn" title="Volver al lobby">
+            Lobby
+          </button>
+        </div>
+      </header>
+
+      <!-- Radar circular de la mesa (muestra en qué puesto está el caballo) -->
+      <div class="table-radar" id="table-radar" aria-label="Posición del caballo en la mesa"></div>
+
+      <!-- Zona principal: Casillas de este móvil -->
+      <main class="tiles-stage" id="tiles-stage">
+        <!-- Indicadores de entrada / salida del caballo en los bordes del móvil -->
+        <div class="edge-arrow edge-arrow--left" id="edge-left" aria-hidden="true">›</div>
+        <div class="edge-arrow edge-arrow--right" id="edge-right" aria-hidden="true">›</div>
+
+        <div id="tiles-grid" class="tiles-grid"></div>
+      </main>
+
+      <!-- Control local de casillas (para probar la expansión del tablero) -->
+      <div class="local-tile-bar">
+        <span class="local-tile-label">Tus casillas</span>
+        <div class="stepper">
+          <button id="btn-tile-minus" class="stepper-btn" aria-label="Quitar casilla">−</button>
+          <span id="local-tile-count" class="stepper-value">1</span>
+          <button id="btn-tile-plus" class="stepper-btn" aria-label="Añadir casilla">+</button>
+        </div>
+        <span class="board-meta" id="board-total-meta">Total mesa: 1</span>
+      </div>
+
+      <!-- Controles de prueba del anfitrión -->
+      <footer id="host-controls" class="host-controls" hidden>
+        <div class="host-row">
+          <button id="btn-play-pause" class="btn btn--primary btn--sm">
+            ▶ Arrancar
+          </button>
+          <button id="btn-step-once" class="btn btn--secondary btn--sm" title="Avanzar un solo salto">
+            Paso +1
+          </button>
+          <button id="btn-reverse" class="btn btn--secondary btn--sm" title="Invertir dirección">
+            ↻ Sentido
+          </button>
+        </div>
+        <div class="speed-row">
+          <span class="micro-label">Ritmo</span>
+          <div class="speed-pills" id="speed-pills">
+            <button class="speed-pill" data-ms="1100">Lento</button>
+            <button class="speed-pill speed-pill--active" data-ms="680">Normal</button>
+            <button class="speed-pill" data-ms="380">Rápido</button>
+            <button class="speed-pill" data-ms="230">Turbo</button>
+          </div>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Plantilla SVG oculta para el icono del caballo -->
+  <template id="knight-template">
+    <div class="knight-piece">
+      <div class="knight-ripple"></div>
+      <svg viewBox="0 0 64 64" class="knight-svg knight-svg--piece" aria-label="El Caballero">
+        <path d="M47 54H17c-1.7 0-3-1.3-3-3v-3c0-1.7 1.3-3 3-3h30c1.7 0 3 1.3 3 3v3c0 1.7-1.3 3-3 3zm-3-12H20l2.5-8.5c1-3.3 3.7-5.8 7-6.5l1.5-.3-5.2-1.9c-2.6-1-4.3-3.5-4.3-6.3v-1.2c0-2.5 1.4-4.8 3.6-5.9l8.2-4.1c1.3-.7 2.9-.5 4 .5l1.8 1.6 3.9-2.2c1.2-.7 2.7.2 2.7 1.6v4.6c0 1.8-.6 3.6-1.7 5l-1.3 1.7c2.4 2.8 3.8 6.4 3.8 10.2V42z" />
+      </svg>
+    </div>
+  </template>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+// Capa de red desacoplada para El Caballero (V0)
+// Usa MQTT sobre WebSockets seguros (WSS) con brokers públicos gratuitos.
+// Cambiar a Supabase Realtime, Ably o PartyKit en el futuro solo requiere modificar este archivo.
+
+const BROKERS = [
+  { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
+  { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
+];
+
+const TOPIC_PREFIX = 'el-caballero-game/v0/rooms';
+
+export class RoomNetwork {
+  constructor() {
+    this.client = null;
+    this.roomCode = null;
+    this.clientId = null;
+    this.isHost = false;
+    this.onMessage = null;
+    this.onStatus = null;
+    this.brokerIndex = 0;
+    this._closing = false;
+  }
+
+  _topics(roomCode, clientId) {
+    const base = `${TOPIC_PREFIX}/${roomCode}`;
+    return {
+      host: `${base}/to-host`,
+      broadcast: `${base}/broadcast`,
+      direct: `${base}/p/${clientId}`,
+      directFor: (id) => `${base}/p/${id}`,
+    };
+  }
+
+  connect({ roomCode, clientId, isHost, onMessage, onStatus }) {
+    this.disconnect();
+
+    if (typeof window.mqtt === 'undefined') {
+      onStatus?.('error', 'No se pudo cargar la librería de red (revisa tu conexión)');
+      return;
+    }
+
+    this.roomCode = roomCode.toUpperCase();
+    this.clientId = clientId;
+    this.isHost = isHost;
+    this.onMessage = onMessage;
+    this.onStatus = onStatus;
+    this.brokerIndex = 0;
+    this._closing = false;
+
+    this._connectToBroker(0);
+  }
+
+  _connectToBroker(index) {
+    if (this._closing) return;
+    const broker = BROKERS[index];
+    const topics = this._topics(this.roomCode, this.clientId);
+
+    this.onStatus?.('connecting', `Conectando (${broker.name})...`);
+
+    // Última voluntad (LWT): si un móvil cierra la pestaña de golpe, avisa automáticamente
+    const willTopic = this.isHost ? topics.broadcast : topics.host;
+    const willPayload = JSON.stringify(
+      this.isHost
+        ? { type: 'HOST_CLOSED', from: this.clientId }
+        : { type: 'LEAVE', from: this.clientId }
+    );
+
+    const mqttClientId = `ec_${this.roomCode}_${this.clientId}_${Math.random().toString(36).slice(2, 6)}`;
+
+    let connectedOnce = false;
+    let fallbackTimer = null;
+
+    const client = window.mqtt.connect(broker.url, {
+      clientId: mqttClientId,
+      clean: true,
+      connectTimeout: 5500,
+      reconnectPeriod: 2000,
+      keepalive: 25,
+      will: {
+        topic: willTopic,
+        payload: willPayload,
+        qos: 0,
+        retain: false,
+      },
+    });
+
+    this.client = client;
+
+    // Si el broker primario no conecta en 6s, probar el secundario automáticamente
+    if (index < BROKERS.length - 1) {
+      fallbackTimer = setTimeout(() => {
+        if (!connectedOnce && !this._closing && this.client === client) {
+          try {
+            client.end(true);
+          } catch (_) {
+            // Ignorar
+          }
+          this.brokerIndex = index + 1;
+          this._connectToBroker(this.brokerIndex);
+        }
+      }, 6000);
+    }
+
+    client.on('connect', () => {
+      if (this._closing || this.client !== client) return;
+      connectedOnce = true;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+
+      const subs = [topics.broadcast, topics.direct];
+      if (this.isHost) subs.push(topics.host);
+
+      client.subscribe(subs, { qos: 0 }, (err) => {
+        if (err) {
+          this.onStatus?.('error', 'Error al suscribirse a la sala');
+          return;
+        }
+        this.onStatus?.('connected', `Conectado · ${broker.name}`);
+      });
+    });
+
+    client.on('reconnect', () => {
+      if (this._closing || this.client !== client) return;
+      this.onStatus?.('connecting', 'Reconectando...');
+    });
+
+    client.on('error', () => {
+      if (this._closing || this.client !== client) return;
+      if (!connectedOnce && index < BROKERS.length - 1) {
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        try {
+          client.end(true);
+        } catch (_) {
+          // Ignorar
+        }
+        this.brokerIndex = index + 1;
+        this._connectToBroker(this.brokerIndex);
+      } else {
+        this.onStatus?.('error', 'Error de conexión');
+      }
+    });
+
+    client.on('message', (_topic, payloadBuffer) => {
+      if (this._closing || this.client !== client) return;
+      try {
+        const msg = JSON.parse(payloadBuffer.toString());
+        this.onMessage?.(msg);
+      } catch (_) {
+        // Ignorar mensajes malformados
+      }
+    });
+  }
+
+  _publish(topic, payload) {
+    if (!this.client || !this.client.connected) return false;
+    try {
+      this.client.publish(topic, JSON.stringify({ ...payload, from: this.clientId }), { qos: 0 });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  sendToHost(payload) {
+    if (!this.roomCode) return false;
+    const topics = this._topics(this.roomCode, this.clientId);
+    return this._publish(topics.host, payload);
+  }
+
+  broadcast(payload) {
+    if (!this.roomCode) return false;
+    const topics = this._topics(this.roomCode, this.clientId);
+    return this._publish(topics.broadcast, payload);
+  }
+
+  sendToClient(targetId, payload) {
+    if (!this.roomCode) return false;
+    const topics = this._topics(this.roomCode, this.clientId);
+    return this._publish(topics.directFor(targetId), payload);
+  }
+
+  disconnect() {
+    this._closing = true;
+    if (this.client) {
+      try {
+        if (this.client.connected && this.roomCode) {
+          const topics = this._topics(this.roomCode, this.clientId);
+          const byeTopic = this.isHost ? topics.broadcast : topics.host;
+          const byeMsg = this.isHost
+            ? { type: 'HOST_CLOSED', from: this.clientId }
+            : { type: 'LEAVE', from: this.clientId };
+          this.client.publish(byeTopic, JSON.stringify(byeMsg));
+        }
+        this.client.end(true);
+      } catch (_) {
+        // Ignorar
+      }
+      this.client = null;
+    }
+    this.roomCode = null;
+  }
+}
