@@ -2613,3 +2613,10 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .bag-hint, .dice-hint { color: #c2512f !important; font-size: 1.5rem !important; }
 .game-over { background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(120,160,200,.2) 27px 28px), #fbf6ea !important; }
 .game-over-title { color: #ffcf6e !important; -webkit-text-stroke: 2px #3d2b1f !important; text-shadow: 3px 4px 0 rgba(61,43,31,.25) !important; }
+
+/* Empezar partida / esperando al anfitrion: centrado en la barra superior de la antesala */
+#view-lobby .top-bar { position: relative; min-height: 52px; }
+.lobby-start-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; }
+.lobby-start-center .btn-start-hero { min-width: 0; padding: 8px 26px; font-size: 1.05rem; transform: rotate(-1deg); }
+.lobby-start-center .lobby-wait-hint { white-space: nowrap; }
+.lobby-start-center .lobby-wait-hint { background: #fff3c4 !important; border: none !important; border-radius: 3px !important; box-shadow: 2px 3px 0 rgba(90,60,30,.25); transform: rotate(1deg); color: #5a4030 !important; font-size: 0.95rem; }

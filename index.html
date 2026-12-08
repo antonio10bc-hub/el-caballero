@@ -82,6 +82,14 @@
           <span>Salir</span>
         </button>
 
+        <div class="lobby-start-center">
+          <button id="btn-start-game" class="btn btn-gold btn-start-hero" hidden>
+            <svg class="ui-svg-md" viewBox="0 0 24 24" fill="currentColor"><polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/></svg>
+            <span>Empezar partida</span>
+          </button>
+          <span id="lobby-wait-host" class="lobby-wait-hint" hidden>Esperando a que el anfitrión empiece...</span>
+        </div>
+
         <div class="lobby-code-inline">
           <span class="micro-label-inline">Sala</span>
           <strong id="lobby-room-code">ABCD</strong>
@@ -113,13 +121,6 @@
         </div>
       </div>
 
-      <footer class="lobby-start-footer">
-        <button id="btn-start-game" class="btn btn-gold btn-start-hero" hidden>
-          <svg class="ui-svg-md" viewBox="0 0 24 24" fill="currentColor"><polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/></svg>
-          <span>Empezar partida</span>
-        </button>
-        <span id="lobby-wait-host" class="lobby-wait-hint" hidden>Esperando a que el anfitrión empiece...</span>
-      </footer>
     </section>
 
     <section id="view-board" class="view view-board">
