@@ -153,7 +153,7 @@ const TILE_KINDS = {
     label: 'Casilla',
     article: 'la casilla',
     desc: 'Si el caballo cae aquí, su dueño pierde 1 vida.',
-    weight: 60,
+    weight: 50,
     svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="#f1c28f" stroke="#c47a45" stroke-width="2"/></svg>',
   },
   bomb: {
@@ -161,19 +161,66 @@ const TILE_KINDS = {
     article: 'la bomba',
     desc: 'Si el caballo cae aquí, su dueño pierde 2 vidas.',
     object: 'obj:bomb',
-    weight: 20,
+    weight: 14,
     max: 3,
+    special: true,
     svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#3d2a22"/><path d="M15.5 8.5l2.5-2.5" stroke="#3d2a22" stroke-width="2.6" stroke-linecap="round"/><circle cx="19.5" cy="4.5" r="2.2" fill="#f5a524"/><circle cx="8.6" cy="11.4" r="1.8" fill="#fff" opacity=".45"/></svg>',
   },
   reverse: {
     label: 'Cambio de sentido',
     article: 'el cambio de sentido',
     desc: 'El caballo da la vuelta y nadie pierde vida.',
-    weight: 20,
+    weight: 12,
     max: 3,
+    special: true,
     svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#5c8bcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7M10 12.5L6.5 16 10 19.5"/></svg>',
   },
+  shield: {
+    label: 'Escudo',
+    article: 'el escudo',
+    desc: 'Para un golpe: su dueño no pierde vida y el escudo se rompe.',
+    weight: 8,
+    max: 3,
+    special: true,
+    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l7.4 3v5.4c0 5-3.3 8.4-7.4 10.1-4.1-1.7-7.4-5.1-7.4-10.1V5.8z" fill="#9cc9f0" stroke="#3f74b5" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v12.5" stroke="#3f74b5" stroke-width="1.6" opacity=".55"/><path d="M8.2 8.4c.9-.6 1.9-1 3-1.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
+  },
+  heal: {
+    label: 'Curación',
+    article: 'la curación',
+    desc: 'Si el caballo cae aquí, su dueño gana 1 vida en vez de perderla.',
+    weight: 6,
+    max: 2,
+    special: true,
+    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="#7fd07a" stroke="#3d8a39" stroke-width="2" stroke-linejoin="round"/><path d="M10.6 5.4v4.2" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".8"/></svg>',
+  },
+  ice: {
+    label: 'Hielo',
+    article: 'el hielo',
+    desc: 'El caballo resbala y avanza una casilla más.',
+    weight: 9,
+    max: 3,
+    special: true,
+    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="14" height="14" rx="3" fill="#d4f1fc" stroke="#4aa3d1" stroke-width="2"/><path d="M6.6 9.2l3-2M7 13.4l5.4-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 15h5.5M18.8 12.6l2.4 2.4-2.4 2.4" fill="none" stroke="#2f7fae" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  },
+  spring: {
+    label: 'Muelle',
+    article: 'el muelle',
+    desc: 'Si el caballo cae justo aquí, salta a la primera casilla del jugador siguiente.',
+    weight: 8,
+    max: 3,
+    special: true,
+    svg: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 20.5h14M5 3.5h14" stroke="#7a5c42" stroke-width="2.4" stroke-linecap="round"/><path d="M7 17.6l10-2.3-10-2.3 10-2.3-10-2.3 10-2.3" stroke="#d98e16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  },
 };
+
+// Vidas maximas de la partida (ajuste de sala); la curacion no pasa de aqui
+function maxLives() {
+  return appState.room?.settings?.lives || INITIAL_LIVES;
+}
+
+// Fichas extra en cadena (hielo / muelle) como mucho por tirada
+const MAX_LANDING_CHAIN = 6;
+const CHAIN_PAUSE_MS = 900;
 
 // Las especiales se quedan en el tablero; cada tipo tiene un maximo en toda la mesa.
 // Si un tipo ya esta al maximo, no puede salir de la bolsa.
@@ -1721,6 +1768,7 @@ function applyTileDamage(slot, amount, effect) {
   if (!victim) return;
   const livesBefore = victim.lives;
   if (amount > 0) victim.lives = Math.max(0, victim.lives - amount);
+  if (amount < 0) victim.lives = Math.min(maxLives(), victim.lives - amount);
   const seatIdx = appState.room.players.indexOf(victim);
   const fromId = ensureTileFrom(victim, seatIdx)[slot.tileIndex];
   if (fromId && fromId !== victim.id && livesBefore > victim.lives) {
@@ -1740,23 +1788,63 @@ function applyTileDamage(slot, amount, effect) {
     victimName: victim.name,
     tileIndex: slot.tileIndex,
     remainingLives: victim.lives,
+    healed: Math.max(0, victim.lives - livesBefore),
     direction: appState.room.direction,
   };
   network.broadcast(impactMsg);
   handleKnightImpactEvent(impactMsg);
 }
 
-function resolveKnightLanding() {
+// Primera casilla del jugador siguiente en el sentido de la marcha (destino del muelle)
+function springTargetIndex(track, fromIndex, direction) {
+  const owner = track[fromIndex]?.playerId;
+  for (let k = 1; k < track.length; k++) {
+    const idx = (((fromIndex + direction * k) % track.length) + track.length) % track.length;
+    if (track[idx].playerId !== owner) return idx;
+  }
+  return -1;
+}
+
+function resolveKnightLanding(chain = 0) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
   const track = buildTrack(appState.room.players);
   const landed = track[appState.room.knightGlobalIndex];
 
   if (landed) {
+    const canChain = chain < MAX_LANDING_CHAIN;
+    // El caballo se mueve otra vez (hielo / muelle) y vuelve a resolver donde caiga
+    const chainMove = (forcedGlobal, extra) => {
+      turnMoveTimer = setTimeout(() => {
+        if (appState.room.phase !== 'playing') return;
+        triggerHostStep(forcedGlobal, extra);
+        turnMoveTimer = setTimeout(() => resolveKnightLanding(chain + 1), 700);
+      }, CHAIN_PAUSE_MS);
+    };
+    const springTo = landed.kind === 'spring' ? springTargetIndex(track, landed.globalIndex, appState.room.direction) : -1;
+
     if (landed.kind === 'reverse') {
       appState.room.direction *= -1;
       applyTileDamage(landed, 0, 'reverse');
     } else if (landed.kind === 'bomb') {
       applyTileDamage(landed, 2, 'bomb');
+    } else if (landed.kind === 'shield') {
+      // El escudo para el golpe y se rompe: vuelve a ser una casilla normal
+      const owner = appState.room.players.find((p) => p.id === landed.playerId);
+      const seatIdx = appState.room.players.indexOf(owner);
+      if (owner) ensureTileKinds(owner, seatIdx)[landed.tileIndex] = 'normal';
+      applyTileDamage(landed, 0, 'shield');
+    } else if (landed.kind === 'heal') {
+      applyTileDamage(landed, -1, 'heal');
+    } else if (landed.kind === 'ice' && canChain) {
+      applyTileDamage(landed, 0, 'ice');
+      broadcastState();
+      chainMove(null, { slide: true });
+      return;
+    } else if (landed.kind === 'spring' && canChain && springTo >= 0) {
+      applyTileDamage(landed, 0, 'spring');
+      broadcastState();
+      chainMove(springTo, { spring: true });
+      return;
     } else {
       applyTileDamage(landed, 1, 'normal');
     }
@@ -2251,6 +2339,32 @@ function handleKnightImpactEvent(impactMsg) {
     sound.playTileBuild();
     flash('tile-fx-reverse');
     showToast('¡Cambio de sentido! El caballo da la vuelta');
+  } else if (effect === 'shield') {
+    sound.playTileBuild();
+    if (isMine) sound.vibrate([40, 30, 40]);
+    flash('tile-fx-shield');
+    showToast(`¡Escudo! ${impactMsg.victimName} no pierde vida y el escudo se rompe`);
+  } else if (effect === 'heal') {
+    sound.playTileBuild();
+    if (isMine) {
+      sound.vibrate(50);
+      flashScreenEdges('green');
+    }
+    flash('tile-fx-heal');
+    showToast(
+      impactMsg.healed > 0
+        ? `¡Curación! ${impactMsg.victimName} gana 1 vida`
+        : `¡Curación! ${impactMsg.victimName} ya tenía todas sus vidas`
+    );
+  } else if (effect === 'ice') {
+    sound.playTileBuild();
+    flash('tile-fx-ice');
+    showToast('¡Hielo! El caballo resbala una casilla más');
+  } else if (effect === 'spring') {
+    sound.playTileBuild();
+    if (isMine) sound.vibrate([30, 20, 60]);
+    flash('tile-fx-spring');
+    showToast('¡Muelle! El caballo salta al jugador siguiente');
   } else {
     sound.playHit();
     if (isMine) sound.vibrate(effect === 'bomb' ? [120, 60, 160] : 90);
@@ -2380,6 +2494,8 @@ function setSoundMuted(muted) {
 
 function bindSimBridge() {
   if (!SIM_SLOT) return;
+  // Gancho para pruebas automaticas del simulador
+  window.__ec = { appState, TILE_KINDS, buildTrack };
   if (URL_PARAMS.get('mute') === '1') setSoundMuted(true);
   window.addEventListener('message', (e) => {
     const msg = e.data;
@@ -2712,7 +2828,11 @@ function buildHowTo() {
       art: `<span class="howto-effects">
         <span>${miniTile()}<b>−1</b>${HEART_MINI()}</span>
         <span>${miniTile(tileKindIcon('bomb'))}<b>−2</b>${HEART_MINI()}${HEART_MINI()}</span>
-        <span>${miniTile(TILE_KINDS.reverse.svg)}<b class="howto-rev">gira</b>${HEART_MINI(true)}</span></span>`,
+        <span>${miniTile(TILE_KINDS.reverse.svg)}<b class="howto-rev">gira</b>${HEART_MINI(true)}</span>
+        <span>${miniTile(TILE_KINDS.shield.svg)}<b class="howto-rev">para 1</b>${HEART_MINI(true)}</span>
+        <span>${miniTile(TILE_KINDS.heal.svg)}<b class="howto-heal">+1</b>${HEART_MINI()}</span>
+        <span>${miniTile(TILE_KINDS.ice.svg)}<b class="howto-rev">+1 casilla</b></span>
+        <span>${miniTile(TILE_KINDS.spring.svg)}<b class="howto-rev">al siguiente</b></span></span>`,
       text: 'Si cae en tu ficha',
     },
     { art: `<span class="howto-win">🏆</span>${HEART_MINI()}`, text: 'El último con vidas gana' },
@@ -2738,6 +2858,10 @@ function renderBagInfo() {
     normal: `<b>−1</b>${HEART_MINI()}`,
     bomb: `<b>−2</b>${HEART_MINI()}${HEART_MINI()}`,
     reverse: `<b class="bag-info-rev">⇄</b>${HEART_MINI(true)}`,
+    shield: `<b class="bag-info-rev">0</b>${HEART_MINI(true)}`,
+    heal: `<b class="bag-info-heal">+1</b>${HEART_MINI()}`,
+    ice: `<b class="bag-info-rev">+1 ➜</b>`,
+    spring: `<b class="bag-info-rev">➜ #</b>`,
   };
   els.bagInfo.innerHTML =
     `<div class="bag-info-head"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><span class="howto-arrow">➜</span>${miniTile()}<span class="howto-arrow">=</span></div>` +
