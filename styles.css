@@ -378,11 +378,22 @@ body.rotate-bypassed .rotate-overlay {
   min-height: 0;
 }
 
-.home-peana-canvas {
-  width: min(100%, 72vh, 340px);
+.home-peana-wrap {
+  position: relative;
+  width: min(100%, 84vh, 480px);
   aspect-ratio: 1;
-  height: auto;
+}
+
+.home-peana-canvas {
+  /* Igual que en la votacion: el modelo ocupa la franja 30-92% del lienzo,
+     asi que se agranda y sube para que la peana quede centrada */
+  position: absolute;
+  width: 125%;
+  height: 125%;
+  left: -12.5%;
+  top: -26.5%;
   display: block;
+  pointer-events: none;
 }
 
 .home-col-form {
