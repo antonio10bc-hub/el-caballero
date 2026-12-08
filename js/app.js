@@ -9,15 +9,27 @@ import {
   createImpactParticles,
   stepParticles,
 } from './lowpoly3d.js';
+import * as rules from './rules.js';
+import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
+import {
+  TILE_KINDS,
+  ROOM_OPTIONS,
+  DEFAULT_ROOM_SETTINGS,
+  MIN_TILES,
+  MAX_TILES,
+  INITIAL_LIVES,
+  ensureTileColors,
+  ensureTileKinds,
+  ensureTileFrom,
+  buildTrack,
+  springTargetIndex,
+  generateRoomCode,
+} from './rules.js';
 
 // ==================== CONSTANTES ====================
-const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const FALLBACK_NAMES = ['Caballero', 'Escudero', 'Heraldo', 'Alquimista', 'Bardo', 'Centinela'];
 // Dado de pasos del caballo
-const INITIAL_LIVES = 3;
 const LEAD_TIME_MS = 135;
-const MIN_TILES = 1;
-const MAX_TILES = 12;
 
 const DIE_PIP_MAP = {
   1: [4],
@@ -132,115 +144,30 @@ function getOrCreateClientId() {
   return id;
 }
 
-function generateRoomCode() {
-  let code = '';
-  for (let i = 0; i < 4; i++) {
-    code += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
-  }
-  return code;
-}
-
 function tryLockLandscape() {
   if (screen.orientation && typeof screen.orientation.lock === 'function') {
     screen.orientation.lock('landscape').catch(() => {});
   }
 }
 
-// ==================== TIPOS DE CASILLA (bolsa) ====================
-const TILE_KINDS = {
-  normal: {
-    label: 'Casilla',
-    article: 'la casilla',
-    desc: 'Si el caballo cae aquí, su dueño pierde 1 vida.',
-    weight: 50,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="#f1c28f" stroke="#c47a45" stroke-width="2"/></svg>',
-  },
-  bomb: {
-    label: 'Bomba',
-    article: 'la bomba',
-    desc: 'Si el caballo cae aquí, su dueño pierde 2 vidas.',
-    object: 'obj:bomb',
-    weight: 14,
-    max: 3,
-    special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#3d2a22"/><path d="M15.5 8.5l2.5-2.5" stroke="#3d2a22" stroke-width="2.6" stroke-linecap="round"/><circle cx="19.5" cy="4.5" r="2.2" fill="#f5a524"/><circle cx="8.6" cy="11.4" r="1.8" fill="#fff" opacity=".45"/></svg>',
-  },
-  reverse: {
-    label: 'Cambio de sentido',
-    article: 'el cambio de sentido',
-    desc: 'El caballo da la vuelta y nadie pierde vida.',
-    weight: 12,
-    max: 3,
-    special: true,
-    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#5c8bcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7M10 12.5L6.5 16 10 19.5"/></svg>',
-  },
-  shield: {
-    label: 'Escudo',
-    article: 'el escudo',
-    desc: 'Para un golpe: su dueño no pierde vida y el escudo se rompe.',
-    weight: 8,
-    max: 3,
-    special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l7.4 3v5.4c0 5-3.3 8.4-7.4 10.1-4.1-1.7-7.4-5.1-7.4-10.1V5.8z" fill="#9cc9f0" stroke="#3f74b5" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v12.5" stroke="#3f74b5" stroke-width="1.6" opacity=".55"/><path d="M8.2 8.4c.9-.6 1.9-1 3-1.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
-  },
-  heal: {
-    label: 'Curación',
-    article: 'la curación',
-    desc: 'Si el caballo cae aquí, su dueño gana 1 vida en vez de perderla.',
-    weight: 6,
-    max: 2,
-    special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="#7fd07a" stroke="#3d8a39" stroke-width="2" stroke-linejoin="round"/><path d="M10.6 5.4v4.2" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".8"/></svg>',
-  },
-  ice: {
-    label: 'Hielo',
-    article: 'el hielo',
-    desc: 'El caballo resbala y avanza una casilla más.',
-    weight: 9,
-    max: 3,
-    special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="14" height="14" rx="3" fill="#d4f1fc" stroke="#4aa3d1" stroke-width="2"/><path d="M6.6 9.2l3-2M7 13.4l5.4-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 15h5.5M18.8 12.6l2.4 2.4-2.4 2.4" fill="none" stroke="#2f7fae" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  },
-  spring: {
-    label: 'Muelle',
-    article: 'el muelle',
-    desc: 'Si el caballo cae justo aquí, salta a la primera casilla del jugador siguiente.',
-    weight: 8,
-    max: 3,
-    special: true,
-    svg: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 20.5h14M5 3.5h14" stroke="#7a5c42" stroke-width="2.4" stroke-linecap="round"/><path d="M7 17.6l10-2.3-10-2.3 10-2.3-10-2.3 10-2.3" stroke="#d98e16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  },
-};
+// Envoltorios de las reglas puras (js/rules.js) sobre el estado de la sala
+const roomSettings = () => rules.roomSettings(appState.room);
+const maxLives = () => rules.maxLives(appState.room);
+const dieFaceMap = () => rules.dieFaceMap(appState.room);
+const maxDieValue = () => rules.maxDieValue(appState.room);
+const countTileKindsOnBoard = () => rules.countTileKindsOnBoard(appState.room.players);
+const drawRandomTileKind = () => rules.drawRandomTileKind(appState.room);
+const tallyAnimalVotes = (room) => rules.tallyAnimalVotes(room, ANIMALS.map((a) => a.id));
+const getNextAliveTurnIndex = (fromIndex) => rules.getNextAliveTurnIndex(appState.room.players, fromIndex);
 
-// ==================== OPCIONES DE SALA (las elige el anfitrion en el lobby) ====================
-const ROOM_OPTIONS = {
-  lives: { values: [2, 3, 4, 5], label: (v) => `${v} vidas` },
-  dice: { values: ['short', 'classic'], label: (v) => (v === 'classic' ? 'Dado 1-6' : 'Dado 1-3') },
-  specials: { values: ['low', 'normal', 'high'], label: (v) => ({ low: 'Pocas especiales', normal: 'Especiales normal', high: 'Muchas especiales' })[v] },
-};
-const DEFAULT_ROOM_SETTINGS = { lives: INITIAL_LIVES, dice: 'short', specials: 'normal' };
-const SPECIALS_FACTOR = { low: 0.5, normal: 1, high: 2 };
-// Caras del dado: 1-3 (caras opuestas iguales) o clasico 1-6
-const DIE_FACE_MAPS = {
-  short: { front: 1, back: 1, top: 2, bottom: 2, right: 3, left: 3 },
-  classic: { front: 1, back: 6, top: 2, bottom: 5, right: 3, left: 4 },
-};
-
-function roomSettings() {
-  return { ...DEFAULT_ROOM_SETTINGS, ...(appState.room?.settings || {}) };
-}
-
-// Vidas maximas de la partida; la curacion no pasa de aqui
-function maxLives() {
-  return roomSettings().lives;
-}
-
-function dieFaceMap() {
-  return DIE_FACE_MAPS[roomSettings().dice] || DIE_FACE_MAPS.short;
-}
-
-function maxDieValue() {
-  return Math.max(...Object.values(dieFaceMap()));
+function addTileToPlayer(player, side = 'right', kind = 'normal', fromId = null) {
+  const res = rules.addTileToPlayer(appState.room, player, side, kind, fromId);
+  // La ficha nueva a la izquierda empuja una posicion al caballo si esta en ese movil
+  if (res && res.knightShifted && appState.activeKnight && appState.activeKnight.playerId === player.id && side === 'left') {
+    appState.activeKnight.tileIndex += 1;
+    appState.activeKnight.globalIndex = appState.room.knightGlobalIndex;
+  }
+  return Boolean(res);
 }
 
 function cycleRoomOption(key) {
@@ -280,30 +207,6 @@ function renderVibrationBadge() {
 const MAX_LANDING_CHAIN = 6;
 const CHAIN_PAUSE_MS = 900;
 
-// Las especiales se quedan en el tablero; cada tipo tiene un maximo en toda la mesa.
-// Si un tipo ya esta al maximo, no puede salir de la bolsa.
-function countTileKindsOnBoard() {
-  const counts = {};
-  buildTrack(appState.room.players).forEach((t) => {
-    counts[t.kind] = (counts[t.kind] || 0) + 1;
-  });
-  return counts;
-}
-
-function drawRandomTileKind() {
-  const onBoard = countTileKindsOnBoard();
-  const factor = SPECIALS_FACTOR[roomSettings().specials] || 1;
-  const weightOf = (k) => k.weight * (k.special ? factor : 1);
-  const entries = Object.entries(TILE_KINDS).filter(([id, k]) => !k.max || (onBoard[id] || 0) < k.max);
-  const total = entries.reduce((sum, [, k]) => sum + weightOf(k), 0);
-  let r = Math.random() * total;
-  for (const [id, k] of entries) {
-    r -= weightOf(k);
-    if (r <= 0) return id;
-  }
-  return 'normal';
-}
-
 function tileKind(id) {
   return TILE_KINDS[id] || TILE_KINDS.normal;
 }
@@ -320,83 +223,6 @@ function tileKindLive(id) {
   const k = tileKind(id);
   if (k.object) return `<canvas class="object-canvas" data-object="${k.object}" width="160" height="160"></canvas>`;
   return k.svg;
-}
-
-function ensureTileKinds(player, seatIndex) {
-  const colors = ensureTileColors(player, seatIndex);
-  if (!Array.isArray(player.tileKinds)) player.tileKinds = [];
-  while (player.tileKinds.length < colors.length) player.tileKinds.push('normal');
-  if (player.tileKinds.length > colors.length) player.tileKinds.length = colors.length;
-  return player.tileKinds;
-}
-
-// Quien lanzo cada ficha (para el resumen final). null = ficha propia/inicial
-function ensureTileFrom(player, seatIndex) {
-  const colors = ensureTileColors(player, seatIndex);
-  if (!Array.isArray(player.tileFrom)) player.tileFrom = [];
-  while (player.tileFrom.length < colors.length) player.tileFrom.push(null);
-  if (player.tileFrom.length > colors.length) player.tileFrom.length = colors.length;
-  return player.tileFrom;
-}
-
-function ensureTileColors(player, seatIndex) {
-  // Eliminado: sus fichas ya no estan en la mesa
-  if (player.out) return [];
-  if (Array.isArray(player.tileColors) && player.tileColors.length > 0) {
-    return player.tileColors;
-  }
-  const first = seatIndex % 2 === 0 ? 'sand' : 'terracotta';
-  player.tileColors = [first];
-  return player.tileColors;
-}
-
-function buildTrack(players) {
-  const track = [];
-  players.forEach((p, seatIndex) => {
-    const colors = ensureTileColors(p, seatIndex);
-    const kinds = ensureTileKinds(p, seatIndex);
-    colors.forEach((color, tileIndex) => {
-      track.push({
-        globalIndex: track.length,
-        playerId: p.id,
-        seatIndex,
-        tileIndex,
-        color,
-        kind: kinds[tileIndex] || 'normal',
-      });
-    });
-  });
-  return track;
-}
-
-function tallyAnimalVotes(room) {
-  const counts = {};
-  ANIMALS.forEach((a) => {
-    counts[a.id] = 0;
-  });
-
-  const activeIds = new Set((room.players || []).map((p) => p.id));
-  const votes = room.animalVotes || {};
-  let totalVotes = 0;
-
-  Object.entries(votes).forEach(([pid, animalId]) => {
-    if (activeIds.has(pid) && Object.prototype.hasOwnProperty.call(counts, animalId)) {
-      counts[animalId] += 1;
-      totalVotes += 1;
-    }
-  });
-
-  let maxVotes = 0;
-  Object.values(counts).forEach((n) => {
-    if (n > maxVotes) maxVotes = n;
-  });
-
-  const leaders =
-    maxVotes > 0
-      ? ANIMALS.map((a) => a.id).filter((id) => counts[id] === maxVotes)
-      : ['horse'];
-
-  return { counts, totalVotes, maxVotes, leaders };
 }
 
 // ==================== ESTADO DE LA APP ====================
@@ -1733,20 +1559,6 @@ function normalizeBoardIndices() {
   }
 }
 
-function getNextAliveTurnIndex(fromIndex) {
-  const players = appState.room.players;
-  if (players.length === 0) return 0;
-  // Primero quien sigue conectado; si nadie lo esta, cualquiera con vidas
-  for (const needConnected of [true, false]) {
-    for (let offset = 1; offset <= players.length; offset++) {
-      const candidate = (fromIndex + offset) % players.length;
-      const p = players[candidate];
-      if (p.lives > 0 && (!needConnected || p.connected !== false)) return candidate;
-    }
-  }
-  return 0;
-}
-
 function startNewRoundAsHost(resolveVotes = false) {
   if (!appState.isHost) return;
   stopHostLoop();
@@ -2175,16 +1987,6 @@ function applyTileDamage(slot, amount, effect) {
   handleKnightImpactEvent(impactMsg);
 }
 
-// Primera casilla del jugador siguiente en el sentido de la marcha (destino del muelle)
-function springTargetIndex(track, fromIndex, direction) {
-  const owner = track[fromIndex]?.playerId;
-  for (let k = 1; k < track.length; k++) {
-    const idx = (((fromIndex + direction * k) % track.length) + track.length) % track.length;
-    if (track[idx].playerId !== owner) return idx;
-  }
-  return -1;
-}
-
 function resolveKnightLanding(chain = 0) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
   const track = buildTrack(appState.room.players);
@@ -2325,40 +2127,6 @@ function playBagRevealAnimation(kind) {
   }, 760);
 }
 
-function flyTiles(count, from, toRect, { stagger = 120, duration = 700, arc = -120, big = false, icon = '', onEach } = {}) {
-  const tx = toRect.left + toRect.width / 2;
-  const ty = toRect.top + toRect.height / 2;
-  for (let i = 0; i < count; i++) {
-    const el = document.createElement('div');
-    el.className = `fly-tile ${i % 2 ? 'fly-tile-alt' : ''} ${big ? 'fly-tile-big' : ''}`;
-    if (icon) el.innerHTML = icon;
-    document.body.appendChild(el);
-    const fx = from.x + (i - (count - 1) / 2) * 14;
-    const mx = (fx + tx) / 2;
-    const my = Math.min(from.y, ty) + arc;
-    const spin = (i % 2 ? -1 : 1) * (300 + i * 40);
-    const anim = el.animate(
-      [
-        { transform: `translate(${fx}px, ${from.y}px) translate(-50%, -50%) rotate(0deg) scale(1)` },
-        { transform: `translate(${mx}px, ${my}px) translate(-50%, -50%) rotate(${spin / 2}deg) scale(${big ? 1.5 : 1.2})`, offset: 0.5 },
-        { transform: `translate(${tx}px, ${ty}px) translate(-50%, -50%) rotate(${spin}deg) scale(0.7)` },
-      ],
-      { duration, delay: i * stagger, easing: 'cubic-bezier(0.3, 0, 0.4, 1)', fill: 'both' }
-    );
-    anim.onfinish = () => {
-      el.remove();
-      if (onEach) onEach(i);
-    };
-  }
-}
-
-function bounce(el) {
-  if (!el) return;
-  el.classList.remove('bounce-hit');
-  void el.offsetWidth;
-  el.classList.add('bounce-hit');
-}
-
 // Parte 1: en la pantalla del que tira, la ficha sale disparada hacia el jugador elegido
 function playThrowAnimation(targetBtn, kind) {
   const stage = els.turnStage.getBoundingClientRect();
@@ -2439,47 +2207,6 @@ function placeReceivedTile(side) {
   }
 }
 
-function addTileToPlayer(player, side = 'right', kind = 'normal', fromId = null) {
-  const seatIdx = appState.room.players.findIndex((p) => p.id === player.id);
-  const colors = ensureTileColors(player, seatIdx);
-  const kinds = ensureTileKinds(player, seatIdx);
-  const from = ensureTileFrom(player, seatIdx);
-  if (colors.length >= MAX_TILES) return false;
-  if (side === 'left') {
-    kinds.unshift(kind);
-    from.unshift(fromId);
-  } else {
-    kinds.push(kind);
-    from.push(fromId);
-  }
-
-  let playerStartGlobal = 0;
-  for (let i = 0; i < seatIdx; i++) {
-    playerStartGlobal += ensureTileColors(appState.room.players[i], i).length;
-  }
-
-  if (side === 'left') {
-    const nextColor = colors[0] === 'sand' ? 'terracotta' : 'sand';
-    colors.unshift(nextColor);
-    if (appState.room.knightGlobalIndex >= playerStartGlobal) {
-      appState.room.knightGlobalIndex += 1;
-      if (appState.activeKnight && appState.activeKnight.playerId === player.id) {
-        appState.activeKnight.tileIndex += 1;
-        appState.activeKnight.globalIndex = appState.room.knightGlobalIndex;
-      }
-    }
-  } else {
-    const nextColor = colors[colors.length - 1] === 'sand' ? 'terracotta' : 'sand';
-    colors.push(nextColor);
-    const playerEndBefore = playerStartGlobal + colors.length - 1;
-    if (appState.room.knightGlobalIndex >= playerEndBefore) {
-      appState.room.knightGlobalIndex += 1;
-    }
-  }
-  return true;
-}
-
-
 function triggerHostStep(forcedGlobal = null, extra = {}) {
   if (!appState.isHost) return;
   const track = buildTrack(appState.room.players);
@@ -2544,71 +2271,6 @@ function playDiceRollAnimation(rollEvent) {
   }, 1350);
 }
 
-// ¡PUM! Destello, onda, texto y trozos voxel saliendo despedidos + temblor de pantalla
-function playBombExplosion(card, damage) {
-  const r = card ? card.getBoundingClientRect() : null;
-  const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
-  const y = r ? r.top + r.height / 2 : window.innerHeight / 2;
-  const fx = document.createElement('div');
-  fx.className = 'boom-fx';
-  fx.style.left = `${x}px`;
-  fx.style.top = `${y}px`;
-  fx.innerHTML = `<span class="boom-flash"></span><span class="boom-ring"></span><strong class="boom-text">¡PUM!</strong><small class="boom-sub">-${damage} vidas</small>`;
-  document.body.appendChild(fx);
-  const colors = ['#3a3448', '#5c5670', '#ffc840', '#ff8a3c', '#e2785f', '#fff4e0'];
-  for (let i = 0; i < 18; i++) {
-    const d = document.createElement('span');
-    d.className = 'boom-debris';
-    d.style.background = colors[i % colors.length];
-    const size = 8 + Math.random() * 12;
-    d.style.width = `${size}px`;
-    d.style.height = `${size}px`;
-    fx.appendChild(d);
-    const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.4;
-    const dist = 90 + Math.random() * 110;
-    d.animate(
-      [
-        { transform: 'translate(-50%, -50%) rotate(0deg) scale(1)', opacity: 1 },
-        {
-          transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + 40}px)) rotate(${360 + Math.random() * 360}deg) scale(0.4)`,
-          opacity: 0,
-        },
-      ],
-      { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)', fill: 'forwards' }
-    );
-  }
-  const shell = document.getElementById('app');
-  shell.classList.remove('screen-shake');
-  void shell.offsetWidth;
-  shell.classList.add('screen-shake');
-  setTimeout(() => sound.playHit(), 120);
-  setTimeout(() => fx.remove(), 1700);
-}
-
-// Destello en los bordes de la pantalla (naranja: aqui esta el caballo; rojo: pierdes vidas)
-function flashScreenEdges(kind) {
-  const el = document.createElement('div');
-  el.className = `edge-flash edge-flash-${kind}`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1100);
-}
-
-// Destello naranja por cada paso del caballo, en el movil donde cae: si salta a otro
-// movil, el destello salta con el. Un solo elemento que se reinicia en cada paso.
-const edgePulseEls = {};
-function pulseEdges(color = 'orange', strong = false) {
-  let el = edgePulseEls[color];
-  if (!el || !el.isConnected) {
-    el = document.createElement('div');
-    el.className = `edge-flash edge-flash-${color} edge-flash-step`;
-    document.body.appendChild(el);
-    edgePulseEls[color] = el;
-  }
-  el.classList.remove('edge-flash-step-on', 'edge-flash-strong');
-  void el.offsetWidth;
-  el.classList.add('edge-flash-step-on');
-  if (strong) el.classList.add('edge-flash-strong');
-}
 function pulseKnightStepEdges() {
   pulseEdges('orange');
 }
@@ -2637,34 +2299,7 @@ function showEliminationCard(msg) {
   setTimeout(() => el.remove(), 2800);
 }
 
-// VFX sobre la casilla del caballo: onda y rayos naranjas
-function playKnightBurst(card) {
-  const r = card.getBoundingClientRect();
-  const fx = document.createElement('div');
-  fx.className = 'knight-burst';
-  fx.style.left = `${r.left + r.width / 2}px`;
-  fx.style.top = `${r.top + r.height / 2}px`;
-  fx.style.setProperty('--size', `${Math.max(r.width, r.height) * 1.1}px`);
-  fx.innerHTML = '<span class="kb-rays"></span><span class="kb-ring"></span><span class="kb-ring kb-ring-2"></span>';
-  document.body.appendChild(fx);
-  setTimeout(() => fx.remove(), 1300);
-}
-
 let damagedTile = null;
-
-// Corazon que se parte por la mitad en el centro de la pantalla
-function playHeartBreak(damage) {
-  const heart = 'M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z';
-  const crack = '12,5.9 10.4,9 13.2,12 10.8,15 12.6,18 12,21';
-  const half = (side) => `<svg viewBox="0 0 24 24" class="hb-half hb-${side}"><clipPath id="hb-clip-${side}"><polygon points="${
-    side === 'l' ? `0,0 12,0 ${crack} 12,24 0,24` : `24,0 12,0 ${crack} 12,24 24,24`
-  }"/></clipPath><path d="${heart}" clip-path="url(#hb-clip-${side})" fill="#ef6b6b" stroke="#4a2c1a" stroke-width="0.9" stroke-linejoin="round"/><path d="M6.5 6.2 C 5.4 6.6 4.8 7.6 4.9 8.8" fill="none" stroke="#ffd2cc" stroke-width="1.6" stroke-linecap="round" clip-path="url(#hb-clip-${side})"/></svg>`;
-  const el = document.createElement('div');
-  el.className = 'heart-break';
-  el.innerHTML = `<div class="hb-heart">${half('l')}${half('r')}</div><span class="hb-label">−${damage}</span>`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1900);
-}
 
 function handleKnightImpactEvent(impactMsg) {
   const effect = impactMsg.effect || 'normal';
@@ -3514,14 +3149,7 @@ function getRollReach() {
   const top = maxDieValue();
   const steps = revealed ? [room.lastRoll.numberValue] : Array.from({ length: top }, (_, i) => i + 1);
   // Recorrido real: si pasa por un cambio de sentido, los pasos siguientes vuelven hacia atras
-  const path = [];
-  let pos = room.knightGlobalIndex;
-  let dir = room.direction;
-  for (let k = 1; k <= top; k++) {
-    pos = (((pos + dir) % track.length) + track.length) % track.length;
-    path[k] = track[pos];
-    if (track[pos].kind === 'reverse') dir = -dir;
-  }
+  const path = rules.rollReachPath(track, room.knightGlobalIndex, room.direction, top);
   return steps.map((k) => ({ k, slot: path[k], chosen: Boolean(revealed) }));
 }
 

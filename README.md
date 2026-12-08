@@ -1,6 +1,40 @@
-# El Caballero (Prototipo multipantalla, estilo Torneo Dorado)
+# El Caballero
 
-Prototipo en HTML/CSS/JS puro para probar la mecánica central de **El Caballero**: varios móviles colocados en círculo sobre una mesa formando un tablero compartido donde el caballo salta de pantalla en pantalla con sonido espacial y sincronización de reloj.
+Juego de mesa multipantalla en HTML/CSS/JS puro: varios móviles colocados en círculo sobre una mesa forman un tablero compartido por el que el caballo (o el animal que gane la votación) salta de pantalla en pantalla.
+
+## Cómo se juega
+
+1. Un jugador **crea la sala** y el resto entra con el código de 4 letras (o el QR).
+2. En el lobby cada uno vota la peana y el anfitrión ordena la mesa: las flechas de la lista indican el orden real del círculo.
+3. En tu turno **sacas una ficha** de la bolsa, eliges **para quién** es (también puede ser para ti) y quien la recibe la **coloca a la izquierda o a la derecha** de sus fichas.
+4. **Tiras el dado** y el caballo avanza. Si cae en una de tus fichas:
+
+| Ficha | Efecto |
+| --- | --- |
+| Casilla | Pierdes 1 vida |
+| Bomba | Pierdes 2 vidas |
+| Cambio de sentido | El caballo da la vuelta (también si solo pasa por encima) |
+| Escudo | Para un golpe: no pierdes vida y el escudo se rompe |
+| Curación | Ganas 1 vida en vez de perderla (sin pasar del máximo) |
+| Hielo | El caballo resbala y avanza una casilla más |
+| Muelle | Si cae justo ahí, salta a la primera casilla del jugador siguiente |
+
+Las especiales se quedan en la mesa y cada tipo tiene un máximo. Quien se queda sin vidas sale con sus fichas y gana el último que quede.
+
+### Opciones de sala (las elige el anfitrión en el lobby)
+
+- **Vidas:** de 2 a 5.
+- **Dado:** 1-3 (caras 1-1-2-2-3-3) o clásico 1-6.
+- **Especiales:** pocas, normal o muchas.
+
+En **Ajustes** hay sonido, vibración, cómo se juega y velocidad de juego x1/x3 (la decide el anfitrión).
+
+### Conexión
+
+- Si alguien se desconecta, su sitio y sus fichas se quedan en la mesa y **se salta su turno**; al volver sigue jugando.
+- Al **recargar** la página se vuelve solo a la misma sala.
+- Si el **anfitrión** se va, el siguiente jugador conectado toma el relevo y la partida continúa.
+- Quien entra con la partida empezada **mira** y juega en la siguiente ronda.
 
 ## Probar en local
 
@@ -10,12 +44,9 @@ Abre un servidor estático en esta carpeta (necesario para ES Modules):
 python3 -m http.server 8080
 ```
 
-Y abre `http://localhost:8080` en tu navegador:
-1. Pulsa **Crear nueva sala**.
-2. Pulsa **+ Pestaña de prueba** para abrir un segundo jugador en otra pestaña (o escanea el QR con tu móvil cuando lo subas a Vercel).
-3. Pulsa **Empezar en la mesa** y observa el caballo saltar entre pantallas.
+Y abre `http://localhost:8080`: pulsa **Crear nueva sala** y entra desde otra pestaña o móvil con el código.
 
-## Simulador de mesa (4 iPhones en horizontal)
+### Simulador de mesa (varios iPhones en horizontal)
 
 ```bash
 python3 tools/sim_server.py
@@ -23,9 +54,15 @@ python3 tools/sim_server.py
 
 Abre `http://localhost:8080/sim.html`: 4 iPhones apaisados (852x393) juegan una partida real entre ellos. El móvil 1 crea la sala, el resto entra solo y la partida empieza sola. Cada vez que guardas `index.html`, `styles.css` o `js/*.js` la mesa se recarga con una sala nueva. Arriba puedes cambiar el número de móviles (2-6), la velocidad (x1/x3) y qué móvil suena.
 
-## Velocidad de juego
+Añade `?net=local` (`sim.html?net=local`) para que los móviles hablen entre pestañas del mismo navegador, sin servidores MQTT ni conexión a internet.
 
-En **Ajustes** de la partida hay **Velocidad de juego x1 / x3**. La elige el anfitrión (si la toca otro jugador se le pide al anfitrión) y se aplica a todos los móviles: tiempos de turno, animaciones y saltos del caballo.
+### Tests
+
+Las reglas puras del juego (carril, fichas, muelle, dado, turnos, bolsa y votos) tienen tests con el runner de Node (sin dependencias):
+
+```bash
+npm test
+```
 
 ## Subir a Vercel
 
@@ -35,8 +72,13 @@ Es una web 100% estática sin paso de build:
 
 ## Arquitectura
 
-- `index.html` y `styles.css`: interfaz mobile-first (Inicio, Lobby y Tablero).
-- `js/network.js`: capa de red aislada (actualmente MQTT sobre WSS sin API keys; se puede cambiar fácilmente a Supabase Realtime Broadcast o Ably en el futuro).
-- `js/audio.js`: síntesis de cascos de caballo con Web Audio API + vibración.
+- `index.html` y `styles.css`: interfaz mobile-first en horizontal (Inicio, Lobby y Tablero).
+- `js/app.js`: estado de la sala, flujo de turnos del anfitrión, presencia y relevo del anfitrión, sincronización de reloj y pantallas.
+- `js/rules.js`: reglas puras sin DOM ni red (tipos de ficha, opciones de sala, carril, colocación de fichas, muelle, recorrido del dado, turnos, bolsa y votos). Es lo que cubren los tests.
+- `js/effects.js`: efectos visuales sueltos (destellos, corazón roto, explosión, fichas volando).
+- `js/network.js`: capa de red aislada (MQTT sobre WSS con brokers públicos, o `?net=local` entre pestañas). Se puede cambiar a Supabase Realtime o Ably tocando solo este archivo.
+- `js/lowpoly3d.js`: peanas y objetos voxel low poly.
+- `js/audio.js`: síntesis de sonidos con Web Audio API y vibración.
 - `js/wakeLock.js`: mantiene las pantallas encendidas en la mesa.
-- `js/app.js`: estado de sala, sincronización de reloj con el anfitrión y bucle del tablero circular.
+- `tests/`: tests de `js/rules.js`.
+- `sim.html` y `tools/sim_server.py`: simulador de mesa.
