@@ -8,6 +8,9 @@ export const ANIMALS = [
   { id: 'chicken', label: 'Gallina' },
   { id: 'duck', label: 'Pato' },
   { id: 'sheep', label: 'Oveja' },
+  { id: 'penguin', label: 'Pingüino' },
+  { id: 'cat', label: 'Gato' },
+  { id: 'crab', label: 'Cangrejo' },
 ];
 
 export function getAnimalLabel(id) {
@@ -143,6 +146,55 @@ function getModelTriangles(animalId) {
     tris.push(...makeBox(0.2, -0.46, 0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
     tris.push(...makeBox(-0.2, -0.46, -0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
     tris.push(...makeBox(0.2, -0.46, -0.26, 0.14, 0.22, 0.14, [104, 84, 72]));
+  } else if (animalId === 'penguin') {
+    // Pinguino rechoncho low-poly: espalda azul-carbon calido, barriga crema y pico naranja
+    tris.push(...makeBox(0, -0.1, -0.04, 0.56, 0.72, 0.48, [58, 66, 84]));
+    tris.push(...makeBox(0, -0.14, 0.16, 0.42, 0.56, 0.18, [255, 250, 238]));
+    tris.push(...makeBox(0, 0.34, 0.02, 0.46, 0.36, 0.42, [58, 66, 84]));
+    tris.push(...makeBox(0, 0.3, 0.22, 0.34, 0.24, 0.08, [255, 250, 238]));
+    tris.push(...makeBox(0, 0.24, 0.34, 0.18, 0.12, 0.2, [246, 158, 46]));
+    tris.push(...makeBox(-0.11, 0.36, 0.27, 0.08, 0.08, 0.04, [30, 22, 18]));
+    tris.push(...makeBox(0.11, 0.36, 0.27, 0.08, 0.08, 0.04, [30, 22, 18]));
+    tris.push(...makeBox(-0.34, -0.1, 0.02, 0.12, 0.44, 0.22, [46, 52, 68]));
+    tris.push(...makeBox(0.34, -0.1, 0.02, 0.12, 0.44, 0.22, [46, 52, 68]));
+    tris.push(...makeBox(-0.16, -0.5, 0.12, 0.18, 0.1, 0.26, [246, 158, 46]));
+    tris.push(...makeBox(0.16, -0.5, 0.12, 0.18, 0.1, 0.26, [246, 158, 46]));
+  } else if (animalId === 'cat') {
+    // Gato atigrado naranja miel con collar rojo y cola levantada
+    tris.push(...makeBox(0, -0.22, 0, 0.5, 0.42, 0.72, [244, 162, 74]));
+    tris.push(...makeBox(0, -0.02, 0.1, 0.52, 0.12, 0.16, [224, 126, 46]));
+    tris.push(...makeBox(0, -0.02, -0.14, 0.52, 0.12, 0.14, [224, 126, 46]));
+    tris.push(...makeBox(0, -0.14, 0.32, 0.44, 0.12, 0.16, [232, 82, 64]));
+    tris.push(...makeBox(0, 0.18, 0.34, 0.48, 0.42, 0.42, [248, 172, 84]));
+    tris.push(...makeBox(0, 0.08, 0.54, 0.28, 0.18, 0.12, [255, 248, 232]));
+    tris.push(...makeBox(0, 0.14, 0.61, 0.08, 0.06, 0.04, [232, 114, 118]));
+    tris.push(...makeBox(-0.16, 0.46, 0.34, 0.14, 0.2, 0.12, [244, 162, 74]));
+    tris.push(...makeBox(0.16, 0.46, 0.34, 0.14, 0.2, 0.12, [244, 162, 74]));
+    tris.push(...makeBox(-0.14, 0.22, 0.56, 0.08, 0.1, 0.04, [42, 30, 22]));
+    tris.push(...makeBox(0.14, 0.22, 0.56, 0.08, 0.1, 0.04, [42, 30, 22]));
+    tris.push(...makeBox(0, 0.12, -0.44, 0.14, 0.52, 0.14, [236, 146, 60]));
+    tris.push(...makeBox(-0.16, -0.46, 0.22, 0.13, 0.22, 0.13, [255, 248, 232]));
+    tris.push(...makeBox(0.16, -0.46, 0.22, 0.13, 0.22, 0.13, [255, 248, 232]));
+    tris.push(...makeBox(-0.16, -0.46, -0.22, 0.13, 0.22, 0.13, [255, 248, 232]));
+    tris.push(...makeBox(0.16, -0.46, -0.22, 0.13, 0.22, 0.13, [255, 248, 232]));
+  } else if (animalId === 'crab') {
+    // Cangrejo low-poly coral terracota con pinzas alzadas y ojos saltones
+    tris.push(...makeBox(0, -0.28, 0, 0.84, 0.34, 0.62, [232, 92, 66]));
+    tris.push(...makeBox(0, -0.1, -0.02, 0.66, 0.14, 0.48, [244, 114, 84]));
+    tris.push(...makeBox(-0.22, 0.06, 0.2, 0.14, 0.22, 0.14, [255, 252, 242]));
+    tris.push(...makeBox(0.22, 0.06, 0.2, 0.14, 0.22, 0.14, [255, 252, 242]));
+    tris.push(...makeBox(-0.22, 0.1, 0.28, 0.08, 0.08, 0.04, [36, 24, 18]));
+    tris.push(...makeBox(0.22, 0.1, 0.28, 0.08, 0.08, 0.04, [36, 24, 18]));
+    // Pinzas levantadas
+    tris.push(...makeBox(-0.48, -0.08, 0.28, 0.22, 0.28, 0.32, [244, 112, 82]));
+    tris.push(...makeBox(0.48, -0.08, 0.28, 0.22, 0.28, 0.32, [244, 112, 82]));
+    tris.push(...makeBox(-0.48, 0.08, 0.38, 0.16, 0.12, 0.22, [212, 74, 52]));
+    tris.push(...makeBox(0.48, 0.08, 0.38, 0.16, 0.12, 0.22, [212, 74, 52]));
+    // Patitas laterales
+    tris.push(...makeBox(-0.48, -0.44, 0.08, 0.22, 0.14, 0.12, [196, 68, 48]));
+    tris.push(...makeBox(0.48, -0.44, 0.08, 0.22, 0.14, 0.12, [196, 68, 48]));
+    tris.push(...makeBox(-0.46, -0.44, -0.16, 0.22, 0.14, 0.12, [196, 68, 48]));
+    tris.push(...makeBox(0.46, -0.44, -0.16, 0.22, 0.14, 0.12, [196, 68, 48]));
   } else {
     // Caballo crema luminoso con crin coral calida y montura dorada
     tris.push(...makeBox(0, -0.2, 0, 0.56, 0.44, 0.86, [255, 246, 228]));
