@@ -232,6 +232,7 @@ const els = {
   btnTestTileMinus: $('btn-test-tile-minus'),
   btnTestTilePlus: $('btn-test-tile-plus'),
   btnTestResetLives: $('btn-test-reset-lives'),
+  btnForceLandscape: $('btn-force-landscape'),
 };
 
 // ==================== BUCLE 3D EN TIEMPO REAL ====================
@@ -1558,6 +1559,14 @@ function renderTestDrawer() {
 
 // ==================== EVENTOS DE USUARIO ====================
 function bindEvents() {
+  els.btnForceLandscape.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    tryLockLandscape();
+    document.body.classList.add('rotate-bypassed');
+    requestAnimationFrame(updateTileSizing);
+  });
+
   els.btnCreate.addEventListener('click', createRoom);
   els.btnJoin.addEventListener('click', joinRoom);
   els.inputCode.addEventListener('input', () => {
