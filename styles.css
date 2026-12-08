@@ -2812,15 +2812,34 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .tiles-lane { position: relative; z-index: 1; }
 .tiles-stage-overlay .track-lane { visibility: hidden; }
 
-/* Antes de tirar: donde caeria con 1, 2 o 3 */
-.tile-preview { outline: 3px dashed var(--preview-color, #d98e16); outline-offset: 7px; }
-.tile-preview::after {
-  content: attr(data-preview); position: absolute; top: -12px; left: 50%; translate: -50% 0; z-index: 3;
-  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center;
-  background: var(--preview-color, #d98e16); color: #fff; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 0.78rem;
-  box-shadow: 1px 2px 0 rgba(90, 60, 30, 0.3); animation: preview-bob 1.6s ease-in-out infinite;
-}
+/* Antes de tirar: a donde puede llegar (borde de pantalla, casilla, aviso y radar) */
+.tile-preview { outline: 3px dashed #2a2420; outline-offset: 7px; }
+.reach-dice { display: inline-flex; gap: 3px; vertical-align: middle; }
+.reach-dice .mini-die { box-shadow: 0 0 0 1.5px #2a2420, 1px 2px 0 1.5px rgba(40, 30, 20, 0.25); }
+.reach-dice-tile { position: absolute; top: -15px; left: 50%; translate: -50% 0; z-index: 3; animation: preview-bob 1.6s ease-in-out infinite; }
+.reach-dice-dock { margin-left: 8px; }
+.reach-dice-dock .mini-die { width: 20px; height: 20px; }
+.reach-dice-radar { position: absolute; top: calc(100% + 3px); left: 50%; translate: -50% 0; gap: 2px; }
+.reach-dice-radar .mini-die { width: 15px; height: 15px; padding: 1.5px; border-radius: 3px; }
+.reach-dice-radar .mini-die .pip::after { width: 3px; height: 3px; }
 @keyframes preview-bob { 0%, 100% { translate: -50% 0; } 50% { translate: -50% -3px; } }
+.reach-border {
+  position: fixed; inset: 5px; z-index: 930; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; border-radius: 6px;
+  --d: #2a2420;
+  background:
+    linear-gradient(90deg, var(--d) 50%, transparent 0) repeat-x 0 0 / 22px 4px,
+    linear-gradient(90deg, var(--d) 50%, transparent 0) repeat-x 0 100% / 22px 4px,
+    linear-gradient(0deg, var(--d) 50%, transparent 0) repeat-y 0 0 / 4px 22px,
+    linear-gradient(0deg, var(--d) 50%, transparent 0) repeat-y 100% 0 / 4px 22px;
+  animation: reach-march 1.2s linear infinite;
+}
+.reach-border-on { opacity: 0.75; }
+.reach-border-chosen { opacity: 1; --d: #000; animation-duration: 0.5s; }
+@keyframes reach-march {
+  from { background-position: 0 0, 0 100%, 0 0, 100% 0; }
+  to { background-position: 22px 0, -22px 100%, 0 -22px, 100% 22px; }
+}
+.view-board.is-over ~ .reach-border, .is-over .reach-border { display: none; }
 
 /* Contador de pasos */
 .step-dots { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }

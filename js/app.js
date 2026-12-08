@@ -2078,6 +2078,8 @@ function playDiceRollAnimation(rollEvent) {
     rollAnimTimer = null;
     diceAnimating = false;
     setDiceLanded(true);
+    rollRevealedTurnNo = appState.room.turnNo;
+    if (appState.view === 'board') renderBoard();
     const n = rollEvent.numberValue;
     diceResultText = `¡${getAnimalLabel(appState.room.animal)} avanza ${n}!`;
     sound.playClick();
@@ -2256,10 +2258,9 @@ function scheduleStepLanding(stepMsg) {
 function applyKnightLandingVisuals(stepMsg = null) {
   const knight = appState.activeKnight;
   if (!knight) return;
-  els.tilesRow.querySelectorAll('.tile-preview').forEach((c) => {
-    c.classList.remove('tile-preview');
-    delete c.dataset.preview;
-  });
+  els.tilesRow.querySelectorAll('.tile-preview').forEach((c) => c.classList.remove('tile-preview'));
+  document.querySelectorAll('.reach-dice').forEach((d) => d.remove());
+  reachBorderEl?.classList.remove('reach-border-on', 'reach-border-chosen');
 
   const isOnMyPhone = knight.playerId === myClientId;
 
@@ -2949,7 +2950,7 @@ function renderBoard() {
 
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
   if (!appState.activeKnight) els.tilesStage.classList.remove('tiles-stage-has-knight');
-  renderRollPreview(track, turnPlayer);
+  renderRollPreview();
   const spotlight = appState.room.turnState === 'knight_ready';
   els.tilesStage.classList.toggle('knight-spotlight', spotlight);
   const spotlightKey = spotlight ? appState.room.turnNo : null;
@@ -2981,25 +2982,58 @@ function renderBoard() {
   requestAnimationFrame(updateTileSizing);
 }
 
-// Antes de tirar: las fichas a 1, 2 y 3 pasos se marcan sutilmente en el movil donde esten
-function renderRollPreview(track, turnPlayer) {
+// Antes de tirar: a donde puede llegar el caballo con 1, 2 o 3.
+// Al salir el resultado solo queda el numero que ha salido hasta que el caballo salta.
+let rollRevealedTurnNo = null;
+
+function getRollReach() {
   const room = appState.room;
-  const show = room.turnState === 'waiting_roll' && room.knightGlobalIndex >= 0 && track.length > 0;
-  els.tilesStage.classList.toggle('tiles-stage-preview', show);
-  if (!show) return;
-  const marks = new Map();
-  for (let k = 1; k <= 3; k++) {
-    const slot = track[(((room.knightGlobalIndex + room.direction * k) % track.length) + track.length) % track.length];
-    if (slot.playerId !== myClientId) continue;
-    marks.set(slot.tileIndex, [...(marks.get(slot.tileIndex) || []), k]);
+  if (!['waiting_roll', 'rolling', 'knight_ready'].includes(room.turnState) || room.knightGlobalIndex < 0) return [];
+  const track = buildTrack(room.players);
+  if (track.length === 0) return [];
+  const revealed =
+    room.lastRoll && (room.turnState === 'knight_ready' || (room.turnState === 'rolling' && rollRevealedTurnNo === room.turnNo));
+  const steps = revealed ? [room.lastRoll.numberValue] : [1, 2, 3];
+  return steps.map((k) => ({
+    k,
+    slot: track[(((room.knightGlobalIndex + room.direction * k) % track.length) + track.length) % track.length],
+    chosen: Boolean(revealed),
+  }));
+}
+
+function reachDiceHtml(steps, cls = '') {
+  return `<span class="reach-dice ${cls}">${steps.map((k) => miniDie(k)).join('')}</span>`;
+}
+
+let reachBorderEl = null;
+function renderRollPreview() {
+  const reach = getRollReach();
+  const mine = reach.filter((r) => r.slot.playerId === myClientId);
+  // Borde discontinuo de toda la pantalla si el caballo puede llegar a este movil
+  if (!reachBorderEl || !reachBorderEl.isConnected) {
+    reachBorderEl = document.createElement('div');
+    reachBorderEl.className = 'reach-border';
+    document.body.appendChild(reachBorderEl);
   }
-  els.tilesStage.style.setProperty('--preview-color', getPlayerColor(turnPlayer).border);
-  marks.forEach((steps, tileIndex) => {
+  reachBorderEl.classList.toggle('reach-border-on', mine.length > 0);
+  reachBorderEl.classList.toggle('reach-border-chosen', mine.length > 0 && mine[0].chosen);
+  // Casillas concretas: contorno negro discontinuo y mini dado(s) encima
+  const byTile = new Map();
+  mine.forEach((r) => byTile.set(r.slot.tileIndex, [...(byTile.get(r.slot.tileIndex) || []), r.k]));
+  byTile.forEach((steps, tileIndex) => {
     const card = els.tilesRow.querySelector(`.tile-card[data-tile-index="${tileIndex}"]`);
     if (!card) return;
     card.classList.add('tile-preview');
-    card.dataset.preview = steps.join('·');
+    card.insertAdjacentHTML('beforeend', reachDiceHtml(steps, 'reach-dice-tile'));
   });
+  // Radar: mini dados bajo cada jugador alcanzable
+  const byPlayer = new Map();
+  reach.forEach((r) => byPlayer.set(r.slot.playerId, [...(byPlayer.get(r.slot.playerId) || []), r.k]));
+  els.tableRadar.querySelectorAll('.radar-medallion').forEach((node) => {
+    const steps = byPlayer.get(node.dataset.playerId);
+    if (steps) node.insertAdjacentHTML('beforeend', reachDiceHtml(steps, 'reach-dice-radar'));
+  });
+  return mine;
 }
 
 function renderTurnDock() {
@@ -3053,7 +3087,13 @@ function renderTurnDock() {
   else if (state === 'drawing') say(`${turnPlayer.name} saca: ${tileKind(drawn?.kind).label}`);
   else if (state === 'choosing_target' || state === 'sending')
     say(`${turnPlayer.name} decide para quién es ${tileKind(drawn?.kind).article}`);
-  else if (state === 'waiting_roll' || state === 'rolling') say(`${turnPlayer.name} tira el dado`);
+  else if (state === 'waiting_roll' || state === 'rolling') {
+    say(`${turnPlayer.name} tira el dado`);
+    const mySteps = getRollReach()
+      .filter((r) => r.slot.playerId === myClientId)
+      .map((r) => r.k);
+    if (mySteps.length) els.turnStatusText.insertAdjacentHTML('beforeend', reachDiceHtml(mySteps, 'reach-dice-dock'));
+  }
 }
 
 // ==================== PANTALLA DE TURNO: AVISO, DADOS 3D Y ELEGIR JUGADOR ====================
