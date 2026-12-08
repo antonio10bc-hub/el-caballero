@@ -1710,3 +1710,15 @@ body.rotate-bypassed .rotate-overlay {
   color: #3a200a;
   border-color: #c98616;
 }
+
+/* ==================== COLOR DE JUGADOR (pastel) ==================== */
+.player-colored {
+  background: var(--pc-bg) !important;
+  border-color: var(--pc-border) !important;
+  color: var(--pc-text) !important;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.6), 0 2px 0 var(--pc-border) !important;
+}
+
+.player-row {
+  border-left: 5px solid var(--pc-border, #dec39e);
+}

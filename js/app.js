@@ -585,9 +585,52 @@ function resolvePlayerName() {
   return FALLBACK_NAMES[Math.floor(Math.random() * FALLBACK_NAMES.length)];
 }
 
-function makePlayerRecord(id, name, isHost, seatIdx) {
+// Colores clasicos en pastel: cada jugador de la mesa recibe uno libre al entrar
+const PLAYER_COLORS = [
+  { id: 'red', label: 'Rojo', bg: '#f7a8a1', border: '#d9776e', text: '#5a1f1a' },
+  { id: 'blue', label: 'Azul', bg: '#a9c9f2', border: '#6f9bd6', text: '#17345c' },
+  { id: 'green', label: 'Verde', bg: '#b3e2b0', border: '#78bb74', text: '#1f4a1d' },
+  { id: 'yellow', label: 'Amarillo', bg: '#fbe49a', border: '#dbb94e', text: '#4f3b06' },
+  { id: 'purple', label: 'Morado', bg: '#cfb8ec', border: '#9f84cc', text: '#36205a' },
+  { id: 'orange', label: 'Naranja', bg: '#fbc49a', border: '#e0915c', text: '#56280a' },
+  { id: 'pink', label: 'Rosa', bg: '#f7bfdc', border: '#d987b2', text: '#5a1a3c' },
+  { id: 'teal', label: 'Turquesa', bg: '#a6e0dc', border: '#62b3ad', text: '#11423f' },
+];
+
+function pickFreePlayerColor(players) {
+  const used = new Set(players.map((p) => p.color));
+  const free = PLAYER_COLORS.find((c) => !used.has(c.id));
+  return (free || PLAYER_COLORS[players.length % PLAYER_COLORS.length]).id;
+}
+
+function ensurePlayerColors(players) {
+  let changed = false;
+  players.forEach((p, i) => {
+    if (!p.color) {
+      p.color = pickFreePlayerColor(players.slice(0, i).concat(players.slice(i + 1)).filter((o) => o.color));
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function applyPlayerColor(el, colorId) {
+  const c = PLAYER_COLORS.find((x) => x.id === colorId);
+  if (!c) {
+    el.classList.remove('player-colored');
+    return;
+  }
+  el.classList.add('player-colored');
+  el.style.setProperty('--pc-bg', c.bg);
+  el.style.setProperty('--pc-border', c.border);
+  el.style.setProperty('--pc-text', c.text);
+  el.title = c.label;
+}
+
+function makePlayerRecord(id, name, isHost, seatIdx, color = PLAYER_COLORS[0].id) {
   return {
     id,
+    color,
     name: (name || 'Jugador').slice(0, 16),
     tileColors: [seatIdx % 2 === 0 ? 'sand' : 'terracotta'],
     lives: INITIAL_LIVES,
@@ -774,7 +817,9 @@ function handleHostMessage(msg) {
         existing.name = (msg.name || existing.name).slice(0, 16);
       } else {
         const seatIdx = appState.room.players.length;
-        appState.room.players.push(makePlayerRecord(msg.from, msg.name, false, seatIdx));
+        appState.room.players.push(
+          makePlayerRecord(msg.from, msg.name, false, seatIdx, pickFreePlayerColor(appState.room.players))
+        );
         showToast(`${msg.name || 'Un jugador'} se ha unido`);
       }
       broadcastState();
@@ -1458,7 +1503,9 @@ function renderLobby() {
   const myVote = appState.room.animalVotes?.[myClientId] || null;
   const { counts, totalVotes, leaders } = tallyAnimalVotes(appState.room);
 
+  if (appState.isHost && ensurePlayerColors(players)) broadcastState();
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
+  applyPlayerColor(els.lobbyMySeat, myIndex >= 0 ? players[myIndex].color : null);
   els.lobbyMyRole.textContent = appState.isHost ? 'Anfitrión' : 'Jugador';
 
   // Solo muestra texto bajo el titulo cuando hay empate (altura reservada fija, sin mover nada)
@@ -1524,6 +1571,8 @@ function renderLobby() {
       const seatNum = document.createElement('span');
       seatNum.className = 'player-seat-num';
       seatNum.textContent = String(idx + 1);
+      applyPlayerColor(seatNum, p.color);
+      if (p.color) li.style.setProperty('--pc-border', PLAYER_COLORS.find((c) => c.id === p.color)?.border || '');
 
       const nameWrap = document.createElement('div');
       nameWrap.className = 'player-name-wrap';
@@ -1649,6 +1698,7 @@ function renderBoard() {
   const currentAnimal = appState.room.animal || 'horse';
 
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
+  applyPlayerColor(els.boardSeatPill, me.color);
   els.boardPlayerName.textContent = me.name;
 
   els.boardLives.innerHTML = '';
