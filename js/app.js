@@ -104,6 +104,36 @@ function buildTrack(players) {
   return track;
 }
 
+function tallyAnimalVotes(room) {
+  const counts = {};
+  ANIMALS.forEach((a) => {
+    counts[a.id] = 0;
+  });
+
+  const activeIds = new Set((room.players || []).map((p) => p.id));
+  const votes = room.animalVotes || {};
+  let totalVotes = 0;
+
+  Object.entries(votes).forEach(([pid, animalId]) => {
+    if (activeIds.has(pid) && Object.prototype.hasOwnProperty.call(counts, animalId)) {
+      counts[animalId] += 1;
+      totalVotes += 1;
+    }
+  });
+
+  let maxVotes = 0;
+  Object.values(counts).forEach((n) => {
+    if (n > maxVotes) maxVotes = n;
+  });
+
+  const leaders =
+    maxVotes > 0
+      ? ANIMALS.map((a) => a.id).filter((id) => counts[id] === maxVotes)
+      : ['horse'];
+
+  return { counts, totalVotes, maxVotes, leaders };
+}
+
 // ==================== ESTADO DE LA APP ====================
 const network = new RoomNetwork();
 const myClientId = getOrCreateClientId();
@@ -121,6 +151,7 @@ const appState = {
   room: {
     phase: 'lobby',
     animal: 'horse',
+    animalVotes: {},
     players: [],
     running: false,
     direction: 1,
@@ -136,7 +167,6 @@ const appState = {
   lastRenderedSeq: -1,
 };
 
-// Estado de animacion 3D en vivo
 let boardPeanaCanvas = null;
 let peanaHopStart = 0;
 let peanaParticles = [];
@@ -161,6 +191,7 @@ const els = {
     lobby: $('view-lobby'),
     board: $('view-board'),
   },
+  btnForceLandscape: $('btn-force-landscape'),
   homeCanvas: $('home-3d-canvas'),
   homeAnimalPills: $('home-animal-pills'),
   inputName: $('input-name'),
@@ -169,24 +200,17 @@ const els = {
   btnJoin: $('btn-join'),
   homeError: $('home-error'),
   btnLobbyLeave: $('btn-lobby-leave'),
-  lobbyConnStatus: $('lobby-conn-status'),
   lobbyRoomCode: $('lobby-room-code'),
-  btnCopyLink: $('btn-copy-link'),
-  btnOpenTab: $('btn-open-tab'),
-  btnToggleQr: $('btn-toggle-qr'),
-  qrContainer: $('qr-container'),
-  qrCanvas: $('qr-canvas'),
   lobbyMySeat: $('lobby-my-seat'),
   lobbyMyRole: $('lobby-my-role'),
   lobbyCanvas: $('lobby-3d-canvas'),
-  lobbyAnimalName: $('lobby-animal-name'),
+  lobbyVoteSummary: $('lobby-vote-summary'),
   lobbyAnimalPills: $('lobby-animal-pills'),
   lobbyPlayerCount: $('lobby-player-count'),
   lobbyReorderHint: $('lobby-reorder-hint'),
   lobbyPlayerList: $('lobby-player-list'),
-  btnReady: $('btn-ready'),
-  btnReadyLabel: $('btn-ready-label'),
   btnStartGame: $('btn-start-game'),
+  lobbyWaitHost: $('lobby-wait-host'),
   boardSeatPill: $('board-seat-pill'),
   boardPlayerName: $('board-player-name'),
   boardLives: $('board-lives'),
@@ -232,10 +256,16 @@ const els = {
   btnTestTileMinus: $('btn-test-tile-minus'),
   btnTestTilePlus: $('btn-test-tile-plus'),
   btnTestResetLives: $('btn-test-reset-lives'),
-  btnForceLandscape: $('btn-force-landscape'),
 };
 
 // ==================== BUCLE 3D EN TIEMPO REAL ====================
+function getLobbyPreviewAnimal() {
+  const { leaders } = tallyAnimalVotes(appState.room);
+  const myVote = appState.room.animalVotes?.[myClientId];
+  if (myVote && leaders.includes(myVote)) return myVote;
+  return leaders[0] || 'horse';
+}
+
 function start3DLoop() {
   if (rafId) return;
   const loop = (now) => {
@@ -243,7 +273,7 @@ function start3DLoop() {
     if (appState.view === 'home') {
       renderLowPolyPeana(els.homeCanvas, appState.preferredAnimal, angle, 1, null);
     } else if (appState.view === 'lobby') {
-      renderLowPolyPeana(els.lobbyCanvas, appState.room.animal || 'horse', angle, 1, null);
+      renderLowPolyPeana(els.lobbyCanvas, getLobbyPreviewAnimal(), angle, 1, null);
     } else if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
       const hopElapsed = now - peanaHopStart;
       const hopProgress = Math.min(1, hopElapsed / 340);
@@ -282,36 +312,57 @@ function mountPeanaOnCard(card, triggerHop = false) {
   }
 }
 
-// ==================== SELECTORES DE ANIMAL ====================
-function renderAnimalPills(container, currentId, onPick) {
+// ==================== SELECTORES Y VOTACIÓN DE ANIMAL ====================
+function renderAnimalPills(container, currentId, onPick, voteCounts = null) {
   container.innerHTML = '';
   ANIMALS.forEach((item) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `animal-pill ${item.id === currentId ? 'animal-pill-active' : ''}`;
-    btn.textContent = item.label;
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = item.label;
+    btn.appendChild(labelSpan);
+
+    if (voteCounts && voteCounts[item.id] > 0) {
+      const badge = document.createElement('span');
+      badge.className = 'vote-count-badge';
+      badge.textContent = String(voteCounts[item.id]);
+      btn.appendChild(badge);
+    }
+
     btn.addEventListener('click', () => {
       sound.unlock();
       sound.playClick();
+      wakeLock.enable();
       onPick(item.id);
     });
     container.appendChild(btn);
   });
 }
 
-function selectRoomAnimal(animalId) {
+function selectHomeAnimal(animalId) {
   appState.preferredAnimal = animalId;
   localStorage.setItem('ec_animal', animalId);
+  renderAnimalPills(els.homeAnimalPills, animalId, selectHomeAnimal);
+}
 
-  if (appState.view === 'home') {
-    renderAnimalPills(els.homeAnimalPills, animalId, selectRoomAnimal);
-    return;
+function voteLobbyAnimal(animalId) {
+  if (appState.isHost) {
+    if (!appState.room.animalVotes) appState.room.animalVotes = {};
+    appState.room.animalVotes[myClientId] = animalId;
+    broadcastState();
+    renderLobby();
+  } else {
+    network.sendToHost({ type: 'VOTE_ANIMAL', animal: animalId });
   }
+}
 
+function selectBoardAnimal(animalId) {
   if (appState.isHost) {
     appState.room.animal = animalId;
     broadcastState();
-    renderCurrentView();
+    renderBoard();
     showToast(`Peana cambiada a ${getAnimalLabel(animalId)}`);
   } else {
     network.sendToHost({ type: 'SET_ANIMAL', animal: animalId });
@@ -346,32 +397,6 @@ function switchView(viewName) {
   });
   if (viewName === 'board') {
     requestAnimationFrame(updateTileSizing);
-  }
-}
-
-function updateConnPill(state, text) {
-  const pill = els.lobbyConnStatus;
-  pill.classList.remove('conn-pill-ok', 'conn-pill-err');
-  if (state === 'connected') pill.classList.add('conn-pill-ok');
-  if (state === 'error') pill.classList.add('conn-pill-err');
-  pill.querySelector('.conn-text').textContent = text;
-}
-
-function getRoomShareUrl() {
-  const url = new URL(window.location.href);
-  url.searchParams.set('sala', appState.roomCode);
-  return url.toString();
-}
-
-function renderQrCode() {
-  if (!appState.roomCode || typeof window.qrcode === 'undefined') return;
-  try {
-    const qr = window.qrcode(0, 'M');
-    qr.addData(getRoomShareUrl());
-    qr.make();
-    els.qrCanvas.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-  } catch (_) {
-    els.qrCanvas.textContent = appState.roomCode;
   }
 }
 
@@ -480,7 +505,7 @@ function makePlayerRecord(id, name, isHost, seatIdx) {
     name: (name || 'Jugador').slice(0, 16),
     tileColors: [seatIdx % 2 === 0 ? 'sand' : 'terracotta'],
     lives: INITIAL_LIVES,
-    ready: isHost,
+    ready: true,
     isHost,
   };
 }
@@ -502,7 +527,8 @@ function createRoom() {
 
   appState.room = {
     phase: 'lobby',
-    animal: appState.preferredAnimal || 'horse',
+    animal: 'horse',
+    animalVotes: {},
     players: [makePlayerRecord(myClientId, appState.myName, true, 0)],
     running: false,
     direction: 1,
@@ -543,6 +569,7 @@ function joinRoom() {
   appState.room = {
     phase: 'lobby',
     animal: 'horse',
+    animalVotes: {},
     players: [],
     running: false,
     direction: 1,
@@ -555,15 +582,13 @@ function joinRoom() {
     winnerId: null,
   };
 
+  wakeLock.enable();
   openLobbyView();
   connectNetwork();
 }
 
 function openLobbyView() {
   els.lobbyRoomCode.textContent = appState.roomCode;
-  els.qrContainer.hidden = true;
-  els.btnToggleQr.textContent = 'QR';
-  renderQrCode();
   switchView('lobby');
   renderLobby();
 }
@@ -578,7 +603,7 @@ function leaveRoom(reasonToast = '') {
   appState.joinedConfirmed = false;
   appState.activeKnight = null;
   switchView('home');
-  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectRoomAnimal);
+  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectHomeAnimal);
   if (reasonToast) showToast(reasonToast);
 }
 
@@ -589,10 +614,11 @@ function connectNetwork() {
     roomCode: appState.roomCode,
     clientId: myClientId,
     isHost: appState.isHost,
-    onStatus: (status, text) => {
+    onStatus: (status) => {
       appState.connected = status === 'connected';
-      updateConnPill(status, text);
-
+      if (status === 'error') {
+        showToast('Error de conexión, reintentando...');
+      }
       if (status === 'connected') {
         if (appState.isHost) {
           broadcastState();
@@ -671,10 +697,10 @@ function handleHostMessage(msg) {
       break;
     }
 
-    case 'READY': {
-      const p = appState.room.players.find((pl) => pl.id === msg.from);
-      if (p) {
-        p.ready = Boolean(msg.ready);
+    case 'VOTE_ANIMAL': {
+      if (ANIMALS.some((a) => a.id === msg.animal)) {
+        if (!appState.room.animalVotes) appState.room.animalVotes = {};
+        appState.room.animalVotes[msg.from] = msg.animal;
         broadcastState();
         renderCurrentView();
       }
@@ -706,6 +732,7 @@ function handleHostMessage(msg) {
       if (idx !== -1 && !appState.room.players[idx].isHost) {
         const leftName = appState.room.players[idx].name;
         appState.room.players.splice(idx, 1);
+        if (appState.room.animalVotes) delete appState.room.animalVotes[msg.from];
         normalizeBoardIndices();
         showToast(`${leftName} ha salido de la mesa`);
         broadcastState();
@@ -733,6 +760,7 @@ function handleClientMessage(msg) {
       if (!msg.room) return;
       appState.room = msg.room;
       if (!appState.room.animal) appState.room.animal = 'horse';
+      if (!appState.room.animalVotes) appState.room.animalVotes = {};
       const amInRoom = appState.room.players.some((p) => p.id === myClientId);
 
       if (amInRoom && !appState.joinedConfirmed) {
@@ -769,6 +797,12 @@ function handleClientMessage(msg) {
       }
 
       renderCurrentView();
+      break;
+    }
+
+    case 'ANIMAL_CHOSEN': {
+      const label = getAnimalLabel(msg.animal);
+      showToast(msg.wasTie ? `Empate sorteado: se juega con ${label}` : `Peana elegida: ${label}`);
       break;
     }
 
@@ -855,11 +889,24 @@ function getNextAliveTurnIndex(fromIndex) {
   return 0;
 }
 
-function startNewRoundAsHost() {
+function startNewRoundAsHost(resolveVotes = false) {
   if (!appState.isHost) return;
   stopHostLoop();
   stopTurnTimers();
   clearPendingSteps();
+
+  let wasTie = false;
+  if (resolveVotes) {
+    const { leaders, totalVotes } = tallyAnimalVotes(appState.room);
+    if (totalVotes === 0) {
+      appState.room.animal = 'horse';
+    } else if (leaders.length === 1) {
+      appState.room.animal = leaders[0];
+    } else {
+      wasTie = true;
+      appState.room.animal = leaders[Math.floor(Math.random() * leaders.length)];
+    }
+  }
 
   appState.room.players.forEach((p, idx) => {
     p.lives = INITIAL_LIVES;
@@ -888,6 +935,12 @@ function startNewRoundAsHost() {
   appState.lastRenderedSeq = appState.room.stepSeq;
 
   broadcastState();
+  if (resolveVotes) {
+    const chosen = appState.room.animal;
+    network.broadcast({ type: 'ANIMAL_CHOSEN', animal: chosen, wasTie });
+    const label = getAnimalLabel(chosen);
+    showToast(wasTie ? `Empate sorteado: se juega con ${label}` : `Peana elegida: ${label}`);
+  }
   switchView('board');
   renderBoard();
 }
@@ -898,7 +951,7 @@ function startGameFromLobby() {
   sound.playClick();
   tryLockLandscape();
   wakeLock.enable();
-  startNewRoundAsHost();
+  startNewRoundAsHost(true);
 }
 
 function returnToLobby() {
@@ -912,6 +965,7 @@ function returnToLobby() {
   clearPendingSteps();
   boardPeanaCanvas = null;
   appState.room.phase = 'lobby';
+  appState.room.animalVotes = {};
   appState.room.running = false;
   appState.room.turnState = 'waiting_roll';
   appState.room.lastRoll = null;
@@ -1282,16 +1336,24 @@ function renderCurrentView() {
 function renderLobby() {
   const players = appState.room.players;
   const myIndex = players.findIndex((p) => p.id === myClientId);
-  const me = myIndex >= 0 ? players[myIndex] : null;
-  const currentAnimal = appState.room.animal || 'horse';
+  const myVote = appState.room.animalVotes?.[myClientId] || null;
+  const { counts, totalVotes, maxVotes, leaders } = tallyAnimalVotes(appState.room);
 
+  // Tarjeta limpia: solo numero grande y rol (Anfitrion o Jugador)
   els.lobbyMySeat.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
-  els.lobbyMyRole.textContent = appState.isHost
-    ? 'Anfitrión · Tu puesto en el círculo'
-    : 'Tu puesto en el círculo';
+  els.lobbyMyRole.textContent = appState.isHost ? 'Anfitrión' : 'Jugador';
 
-  els.lobbyAnimalName.textContent = getAnimalLabel(currentAnimal);
-  renderAnimalPills(els.lobbyAnimalPills, currentAnimal, selectRoomAnimal);
+  // Resumen de votacion de peana
+  if (totalVotes === 0) {
+    els.lobbyVoteSummary.textContent = 'Vota la peana · Por defecto: Caballo';
+  } else if (leaders.length === 1) {
+    els.lobbyVoteSummary.textContent = `Más votada: ${getAnimalLabel(leaders[0])} (${maxVotes})`;
+  } else {
+    const tiedNames = leaders.map(getAnimalLabel).join(' / ');
+    els.lobbyVoteSummary.textContent = `Empate (${maxVotes}): ${tiedNames} · Sorteo`;
+  }
+
+  renderAnimalPills(els.lobbyAnimalPills, myVote, voteLobbyAnimal, counts);
 
   els.lobbyPlayerCount.textContent = String(players.length);
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
@@ -1328,18 +1390,18 @@ function renderLobby() {
 
       const tagsEl = document.createElement('div');
       tagsEl.className = 'player-tags';
-      tagsEl.textContent = p.isHost ? 'Anfitrión' : 'Jugador';
+      const voteForPlayer = appState.room.animalVotes?.[p.id];
+      tagsEl.textContent = voteForPlayer
+        ? `${p.isHost ? 'Anfitrión' : 'Jugador'} · Voto: ${getAnimalLabel(voteForPlayer)}`
+        : p.isHost
+          ? 'Anfitrión'
+          : 'Jugador';
 
       nameWrap.append(nameEl, tagsEl);
       left.append(seatNum, nameWrap);
 
       const right = document.createElement('div');
       right.className = 'player-right';
-
-      const status = document.createElement('span');
-      status.className = `status-tag ${p.ready ? 'status-tag-ready' : ''}`;
-      status.textContent = p.ready ? 'Listo' : 'Esperando';
-      right.appendChild(status);
 
       if (appState.isHost && players.length > 1) {
         const upBtn = document.createElement('button');
@@ -1364,14 +1426,9 @@ function renderLobby() {
     });
   }
 
-  const isReady = Boolean(me?.ready);
-  els.btnReady.classList.toggle('btn-ready-done', isReady);
-  els.btnReadyLabel.textContent = isReady
-    ? 'Listo · Sonido activo'
-    : 'Estoy listo (sonido)';
-
   els.btnStartGame.hidden = !appState.isHost;
   els.btnStartGame.disabled = players.length === 0;
+  els.lobbyWaitHost.hidden = appState.isHost;
 }
 
 function renderBoard() {
@@ -1387,7 +1444,6 @@ function renderBoard() {
   const isMyTurn = Boolean(turnPlayer && turnPlayer.id === myClientId);
   const currentAnimal = appState.room.animal || 'horse';
 
-  // HUD Izquierda: puesto, nombre y 3 vidas facetadas
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   els.boardPlayerName.textContent = me.name;
 
@@ -1401,15 +1457,13 @@ function renderBoard() {
     els.boardLives.appendChild(svg);
   }
 
-  // Selector de animal dentro de Ajustes
-  renderAnimalPills(els.settingsAnimalPills, currentAnimal, selectRoomAnimal);
+  renderAnimalPills(els.settingsAnimalPills, currentAnimal, selectBoardAnimal);
 
   els.btnBackLobbyLabel.textContent = appState.isHost ? 'Volver al lobby' : 'Salir de la sala';
   els.lobbyConfirmText.textContent = appState.isHost
     ? '¿Seguro que quieres volver al lobby con toda la mesa?'
     : '¿Seguro que quieres salir de la partida?';
 
-  // Medallones de la mesa
   els.tableRadar.innerHTML = '';
   players.forEach((p, idx) => {
     const pColors = ensureTileColors(p, idx);
@@ -1578,49 +1632,6 @@ function bindEvents() {
   });
 
   els.btnLobbyLeave.addEventListener('click', () => leaveRoom());
-
-  els.btnCopyLink.addEventListener('click', async () => {
-    sound.playClick();
-    const url = getRoomShareUrl();
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast('Enlace copiado');
-    } catch (_) {
-      showToast(`Código: ${appState.roomCode}`);
-    }
-  });
-
-  els.btnOpenTab.addEventListener('click', () => {
-    sound.playClick();
-    window.open(getRoomShareUrl(), '_blank');
-  });
-
-  els.btnToggleQr.addEventListener('click', () => {
-    sound.playClick();
-    const willShow = els.qrContainer.hidden;
-    els.qrContainer.hidden = !willShow;
-    els.btnToggleQr.textContent = willShow ? 'Ocultar QR' : 'QR';
-    if (willShow) renderQrCode();
-  });
-
-  els.btnReady.addEventListener('click', () => {
-    sound.unlock();
-    sound.playHoof(0);
-    tryLockLandscape();
-    wakeLock.enable();
-
-    const me = appState.room.players.find((p) => p.id === myClientId);
-    const nextReady = !me?.ready;
-
-    if (appState.isHost && me) {
-      me.ready = nextReady;
-      broadcastState();
-      renderLobby();
-    } else {
-      network.sendToHost({ type: 'READY', ready: nextReady });
-    }
-  });
-
   els.btnStartGame.addEventListener('click', startGameFromLobby);
 
   // Ajustes
@@ -1700,7 +1711,7 @@ function bindEvents() {
   els.btnNewRound.addEventListener('click', () => {
     sound.unlock();
     sound.playClick();
-    startNewRoundAsHost();
+    startNewRoundAsHost(false);
   });
 
   // Panel flotante Test
@@ -1803,7 +1814,7 @@ function init() {
     els.inputCode.value = sala;
   }
 
-  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectRoomAnimal);
+  renderAnimalPills(els.homeAnimalPills, appState.preferredAnimal, selectHomeAnimal);
   bindEvents();
   start3DLoop();
 }

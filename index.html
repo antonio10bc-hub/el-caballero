@@ -19,7 +19,6 @@
   <link rel="stylesheet" href="styles.css" />
 
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
 </head>
 <body>
   <div id="rotate-overlay" class="rotate-overlay" role="dialog" aria-modal="true" aria-label="Gira el móvil">
@@ -93,60 +92,30 @@
 
     <section id="view-lobby" class="view">
       <header class="retro-bar top-bar">
-        <div class="top-bar-left">
-          <button id="btn-lobby-leave" class="retro-chip-btn" title="Salir de la sala">
-            <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M15 18l-6-6 6-6"/></svg>
-            <span>Salir</span>
-          </button>
-          <div class="lobby-code-inline">
-            <span class="micro-label-inline">Sala</span>
-            <strong id="lobby-room-code">ABCD</strong>
-          </div>
-        </div>
+        <button id="btn-lobby-leave" class="retro-chip-btn" title="Salir de la sala">
+          <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Salir</span>
+        </button>
 
-        <div class="top-bar-actions">
-          <button id="btn-copy-link" class="retro-chip-btn">Copiar</button>
-          <button id="btn-open-tab" class="retro-chip-btn" title="Abrir otro jugador en nueva pestaña">+ Pestaña</button>
-          <button id="btn-toggle-qr" class="retro-chip-btn">QR</button>
-          <div class="conn-pill" id="lobby-conn-status">
-            <span class="conn-dot"></span>
-            <span class="conn-text">Conectando...</span>
-          </div>
+        <div class="lobby-code-inline">
+          <span class="micro-label-inline">Sala</span>
+          <strong id="lobby-room-code">ABCD</strong>
         </div>
       </header>
 
       <div class="lobby-landscape-grid">
         <div class="lobby-col-left">
-          <div class="seat-banner">
-            <div class="seat-badge-hex" id="lobby-my-seat">#1</div>
-            <div class="seat-info">
-              <strong id="lobby-my-role">Tu puesto en el círculo</strong>
-              <p>Colocad los móviles en horizontal en orden <strong>1, 2, 3...</strong> en sentido horario.</p>
-            </div>
+          <div class="seat-banner seat-banner-clean">
+            <div class="seat-badge-hero" id="lobby-my-seat">#1</div>
+            <strong class="seat-role-title" id="lobby-my-role">Anfitrión</strong>
           </div>
 
           <div class="retro-panel peana-picker-card">
             <canvas id="lobby-3d-canvas" class="peana-canvas-sm" width="112" height="112" aria-label="Vista previa de la peana"></canvas>
             <div class="peana-picker-body">
-              <span class="micro-label">Peana de la mesa (<span id="lobby-animal-name">Caballo</span>)</span>
+              <span class="micro-label" id="lobby-vote-summary">Vota la peana · Caballo</span>
               <div id="lobby-animal-pills" class="animal-pills animal-pills-left"></div>
             </div>
-          </div>
-
-          <div id="qr-container" class="retro-panel qr-box" hidden>
-            <div id="qr-canvas" class="qr-parchment"></div>
-            <span class="qr-hint">Escanea para unirte directo</span>
-          </div>
-
-          <div class="lobby-cta-stack">
-            <button id="btn-ready" class="btn btn-olive btn-lg">
-              <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
-              <span id="btn-ready-label">Estoy listo (activar sonido)</span>
-            </button>
-            <button id="btn-start-game" class="btn btn-gold btn-lg" hidden>
-              <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/></svg>
-              <span>Empezar partida</span>
-            </button>
           </div>
         </div>
 
@@ -158,6 +127,14 @@
           <ul id="lobby-player-list" class="player-list"></ul>
         </div>
       </div>
+
+      <footer class="lobby-start-footer">
+        <button id="btn-start-game" class="btn btn-gold btn-start-hero" hidden>
+          <svg class="ui-svg-md" viewBox="0 0 24 24" fill="currentColor"><polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/></svg>
+          <span>Empezar partida</span>
+        </button>
+        <span id="lobby-wait-host" class="lobby-wait-hint" hidden>Esperando a que el anfitrión empiece...</span>
+      </footer>
     </section>
 
     <section id="view-board" class="view view-board">
