@@ -2136,6 +2136,7 @@ function renderLobby() {
 
 // Pantalla final: tapa tablero y UI, confeti continuo; solo el anfitrion reinicia
 let confettiTimer = null;
+let winnerConfettiColors = null;
 function spawnConfetti() {
   const layer = els.confettiLayer;
   if (appState.view !== 'board' || appState.room.turnState !== 'finished') {
@@ -2146,7 +2147,7 @@ function spawnConfetti() {
     return;
   }
   if (layer.childElementCount > 90) return;
-  const colors = ['#f6a6a0', '#a8c8f0', '#a9dbb0', '#f7dc8a', '#cdb4ec', '#f8c39a', '#f5b5d3', '#9fdcd3'];
+  const colors = winnerConfettiColors || ['#f6a6a0', '#a8c8f0', '#a9dbb0', '#f7dc8a', '#cdb4ec', '#f8c39a', '#f5b5d3', '#9fdcd3'];
   for (let i = 0; i < 4; i++) {
     const c = document.createElement('span');
     c.className = 'confetti';
@@ -2207,6 +2208,8 @@ function renderGameOver() {
     els.gameOverTitle.classList.add('lost');
     els.gameOverLabel.textContent = 'Te has quedado sin vidas';
     els.gameOverWinner.hidden = true;
+    els.gameOver.querySelector('.game-over-card').style.setProperty('--win-light', '#fffdf7');
+    els.gameOver.querySelector('.game-over-card').style.setProperty('--win-border', '#e9d9bd');
     els.btnPlayAgain.hidden = true;
     els.gameOverWait.hidden = true;
     els.btnKeepWatching.hidden = false;
@@ -2219,7 +2222,13 @@ function renderGameOver() {
   els.gameOverLabel.textContent = 'Ganador';
   els.gameOverWinner.hidden = false;
   els.gameOverWinner.textContent = winner ? winner.name : 'Nadie';
-  if (winner) applyPlayerColor(els.gameOverWinner, winner.color);
+  // Todo el cartel toma el color del ganador
+  const wc = winner ? getPlayerColor(winner) : null;
+  applyPlayerColor(els.gameOverWinner, wc?.id);
+  const card = els.gameOver.querySelector('.game-over-card');
+  card.style.setProperty('--win-light', wc ? wc.light : '#fffdf7');
+  card.style.setProperty('--win-border', wc ? wc.border : '#e9d9bd');
+  winnerConfettiColors = wc ? [wc.bg, wc.border, wc.light, '#ffcf6e', '#ffffff'] : null;
   els.btnPlayAgain.hidden = !appState.isHost;
   els.gameOverWait.hidden = appState.isHost;
   els.btnKeepWatching.hidden = true;

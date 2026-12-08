@@ -2649,3 +2649,7 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 #btn-keep-watching[hidden], .game-over-winner[hidden] { display: none; }
 .game-over.is-eliminated .game-over-title { transform: rotate(-3deg); }
 .game-over-title.lost { color: #a8c8f0 !important; }
+
+/* Cartel final teñido con el color del ganador */
+.game-over-card { background: var(--win-light, #fffdf7) !important; box-shadow: 0 0 0 6px var(--win-border, #e9d9bd), 3px 4px 0 6px #ece0c8, 9px 13px 16px 6px rgba(110,80,40,.22) !important; }
+.game-over-winner.player-colored { font-size: clamp(1.6rem, 6vmin, 2.3rem); padding: 6px 28px; background: var(--pc-bg) !important; border: 3px solid var(--pc-border) !important; color: var(--pc-text) !important; box-shadow: 3px 4px 0 var(--pc-border) !important; transform: rotate(-2deg); }
