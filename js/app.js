@@ -433,7 +433,6 @@ const els = {
   btnReverse: $('btn-reverse'),
   reverseLabel: $('reverse-label'),
   speedPills: $('speed-pills'),
-  specialsCounter: $('specials-counter'),
   goSummary: $('game-over-summary'),
   lobbyRing: $('lobby-ring'),
   btnBagInfo: $('btn-bag-info'),
@@ -1376,7 +1375,7 @@ function startNewRoundAsHost(resolveVotes = false) {
 const OPENING_FIRST_MS = 900;
 const PEANA_APPEAR_PAUSE_MS = 700;
 const OPENING_LAP_PAUSE_MS = 1200;
-const OPENING_HOP_MS = 560;
+const OPENING_HOP_MS = 950;
 const BANNER_MS = 1700;
 
 function runOpeningSequence() {
@@ -1391,7 +1390,7 @@ function runRoulette(candidates, state, firstDelay, onDone) {
   const n = candidates.length;
   if (n === 0) return;
   const winner = Math.floor(Math.random() * n);
-  const laps = n <= 2 ? 4 : n <= 4 ? 3 : 2;
+  const laps = n <= 2 ? 3 : 2;
   const totalTicks = laps * n + winner + 1;
   let tick = 0;
 
@@ -1411,7 +1410,7 @@ function runRoulette(candidates, state, firstDelay, onDone) {
     }
     // Frena poco a poco: rapido al principio, lento al final
     const t = tick / totalTicks;
-    turnMoveTimer = setTimeout(nextTick, 85 + 540 * t * t * t);
+    turnMoveTimer = setTimeout(nextTick, 230 + 820 * t * t);
   };
   turnMoveTimer = setTimeout(nextTick, firstDelay);
 }
@@ -2845,7 +2844,6 @@ function renderBoard() {
     if (i >= currentLives && i < prevLives) svg.classList.add('shield-breaking');
     els.boardLives.appendChild(svg);
   }
-  renderSpecialsCounter();
 
   renderAnimalPills(els.settingsAnimalPills, currentAnimal, selectBoardAnimal);
 
@@ -3002,18 +3000,6 @@ function renderRollPreview(track, turnPlayer) {
     card.classList.add('tile-preview');
     card.dataset.preview = steps.join('·');
   });
-}
-
-// Especiales en la mesa frente a su maximo (p. ej. bomba 1/3)
-function renderSpecialsCounter() {
-  const onBoard = countTileKindsOnBoard();
-  els.specialsCounter.innerHTML = Object.entries(TILE_KINDS)
-    .filter(([, k]) => k.max)
-    .map(([id, k]) => {
-      const n = onBoard[id] || 0;
-      return `<span class="special-chip${n >= k.max ? ' special-chip-full' : ''}" title="${k.label}: ${n} de ${k.max} en la mesa">${tileKindIcon(id)}<b>${n}/${k.max}</b></span>`;
-    })
-    .join('');
 }
 
 function renderTurnDock() {

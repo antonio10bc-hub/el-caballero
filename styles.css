@@ -2766,20 +2766,20 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 
 /* ==================== ENTENDER EL JUEGO: APERTURA, CARRIL, AYUDAS Y RESUMEN ==================== */
 /* Ruleta de apertura: bordes amarillos */
-.edge-flash-yellow { box-shadow: inset 0 0 0 10px #ffd23f, inset 0 0 70px 30px rgba(255, 214, 64, 0.7); }
-.edge-flash-yellow.edge-flash-step-on { animation-duration: 0.5s; }
+.edge-flash-yellow { box-shadow: inset 0 0 0 14px #ffe48f, inset 0 0 130px 55px rgba(255, 228, 140, 0.9), inset 0 0 40px 10px rgba(255, 240, 190, 0.9); }
+.edge-flash-yellow.edge-flash-step-on { animation-duration: 0.9s; }
 .edge-flash-yellow.edge-flash-strong { animation: edge-flash-final 2.2s ease-out forwards; }
 @keyframes edge-flash-final {
   0% { opacity: 0; } 8% { opacity: 1; } 22% { opacity: 0.5; } 34% { opacity: 1; } 48% { opacity: 0.55; } 60% { opacity: 1; } 100% { opacity: 0; }
 }
-.radar-medallion-roulette { outline: 3px solid #ffd23f !important; outline-offset: 2px; transform: scale(1.14); }
+.radar-medallion-roulette { outline: 3px solid #ffe48f !important; box-shadow: 0 0 14px 4px rgba(255, 228, 140, 0.95) !important; outline-offset: 2px; transform: scale(1.14); }
 
 /* Cartel central (¡Empezamos!) */
 .game-banner { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; pointer-events: none; }
 .game-banner span {
-  font-family: 'Gochi Hand', system-ui, sans-serif; font-size: clamp(3rem, 17vmin, 5.6rem); line-height: 1;
-  color: #ffcf6e; -webkit-text-stroke: 2.5px #3d2b1f; text-shadow: 4px 5px 0 rgba(61, 43, 31, 0.25);
-  padding: 8px 34px; background: #fffdf7; border-radius: 4px; rotate: -3deg;
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: clamp(2.4rem, 13vmin, 4.4rem); line-height: 1.05;
+  color: #3d2b1f; letter-spacing: 0.01em;
+  padding: 12px 40px 14px; background: #ffe48f; border-radius: 4px; rotate: -2deg;
   box-shadow: 3px 4px 0 #ece0c8, 6px 8px 0 #dcc6a0, 9px 13px 16px rgba(110, 80, 40, 0.22);
   animation: banner-in 1.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
@@ -2846,17 +2846,6 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 }
 .radar-hit .shield-svg { width: 13px; height: 13px; }
 @keyframes radar-hit-float { 0% { opacity: 0; transform: translateY(-6px) scale(0.6); } 15% { opacity: 1; transform: translateY(2px) scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
-
-/* Especiales en la mesa */
-.board-settings-wrap { gap: 8px; align-items: center; }
-.specials-counter { display: flex; gap: 5px; }
-.special-chip {
-  display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px 0 3px; border-radius: 3px;
-  background: #fffdf7; box-shadow: 1px 2px 0 rgba(90, 60, 30, 0.22); font-family: 'Fredoka', system-ui, sans-serif;
-  font-size: 0.74rem; color: #6b4d35;
-}
-.special-chip svg, .special-chip img { width: 18px; height: 18px; }
-.special-chip-full { background: #ffe7c2; color: #b5480f; }
 
 /* Aviso de eliminacion */
 .elim-card {
