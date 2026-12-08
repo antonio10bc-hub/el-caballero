@@ -93,9 +93,40 @@ const MODEL_CACHE = new Map();
 function getModelTriangles(animalId) {
   if (MODEL_CACHE.has(animalId)) return MODEL_CACHE.get(animalId);
 
-  const tris = [...makePedestalTriangles()];
+  // Objetos (bomba...) van sin peana; los animales van sobre su peana
+  const tris = animalId.startsWith('obj:') ? [] : [...makePedestalTriangles()];
 
-  if (animalId === 'frog') {
+  if (animalId === 'obj:bomb') {
+    // Bomba voxel: esfera hecha de bloques + capuchon, mecha y chispa
+    const body = [74, 68, 96];
+    const bodyLight = [120, 114, 146];
+    const cy = -0.34;
+    tris.push(...makeBox(0, cy, 0, 0.74, 0.74, 0.74, body));
+    tris.push(...makeBox(0, cy, 0, 0.96, 0.5, 0.5, body));
+    tris.push(...makeBox(0, cy, 0, 0.5, 0.96, 0.5, body));
+    tris.push(...makeBox(0, cy, 0, 0.5, 0.5, 0.96, body));
+    tris.push(...makeBox(0, cy, 0, 0.88, 0.62, 0.62, body));
+    tris.push(...makeBox(0, cy, 0, 0.62, 0.62, 0.88, body));
+    tris.push(...makeBox(0, cy, 0, 0.62, 0.88, 0.62, body));
+    // brillo
+    tris.push(...makeBox(-0.2, cy + 0.2, 0.34, 0.16, 0.16, 0.16, bodyLight));
+    tris.push(...makeBox(-0.3, cy + 0.06, 0.3, 0.1, 0.1, 0.1, bodyLight));
+    // capuchon metalico
+    tris.push(...makeBox(0, cy + 0.52, 0, 0.3, 0.14, 0.3, [168, 168, 182]));
+    tris.push(...makeBox(0, cy + 0.6, 0, 0.22, 0.06, 0.22, [200, 200, 212]));
+    // mecha
+    tris.push(...makeBox(0, cy + 0.7, 0, 0.08, 0.16, 0.08, [150, 104, 64]));
+    tris.push(...makeBox(0.06, cy + 0.8, 0, 0.08, 0.08, 0.08, [150, 104, 64]));
+    tris.push(...makeBox(0.13, cy + 0.86, 0, 0.08, 0.08, 0.08, [150, 104, 64]));
+    // chispa
+    tris.push(...makeBox(0.2, cy + 0.94, 0, 0.16, 0.16, 0.16, [255, 200, 64]));
+    tris.push(...makeBox(0.2, cy + 0.94, 0, 0.08, 0.24, 0.08, [255, 128, 60]));
+    tris.push(...makeBox(0.2, cy + 0.94, 0, 0.24, 0.08, 0.08, [255, 128, 60]));
+  }
+
+  if (animalId.startsWith('obj:')) {
+    // sin animal
+  } else if (animalId === 'frog') {
     tris.push(...makeBox(0, -0.24, 0, 0.84, 0.44, 0.72, [104, 204, 122]));
     tris.push(...makeBox(0, -0.34, 0.12, 0.64, 0.22, 0.56, [224, 245, 178]));
     tris.push(...makeBox(0, -0.02, 0.14, 0.68, 0.26, 0.5, [118, 218, 134]));
@@ -595,10 +626,12 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   // Sombra de contacto (2D, por debajo del modelo)
   ctx.setTransform(k, 0, 0, k, 0, 0);
   const shadowScale = Math.max(0.55, 1 - offsetY * 0.65);
-  ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 0.82, w * 0.28 * shadowScale, h * 0.08 * shadowScale, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(116, 74, 38, 0.24)';
-  ctx.fill();
+  if (!canvas.dataset.noshadow) {
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, h * 0.82, w * 0.28 * shadowScale, h * 0.08 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(116, 74, 38, 0.24)';
+    ctx.fill();
+  }
 
   // Modelo en WebGL sobre el lienzo compartido y copiado al canvas destino
   const gl = st.gl;
@@ -664,4 +697,51 @@ export function stepParticles(particles) {
     if (pt.life > 0) alive = true;
   }
   return alive;
+}
+
+// Icono estatico (data URL recortado) de un objeto voxel para iconos pequenos
+const OBJECT_ICON_CACHE = new Map();
+export function getObjectIconDataUrl(objectId, angle = 0.65) {
+  if (OBJECT_ICON_CACHE.has(objectId)) return OBJECT_ICON_CACHE.get(objectId);
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 320;
+  c.style.width = '320px';
+  c.dataset.noshadow = '1';
+  renderLowPolyPeana(c, objectId, angle, 1, null);
+  const ctx = c.getContext('2d');
+  const W = c.width;
+  const data = ctx.getImageData(0, 0, W, W).data;
+  let x0 = W, y0 = W, x1 = 0, y1 = 0;
+  for (let y = 0; y < W; y++) {
+    for (let x = 0; x < W; x++) {
+      if (data[(y * W + x) * 4 + 3] > 120) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  let url = c.toDataURL();
+  if (x1 > x0 && y1 > y0) {
+    const size = Math.max(x1 - x0, y1 - y0) + 12;
+    const out = document.createElement('canvas');
+    out.width = size;
+    out.height = size;
+    out.getContext('2d').drawImage(
+      c,
+      (x0 + x1) / 2 - size / 2,
+      (y0 + y1) / 2 - size / 2,
+      size,
+      size,
+      0,
+      0,
+      size,
+      size
+    );
+    url = out.toDataURL();
+  }
+  OBJECT_ICON_CACHE.set(objectId, url);
+  return url;
 }

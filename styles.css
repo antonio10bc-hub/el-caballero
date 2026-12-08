@@ -2325,3 +2325,255 @@ body.rotate-bypassed .rotate-overlay {
   width: 30px;
   height: 30px;
 }
+
+/* ==================== OBJETOS VOXEL Y EXPLOSION DE BOMBA ==================== */
+.voxel-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.fly-tile .voxel-icon,
+.burst-icon .voxel-icon,
+.incoming-stack .voxel-icon,
+.target-tile .voxel-icon {
+  width: 82%;
+  height: 82%;
+  margin: 9%;
+}
+
+.target-tile .voxel-icon {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+}
+
+.object-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.drawn-icon .object-canvas {
+  width: 150%;
+  height: 150%;
+  margin: -25% 0 -5%;
+}
+
+.tile-kind-object {
+  background: transparent;
+  box-shadow: none;
+}
+
+.tile-card:not(.tile-active) .tile-kind-object {
+  width: 92%;
+  height: 92%;
+  top: 40%;
+}
+
+.tile-kind-object .object-canvas {
+  width: 130%;
+  height: 130%;
+  margin: -15%;
+}
+
+.boom-fx {
+  position: fixed;
+  z-index: 960;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.boom-flash,
+.boom-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 160px;
+  height: 160px;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+
+.boom-flash {
+  background: radial-gradient(circle, #fffbe0 0%, #ffd34a 35%, #ff8a3c 60%, rgba(226, 120, 95, 0) 72%);
+  animation: boom-flash 0.7s ease-out forwards;
+}
+
+.boom-ring {
+  border: 8px solid #ffc840;
+  animation: boom-ring 0.75s ease-out forwards;
+}
+
+@keyframes boom-flash {
+  0% { transform: scale(0.1); opacity: 1; }
+  40% { transform: scale(1.6); opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes boom-ring {
+  0% { transform: scale(0.2); opacity: 1; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+.boom-text {
+  position: absolute;
+  left: 0;
+  top: -6px;
+  translate: -50% -50%;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 3.6rem;
+  color: #fff4e0;
+  white-space: nowrap;
+  -webkit-text-stroke: 3px #4a2d18;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #c2512f;
+  animation: boom-text 1.5s cubic-bezier(0.2, 1.8, 0.4, 1) forwards;
+}
+
+.boom-sub {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  translate: -50% -50%;
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 1.3rem;
+  color: #c2512f;
+  white-space: nowrap;
+  text-shadow: 0 3px 0 #fff;
+  animation: boom-text 1.5s cubic-bezier(0.2, 1.8, 0.4, 1) 0.12s both;
+}
+
+@keyframes boom-text {
+  0% { transform: scale(0.2) rotate(-12deg); opacity: 0; }
+  20% { transform: scale(1.25) rotate(4deg); opacity: 1; }
+  35% { transform: scale(1) rotate(0); }
+  80% { opacity: 1; }
+  100% { transform: scale(1.05) translateY(-14px); opacity: 0; }
+}
+
+.boom-debris {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+}
+
+.screen-shake {
+  animation: screen-shake 0.5s ease-in-out;
+}
+
+@keyframes screen-shake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-10px, 6px); }
+  30% { transform: translate(9px, -7px); }
+  45% { transform: translate(-7px, -4px); }
+  60% { transform: translate(6px, 5px); }
+  80% { transform: translate(-3px, 2px); }
+}
+
+/* ==================== FIN DE PARTIDA ==================== */
+.view-board.is-over > :not(.game-over) {
+  visibility: hidden;
+}
+
+.game-over {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #fff7e6 0%, #f6e2c0 70%, #ecd0a4 100%);
+}
+
+.game-over[hidden] {
+  display: none;
+}
+
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti {
+  position: absolute;
+  top: 0;
+  border-radius: 2px;
+}
+
+.game-over-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 40px 20px;
+  max-width: 90vw;
+  text-align: center;
+  animation: game-over-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes game-over-pop {
+  0% { transform: scale(0.3) rotate(-6deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.game-over-title {
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: clamp(2.4rem, 9vmin, 4.4rem);
+  line-height: 1;
+  color: #f7c948;
+  -webkit-text-stroke: 3px #4a2d18;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #c2512f;
+}
+
+.game-over-title.lost {
+  color: #a8c8f0;
+  text-shadow: 0 6px 0 #4f6f9a;
+}
+
+.game-over-label {
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  margin-top: 6px;
+}
+
+.game-over-winner {
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: clamp(1.4rem, 5vmin, 2rem);
+  padding: 6px 22px;
+  border-radius: 16px;
+  background: var(--pc-bg, #fff);
+  color: var(--pc-text, #4a2d18);
+  border: 3px solid var(--pc-border, #4a2d18);
+  box-shadow: 0 5px 0 var(--pc-border, #4a2d18);
+}
+
+.game-over-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.game-over-wait {
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-weight: 800;
+  opacity: 0.7;
+}
+
+.game-over-wait[hidden],
+#btn-play-again[hidden] {
+  display: none;
+}

@@ -5,6 +5,7 @@ import {
   ANIMALS,
   getAnimalLabel,
   renderLowPolyPeana,
+  getObjectIconDataUrl,
   createImpactParticles,
   stepParticles,
 } from './lowpoly3d.js';
@@ -98,6 +99,7 @@ const TILE_KINDS = {
     label: 'Bomba',
     article: 'la bomba',
     desc: 'Si el caballo cae aquí, su dueño pierde 2 vidas.',
+    object: 'obj:bomb',
     weight: 20,
     max: 3,
     svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#3d2a22"/><path d="M15.5 8.5l2.5-2.5" stroke="#3d2a22" stroke-width="2.6" stroke-linecap="round"/><circle cx="19.5" cy="4.5" r="2.2" fill="#f5a524"/><circle cx="8.6" cy="11.4" r="1.8" fill="#fff" opacity=".45"/></svg>',
@@ -136,6 +138,20 @@ function drawRandomTileKind() {
 
 function tileKind(id) {
   return TILE_KINDS[id] || TILE_KINDS.normal;
+}
+
+// Icono de una casilla: imagen voxel para objetos (bomba), SVG para el resto
+function tileKindIcon(id) {
+  const k = tileKind(id);
+  if (k.object) return `<img class="voxel-icon" src="${getObjectIconDataUrl(k.object)}" alt="">`;
+  return k.svg;
+}
+
+// Objeto voxel girando (se dibuja en el bucle 3D)
+function tileKindLive(id) {
+  const k = tileKind(id);
+  if (k.object) return `<canvas class="object-canvas" data-object="${k.object}" width="160" height="160"></canvas>`;
+  return k.svg;
 }
 
 function ensureTileKinds(player, seatIndex) {
@@ -322,6 +338,13 @@ const els = {
   turnStatusPill: $('turn-status-pill'),
   turnStatusText: $('turn-status-text'),
   btnNewRound: $('btn-new-round'),
+  gameOver: $('game-over'),
+  gameOverTitle: $('game-over-title'),
+  gameOverWinner: $('game-over-winner'),
+  gameOverWait: $('game-over-wait'),
+  btnPlayAgain: $('btn-play-again'),
+  btnGameOverLeave: $('btn-game-over-leave'),
+  confettiLayer: $('confetti-layer'),
   testFloatWrap: $('test-float-wrap'),
   testDrawer: $('test-drawer'),
   btnTestToggle: $('btn-test-toggle'),
@@ -445,7 +468,13 @@ function start3DLoop() {
         }
         renderLowPolyPeana(slot.canvas, slot.id, angle + slot.phase, hopProgress, slot.particles);
       });
-    } else if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
+    }
+    if (appState.view === 'board') {
+      document.querySelectorAll('canvas.object-canvas').forEach((c, i) => {
+        if (c.offsetParent) renderLowPolyPeana(c, c.dataset.object, angle * 0.8 + i * 0.9, 1, null);
+      });
+    }
+    if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
       const hopElapsed = now - peanaHopStart;
       const hopProgress = Math.min(1, hopElapsed / 340);
       if (peanaParticles.length > 0) {
@@ -1454,9 +1483,13 @@ function resolveKnightLanding() {
 function finishTurnAfterLanding() {
   const alivePlayers = appState.room.players.filter((p) => p.lives > 0);
   if (appState.room.players.length > 1 && alivePlayers.length <= 1) {
-    appState.room.turnState = 'finished';
-    appState.room.winnerId = alivePlayers[0]?.id || null;
-    hostSync();
+    broadcastState();
+    turnMoveTimer = setTimeout(() => {
+      if (appState.room.phase !== 'playing') return;
+      appState.room.turnState = 'finished';
+      appState.room.winnerId = alivePlayers[0]?.id || null;
+      hostSync();
+    }, LANDING_PAUSE_MS);
     return;
   }
   broadcastState();
@@ -1548,7 +1581,7 @@ function playThrowAnimation(targetBtn, kind) {
     duration: 700,
     arc: -70,
     big: true,
-    icon: tileKind(kind).svg,
+    icon: tileKindIcon(kind),
     onEach: () => {
       bounce(targetBtn);
       sound.playTileBuild();
@@ -1574,7 +1607,7 @@ function playReceiveAnimation(kind) {
   const cy = window.innerHeight * 0.52;
   const burst = document.createElement('div');
   burst.className = 'receive-burst';
-  burst.innerHTML = `<span class="receive-burst-rays"></span><div class="burst-icon">${k.svg}</div><small>${k.label}</small>`;
+  burst.innerHTML = `<span class="receive-burst-rays"></span><div class="burst-icon">${tileKindIcon(kind)}</div><small>${k.label}</small>`;
   burst.style.left = `${cx}px`;
   burst.style.top = `${cy}px`;
   document.body.appendChild(burst);
@@ -1588,7 +1621,7 @@ function playReceiveAnimation(kind) {
       duration,
       arc: -110,
       big: true,
-      icon: k.svg,
+      icon: tileKindIcon(kind),
       onEach: () => {
         bounce(els.incomingPile);
         sound.playTileBuild();
@@ -1742,6 +1775,47 @@ function playDiceRollAnimation(rollEvent) {
   }, 1350);
 }
 
+// ¡PUM! Destello, onda, texto y trozos voxel saliendo despedidos + temblor de pantalla
+function playBombExplosion(card, damage) {
+  const r = card ? card.getBoundingClientRect() : null;
+  const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
+  const y = r ? r.top + r.height / 2 : window.innerHeight / 2;
+  const fx = document.createElement('div');
+  fx.className = 'boom-fx';
+  fx.style.left = `${x}px`;
+  fx.style.top = `${y}px`;
+  fx.innerHTML = `<span class="boom-flash"></span><span class="boom-ring"></span><strong class="boom-text">¡PUM!</strong><small class="boom-sub">-${damage} vidas</small>`;
+  document.body.appendChild(fx);
+  const colors = ['#3a3448', '#5c5670', '#ffc840', '#ff8a3c', '#e2785f', '#fff4e0'];
+  for (let i = 0; i < 18; i++) {
+    const d = document.createElement('span');
+    d.className = 'boom-debris';
+    d.style.background = colors[i % colors.length];
+    const size = 8 + Math.random() * 12;
+    d.style.width = `${size}px`;
+    d.style.height = `${size}px`;
+    fx.appendChild(d);
+    const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 90 + Math.random() * 110;
+    d.animate(
+      [
+        { transform: 'translate(-50%, -50%) rotate(0deg) scale(1)', opacity: 1 },
+        {
+          transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + 40}px)) rotate(${360 + Math.random() * 360}deg) scale(0.4)`,
+          opacity: 0,
+        },
+      ],
+      { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)', fill: 'forwards' }
+    );
+  }
+  const shell = document.getElementById('app');
+  shell.classList.remove('screen-shake');
+  void shell.offsetWidth;
+  shell.classList.add('screen-shake');
+  setTimeout(() => sound.playHit(), 120);
+  setTimeout(() => fx.remove(), 1700);
+}
+
 function handleKnightImpactEvent(impactMsg) {
   const effect = impactMsg.effect || 'normal';
   const isMine = impactMsg.victimId === myClientId;
@@ -1763,6 +1837,7 @@ function handleKnightImpactEvent(impactMsg) {
     sound.playHit();
     if (isMine) sound.vibrate(effect === 'bomb' ? [120, 60, 160] : 90);
     flash(effect === 'bomb' ? 'tile-fx-boom' : 'tile-hit-flash');
+    if (effect === 'bomb' && isMine) playBombExplosion(card, impactMsg.damage);
     const vidas = impactMsg.damage === 1 ? 'vida' : 'vidas';
     const prefix = effect === 'bomb' ? '¡BOOM! ' : '';
     showToast(
@@ -2058,6 +2133,65 @@ function renderLobby() {
   }
 }
 
+// Pantalla final: tapa tablero y UI, confeti continuo; solo el anfitrion reinicia
+let confettiTimer = null;
+function spawnConfetti() {
+  const layer = els.confettiLayer;
+  if (appState.view !== 'board' || appState.room.turnState !== 'finished') {
+    clearInterval(confettiTimer);
+    confettiTimer = null;
+    layer.replaceChildren();
+    els.gameOver.hidden = true;
+    return;
+  }
+  if (layer.childElementCount > 90) return;
+  const colors = ['#f6a6a0', '#a8c8f0', '#a9dbb0', '#f7dc8a', '#cdb4ec', '#f8c39a', '#f5b5d3', '#9fdcd3'];
+  for (let i = 0; i < 4; i++) {
+    const c = document.createElement('span');
+    c.className = 'confetti';
+    c.style.left = `${Math.random() * 100}%`;
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    const w = 7 + Math.random() * 7;
+    c.style.width = `${w}px`;
+    c.style.height = `${w * (0.5 + Math.random())}px`;
+    const drift = (Math.random() - 0.5) * 160;
+    const anim = c.animate(
+      [
+        { transform: 'translate(0, -20px) rotate(0deg)' },
+        { transform: `translate(${drift}px, 110vh) rotate(${(Math.random() - 0.5) * 1080}deg)` },
+      ],
+      { duration: 2600 + Math.random() * 2200, easing: 'linear' }
+    );
+    anim.onfinish = () => c.remove();
+    layer.appendChild(c);
+  }
+}
+
+function renderGameOver() {
+  const room = appState.room;
+  const over = room.phase === 'playing' && room.turnState === 'finished';
+  els.gameOver.hidden = !over;
+  els.views.board.classList.toggle('is-over', over);
+  if (!over) {
+    if (confettiTimer) clearInterval(confettiTimer);
+    confettiTimer = null;
+    els.confettiLayer.replaceChildren();
+    return;
+  }
+  const winner = room.players.find((p) => p.id === room.winnerId);
+  const iWon = winner && winner.id === myClientId;
+  els.gameOverTitle.textContent = iWon ? '¡Has ganado!' : winner ? 'Has perdido' : 'Fin de la partida';
+  els.gameOverTitle.classList.toggle('lost', !iWon);
+  els.gameOverWinner.textContent = winner ? winner.name : 'Nadie';
+  if (winner) applyPlayerColor(els.gameOverWinner, winner.color);
+  els.btnPlayAgain.hidden = !appState.isHost;
+  els.gameOverWait.hidden = appState.isHost;
+  if (!confettiTimer) {
+    confettiTimer = setInterval(spawnConfetti, 180);
+    sound.playTileBuild();
+  }
+}
+
 function renderBoard() {
   const players = appState.room.players;
   const myIndex = players.findIndex((p) => p.id === myClientId);
@@ -2135,8 +2269,8 @@ function renderBoard() {
     card.dataset.tileIndex = String(t);
     if (kind !== 'normal') {
       const icon = document.createElement('span');
-      icon.className = 'tile-kind-icon';
-      icon.innerHTML = tileKind(kind).svg;
+      icon.className = `tile-kind-icon${tileKind(kind).object ? ' tile-kind-object' : ''}`;
+      icon.innerHTML = tileKindLive(kind);
       icon.title = tileKind(kind).label;
       card.appendChild(icon);
     }
@@ -2161,7 +2295,7 @@ function renderBoard() {
     els.incomingText.textContent =
       pending.fromId === myClientId ? `Tu ${k.label.toLowerCase()} · colócala` : `${k.label} de ${pending.fromName} · colócala`;
     els.incomingPile.dataset.count = '1';
-    els.incomingPile.querySelector('.incoming-stack').innerHTML = k.svg;
+    els.incomingPile.querySelector('.incoming-stack').innerHTML = tileKindIcon(pending.kind);
     if (receivedAnimSeq !== pending.seq) {
       receivedAnimSeq = pending.seq;
       requestAnimationFrame(() => playReceiveAnimation(pending.kind));
@@ -2200,6 +2334,7 @@ function renderBoard() {
   }
 
   renderTurnDock(turnPlayer, isMyTurn);
+  renderGameOver();
   renderTurnStage();
   renderTestDrawer();
   requestAnimationFrame(updateTileSizing);
@@ -2330,7 +2465,10 @@ function renderTurnStage() {
     els.bagTap.classList.toggle('bag-opened', Boolean(revealed));
     if (revealed) {
       const k = tileKind(kind);
-      els.drawnIcon.innerHTML = k.svg;
+      if (els.drawnIcon.dataset.kind !== kind) {
+        els.drawnIcon.dataset.kind = kind;
+        els.drawnIcon.innerHTML = tileKindLive(kind);
+      }
       els.drawnName.textContent = k.label;
       els.drawnDesc.textContent = k.desc;
       els.drawnCard.className = `drawn-card drawn-${kind}`;
@@ -2359,7 +2497,7 @@ function renderTurnStage() {
   if (state === 'sending') return;
   const kind = room.drawnTile?.kind || 'normal';
   const k = tileKind(kind);
-  els.targetTile.innerHTML = `${k.svg}<span>${k.label}</span>`;
+  els.targetTile.innerHTML = `${tileKindIcon(kind)}<span>${k.label}</span>`;
   els.targetTile.className = `target-tile drawn-${kind}`;
   els.targetTitle.textContent = `¿Para quién es ${k.article}?`;
   els.targetList.innerHTML = '';
@@ -2509,6 +2647,17 @@ function bindEvents() {
     } else {
       network.sendToHost({ type: 'ROLL_DICE' });
     }
+  });
+
+  els.btnPlayAgain.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    startNewRoundAsHost(false);
+  });
+
+  els.btnGameOverLeave.addEventListener('click', () => {
+    sound.playClick();
+    leaveRoom(appState.isHost ? '' : 'Has salido de la sala');
   });
 
   els.btnNewRound.addEventListener('click', () => {
