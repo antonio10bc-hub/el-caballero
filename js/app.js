@@ -1168,6 +1168,7 @@ function handleClientMessage(msg) {
 
     case 'STEP': {
       scheduleStepLanding(msg);
+      if (msg.relocated) announceKnightRelocation(msg);
       break;
     }
 
@@ -1369,6 +1370,7 @@ const SELF_THROW_MS = 800;
 const ROLL_HOLD_MS = 2600;
 const KNIGHT_SPOTLIGHT_MS = 1400;
 const LANDING_PAUSE_MS = 2000;
+const RELOCATE_PAUSE_MS = 1400;
 
 function currentTurnPlayer() {
   return appState.room.players[appState.room.turnIndex] || null;
@@ -1574,9 +1576,55 @@ function finishTurnAfterLanding() {
   broadcastState();
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing') return;
+    // Si el caballo se ha quedado en las fichas de un eliminado, salta al vivo mas cercano
+    const relocateTo = findKnightRelocationIndex();
+    if (relocateTo !== null) {
+      triggerHostStep(relocateTo);
+      turnMoveTimer = setTimeout(() => {
+        if (appState.room.phase !== 'playing') return;
+        beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
+        hostSync();
+      }, RELOCATE_PAUSE_MS);
+      return;
+    }
     beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
     hostSync();
   }, LANDING_PAUSE_MS);
+}
+
+// Casilla de un jugador vivo mas cercana (en cualquier sentido) a la posicion del caballo.
+// Devuelve null si el caballo ya esta en un vivo. Empate: una de las dos al azar.
+function findKnightRelocationIndex() {
+  const players = appState.room.players;
+  const track = buildTrack(players);
+  const current = track[appState.room.knightGlobalIndex];
+  if (!current) return null;
+  const owner = players.find((p) => p.id === current.playerId);
+  if (!owner || owner.lives > 0) return null;
+
+  const n = track.length;
+  let best = Infinity;
+  let candidates = [];
+  track.forEach((slot) => {
+    const alive = players.find((p) => p.id === slot.playerId)?.lives > 0;
+    if (!alive) return;
+    const forward = (slot.globalIndex - current.globalIndex + n) % n;
+    const dist = Math.min(forward, n - forward);
+    if (dist < best) {
+      best = dist;
+      candidates = [slot.globalIndex];
+    } else if (dist === best && !candidates.includes(slot.globalIndex)) {
+      candidates.push(slot.globalIndex);
+    }
+  });
+  if (candidates.length === 0) return null;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function announceKnightRelocation(stepMsg) {
+  const target = appState.room.players.find((p) => p.id === stepMsg.playerId);
+  if (!target) return;
+  showToast(stepMsg.playerId === myClientId ? 'El caballo salta a tus fichas' : `El caballo salta a las fichas de ${target.name}`);
 }
 
 function handleTileDrawnEvent(msg) {
@@ -1799,13 +1847,15 @@ function scheduleNextHostTick() {
   }, appState.room.speedMs);
 }
 
-function triggerHostStep() {
+function triggerHostStep(forcedGlobal = null) {
   if (!appState.isHost) return;
   const track = buildTrack(appState.room.players);
   if (track.length === 0) return;
 
   let nextGlobal;
-  if (appState.room.knightGlobalIndex < 0) {
+  if (forcedGlobal !== null && track[forcedGlobal]) {
+    nextGlobal = forcedGlobal;
+  } else if (appState.room.knightGlobalIndex < 0) {
     nextGlobal = 0;
   } else {
     nextGlobal = (appState.room.knightGlobalIndex + appState.room.direction + track.length) % track.length;
@@ -1824,10 +1874,12 @@ function triggerHostStep() {
     direction: appState.room.direction,
     speedMs: appState.room.speedMs,
     executeAt: Date.now() + LEAD_TIME_MS,
+    relocated: forcedGlobal !== null,
   };
 
   network.broadcast(stepPayload);
   scheduleStepLanding(stepPayload);
+  if (stepPayload.relocated) announceKnightRelocation(stepPayload);
 }
 
 // ==================== ANIMACIONES SINCRONIZADAS ====================
