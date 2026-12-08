@@ -2105,3 +2105,231 @@ body.rotate-bypassed .rotate-overlay {
   0%, 100% { box-shadow: 0 10px 0 #d4a56c, 0 0 0 0 rgba(255, 196, 60, 0.9); transform: scale(1); }
   50% { box-shadow: 0 10px 0 #d4a56c, 0 0 0 10px rgba(255, 196, 60, 0); transform: scale(1.08); }
 }
+
+/* ==================== BOLSA, FICHA REVELADA Y CASILLAS ESPECIALES ==================== */
+.bag-stage[hidden],
+.drawn-card[hidden] {
+  display: none;
+}
+
+.stage-enter {
+  animation: intro-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.bag-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bag-tap {
+  width: clamp(120px, 44vh, 190px);
+  aspect-ratio: 1;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.bag-tap:disabled {
+  cursor: default;
+}
+
+.bag-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bag-idle {
+  animation: bag-wobble 1.6s ease-in-out infinite;
+}
+
+@keyframes bag-wobble {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  50% { transform: rotate(3deg) translateY(-8px); }
+}
+
+.bag-shake {
+  animation: bag-shake 0.75s ease-in-out;
+}
+
+@keyframes bag-shake {
+  0%, 100% { transform: rotate(0) scale(1); }
+  20% { transform: rotate(-12deg) scale(1.05); }
+  40% { transform: rotate(10deg) scale(1.08); }
+  60% { transform: rotate(-8deg) scale(1.05); }
+  80% { transform: rotate(6deg) scale(1.02); }
+}
+
+.bag-opened {
+  transform: scale(0.72) translateY(26%);
+  opacity: 0.55;
+}
+
+.drawn-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -62%;
+  z-index: 3;
+  width: min(300px, 80vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 18px 16px;
+  border-radius: 22px;
+  background: #fff4e0;
+  box-shadow: 0 9px 0 #d49a5c, 0 18px 30px rgba(120, 70, 30, 0.28);
+  text-align: center;
+  animation: drawn-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes drawn-pop {
+  0% { transform: translateY(70px) scale(0.2) rotate(-20deg); opacity: 0; }
+  100% { transform: translateY(0) scale(1) rotate(0); opacity: 1; }
+}
+
+.drawn-icon {
+  width: clamp(54px, 20vh, 84px);
+  height: clamp(54px, 20vh, 84px);
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  box-shadow: inset 0 -5px 0 rgba(196, 140, 80, 0.3);
+}
+
+.drawn-icon svg {
+  width: 70%;
+  height: 70%;
+}
+
+.drawn-card strong {
+  font-family: 'Titan One', system-ui, sans-serif;
+  font-size: 1.5rem;
+  color: #4a2d18;
+  line-height: 1.1;
+}
+
+.drawn-card span {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #7a5c42;
+}
+
+.drawn-bomb { box-shadow: 0 9px 0 #c86a5a, 0 0 0 4px #f49189, 0 18px 30px rgba(120, 70, 30, 0.28); }
+.drawn-teleport { box-shadow: 0 9px 0 #8f6fc4, 0 0 0 4px #cfb8ec, 0 18px 30px rgba(120, 70, 30, 0.28); }
+.drawn-reverse { box-shadow: 0 9px 0 #5c8bcf, 0 0 0 4px #a9c9f2, 0 18px 30px rgba(120, 70, 30, 0.28); }
+
+.target-tile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 14px;
+  background: #fff4e0;
+  font-weight: 900;
+  color: #4a2d18;
+}
+
+.target-tile svg {
+  width: 34px;
+  height: 34px;
+}
+
+.target-picker {
+  gap: 10px;
+}
+
+.target-btn-me .target-name {
+  color: #b86a0c;
+}
+
+/* Casillas especiales en el tablero */
+.tile-kind-icon {
+  position: absolute;
+  top: 8%;
+  left: 8%;
+  width: 34%;
+  height: 34%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: 28%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 0 rgba(120, 70, 30, 0.2);
+}
+
+.tile-kind-icon svg {
+  width: 78%;
+  height: 78%;
+}
+
+.tile-card:not(.tile-active) .tile-kind-icon {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 52%;
+  height: 52%;
+}
+
+.tile-kind-bomb { outline: 3px solid #f49189; outline-offset: -3px; }
+.tile-kind-teleport { outline: 3px solid #bea0e6; outline-offset: -3px; }
+.tile-kind-reverse { outline: 3px solid #8fb8ee; outline-offset: -3px; }
+
+.tile-fx-boom { animation: fx-boom 0.7s ease-out; }
+.tile-fx-reverse { animation: fx-reverse 0.8s ease-in-out; }
+.tile-fx-teleport { animation: fx-teleport 0.9s ease-in-out; }
+
+@keyframes fx-boom {
+  0% { transform: scale(1); filter: brightness(1); }
+  15% { transform: scale(1.25) rotate(-4deg); filter: brightness(1.6) saturate(1.6); box-shadow: 0 0 0 14px rgba(244, 145, 137, 0.7); }
+  40% { transform: scale(0.92) rotate(3deg); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes fx-reverse {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotateY(180deg); box-shadow: 0 0 0 10px rgba(143, 184, 238, 0.6); }
+}
+
+@keyframes fx-teleport {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.6) rotate(180deg); opacity: 0.4; box-shadow: 0 0 0 16px rgba(190, 160, 230, 0.6); }
+  100% { transform: scale(1) rotate(360deg); opacity: 1; }
+}
+
+/* Fichas en vuelo y estallido con icono */
+.fly-tile svg {
+  width: 70%;
+  height: 70%;
+  margin: 15%;
+  display: block;
+}
+
+.burst-icon {
+  position: relative;
+  z-index: 2;
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 0 rgba(120, 70, 30, 0.25);
+}
+
+.burst-icon svg {
+  width: 72%;
+  height: 72%;
+}
+
+.incoming-stack svg {
+  width: 30px;
+  height: 30px;
+}
