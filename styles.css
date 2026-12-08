@@ -2822,20 +2822,20 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .reach-dice-dock .mini-die { width: 20px; height: 20px; }
 @keyframes preview-bob { 0%, 100% { translate: -50% 0; } 50% { translate: -50% -3px; } }
 .reach-border {
-  position: fixed; inset: 5px; z-index: 930; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; border-radius: 6px;
+  position: fixed; inset: 3px; z-index: 930; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; border-radius: 6px;
   --d: #2a2420;
   background:
-    linear-gradient(90deg, var(--d) 50%, transparent 0) repeat-x 0 0 / 22px 4px,
-    linear-gradient(90deg, var(--d) 50%, transparent 0) repeat-x 0 100% / 22px 4px,
-    linear-gradient(0deg, var(--d) 50%, transparent 0) repeat-y 0 0 / 4px 22px,
-    linear-gradient(0deg, var(--d) 50%, transparent 0) repeat-y 100% 0 / 4px 22px;
+    linear-gradient(90deg, var(--d) 55%, transparent 0) repeat-x 0 0 / 34px 9px,
+    linear-gradient(90deg, var(--d) 55%, transparent 0) repeat-x 0 100% / 34px 9px,
+    linear-gradient(0deg, var(--d) 55%, transparent 0) repeat-y 0 0 / 9px 34px,
+    linear-gradient(0deg, var(--d) 55%, transparent 0) repeat-y 100% 0 / 9px 34px;
   animation: reach-march 1.2s linear infinite;
 }
-.reach-border-on { opacity: 0.75; }
+.reach-border-on { opacity: 0.92; }
 .reach-border-chosen { opacity: 1; --d: #000; animation-duration: 0.5s; }
 @keyframes reach-march {
   from { background-position: 0 0, 0 100%, 0 0, 100% 0; }
-  to { background-position: 22px 0, -22px 100%, 0 -22px, 100% 22px; }
+  to { background-position: 34px 0, -34px 100%, 0 -34px, 100% 34px; }
 }
 .view-board.is-over ~ .reach-border, .is-over .reach-border { display: none; }
 
