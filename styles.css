@@ -723,11 +723,16 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 .peana-vote-canvas {
-  position: relative;
+  /* El modelo ocupa la franja 30-92% del lienzo: se agranda y sube el lienzo
+     para que la peana quede centrada en su hueco sin recortarse */
+  position: absolute;
   z-index: 3;
-  width: 100%;
-  height: 100%;
+  width: 125%;
+  height: 125%;
+  left: -12.5%;
+  top: -26.5%;
   display: block;
+  pointer-events: none;
 }
 
 .peana-vote-name {
@@ -796,7 +801,7 @@ body.rotate-bypassed .rotate-overlay {
 
 .peana-slot-leading .peana-vfx-aura {
   display: block;
-  inset: -4px;
+  inset: 0;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 224, 108, 0.78) 0%, rgba(246, 182, 48, 0.3) 48%, transparent 72%);
   z-index: 1;
@@ -805,7 +810,7 @@ body.rotate-bypassed .rotate-overlay {
 
 .peana-slot-leading .peana-vfx-rays {
   display: block;
-  inset: -10px;
+  inset: 0;
   border-radius: 50%;
   background: repeating-conic-gradient(
     from 0deg,
@@ -820,7 +825,7 @@ body.rotate-bypassed .rotate-overlay {
 
 .peana-slot-leading .peana-vfx-sparks {
   display: block;
-  inset: -4px;
+  inset: 0;
   z-index: 5;
 }
 

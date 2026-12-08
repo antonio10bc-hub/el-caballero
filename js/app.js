@@ -342,7 +342,9 @@ function updateLobbyPeanaSizing() {
 
   const cellW = (rect.width - 8) / 3;
   const cellH = (rect.height - 4) / 3;
-  const size = Math.max(58, Math.floor(Math.min(cellW - 2, cellH - 10)));
+  // La peana ganadora crece x1.12 y su aura late x1.09: el hueco debe caber entero
+  const VFX = 1.24;
+  const size = Math.max(48, Math.floor(Math.min(cellW / VFX, (cellH - 12) / VFX)));
 
   lobbyPeanaSlots.forEach((slot) => {
     slot.wrap.style.width = `${size}px`;
