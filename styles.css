@@ -2653,3 +2653,61 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 /* Cartel final teñido con el color del ganador */
 .game-over-card { background: var(--win-light, #fffdf7) !important; box-shadow: 0 0 0 6px var(--win-border, #e9d9bd), 3px 4px 0 6px #ece0c8, 9px 13px 16px 6px rgba(110,80,40,.22) !important; }
 .game-over-winner.player-colored { font-size: clamp(1.6rem, 6vmin, 2.3rem); padding: 6px 28px; background: var(--pc-bg) !important; border: 3px solid var(--pc-border) !important; color: var(--pc-text) !important; box-shadow: 3px 4px 0 var(--pc-border) !important; transform: rotate(-2deg); }
+
+/* ==================== DESTELLOS DE BORDE Y VFX DEL CABALLO ==================== */
+.edge-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 940;
+  pointer-events: none;
+  animation: edge-flash 0.9s ease-out forwards;
+}
+.edge-flash-orange { box-shadow: inset 0 0 0 10px #ff9a2e, inset 0 0 70px 30px rgba(255, 150, 40, 0.75); }
+.edge-flash-red { box-shadow: inset 0 0 0 14px #e8302a, inset 0 0 110px 50px rgba(232, 40, 30, 0.8); animation-duration: 1s; }
+@keyframes edge-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  35% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+.knight-burst {
+  position: fixed;
+  z-index: 930;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.kb-ring, .kb-rays {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.kb-ring {
+  border: 6px solid #ff9a2e;
+  box-shadow: 0 0 18px rgba(255, 154, 46, 0.8);
+  animation: kb-ring 0.8s ease-out forwards;
+}
+.kb-ring-2 { animation-delay: 0.18s; opacity: 0; border-color: #ffd34a; }
+.kb-rays {
+  width: calc(var(--size) * 1.7);
+  height: calc(var(--size) * 1.7);
+  background: repeating-conic-gradient(from 0deg, rgba(255, 190, 70, 0.55) 0 10deg, transparent 10deg 30deg);
+  mask: radial-gradient(circle, transparent 28%, #000 32%, #000 52%, transparent 70%);
+  -webkit-mask: radial-gradient(circle, transparent 28%, #000 32%, #000 52%, transparent 70%);
+  animation: kb-rays 1.1s ease-out forwards;
+}
+@keyframes kb-ring {
+  0% { transform: scale(0.5); opacity: 1; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes kb-rays {
+  0% { transform: scale(0.6) rotate(0deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: scale(1.15) rotate(50deg); opacity: 0; }
+}

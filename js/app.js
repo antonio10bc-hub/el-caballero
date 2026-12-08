@@ -1289,7 +1289,7 @@ const DRAW_REVEAL_MS = 2600;
 const THROW_MS = 1300;
 const SELF_THROW_MS = 800;
 const ROLL_HOLD_MS = 2600;
-const KNIGHT_SPOTLIGHT_MS = 1900;
+const KNIGHT_SPOTLIGHT_MS = 1400;
 const LANDING_PAUSE_MS = 2000;
 
 function currentTurnPlayer() {
@@ -1817,6 +1817,27 @@ function playBombExplosion(card, damage) {
   setTimeout(() => fx.remove(), 1700);
 }
 
+// Destello en los bordes de la pantalla (naranja: aqui esta el caballo; rojo: pierdes vidas)
+function flashScreenEdges(kind) {
+  const el = document.createElement('div');
+  el.className = `edge-flash edge-flash-${kind}`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+
+// VFX sobre la casilla del caballo: onda y rayos naranjas
+function playKnightBurst(card) {
+  const r = card.getBoundingClientRect();
+  const fx = document.createElement('div');
+  fx.className = 'knight-burst';
+  fx.style.left = `${r.left + r.width / 2}px`;
+  fx.style.top = `${r.top + r.height / 2}px`;
+  fx.style.setProperty('--size', `${Math.max(r.width, r.height) * 1.1}px`);
+  fx.innerHTML = '<span class="kb-rays"></span><span class="kb-ring"></span><span class="kb-ring kb-ring-2"></span>';
+  document.body.appendChild(fx);
+  setTimeout(() => fx.remove(), 1300);
+}
+
 function handleKnightImpactEvent(impactMsg) {
   const effect = impactMsg.effect || 'normal';
   const isMine = impactMsg.victimId === myClientId;
@@ -1837,6 +1858,7 @@ function handleKnightImpactEvent(impactMsg) {
   } else {
     sound.playHit();
     if (isMine) sound.vibrate(effect === 'bomb' ? [120, 60, 160] : 90);
+    if (isMine && impactMsg.damage > 0) flashScreenEdges('red');
     flash(effect === 'bomb' ? 'tile-fx-boom' : 'tile-hit-flash');
     if (effect === 'bomb' && isMine) playBombExplosion(card, impactMsg.damage);
     const vidas = impactMsg.damage === 1 ? 'vida' : 'vidas';
@@ -2378,7 +2400,11 @@ function renderBoard() {
       if (targetCard) {
         targetCard.classList.add('tile-active');
         mountPeanaOnCard(targetCard, playSpotlightHop);
-        if (playSpotlightHop) sound.vibrate(40);
+        if (playSpotlightHop) {
+          sound.vibrate(40);
+          flashScreenEdges('orange');
+          playKnightBurst(targetCard);
+        }
       }
     }
   }
