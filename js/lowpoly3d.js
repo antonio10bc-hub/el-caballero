@@ -1,4 +1,5 @@
-// Motor 3D Low-Poly en Canvas 2D puro (nitido en pantallas HiDPI)
+// Motor 3D Low-Poly: WebGL con z-buffer real (un unico contexto compartido)
+// y Canvas 2D como respaldo si WebGL no esta disponible.
 // Con normales exteriores corregidas, backface culling e iluminacion calida luminosa
 
 export const ANIMALS = [
@@ -276,10 +277,10 @@ function orderBoxes(groups, cam, groupDepth) {
   return result;
 }
 
-export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, particles = null) {
+function renderPeana2D(canvas, animalId, angle, hopProgress = 1, particles = null) {
   // Resolucion interna = tamano en pantalla x devicePixelRatio (max 2)
   const cssSize = canvas.clientWidth || LOGICAL;
-  const target = Math.max(LOGICAL, Math.min(768, Math.round(cssSize * Math.min(window.devicePixelRatio || 1, MAX_DPR))));
+  const target = Math.max(LOGICAL, Math.min(GL_SIZE, Math.round(cssSize * Math.min(window.devicePixelRatio || 1, MAX_DPR))));
   if (canvas.width !== target) {
     canvas.width = target;
     canvas.height = target;
@@ -427,6 +428,200 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   }
 
   if (particles && particles.length > 0) {
+    for (const pt of particles) {
+      if (pt.life <= 0) continue;
+      const size = Math.max(2, Math.round(pt.size * pt.life));
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+      ctx.fillRect(pt.x - size / 2, pt.y - size / 2, size, size);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+
+// ==================== WEBGL ====================
+const GL_SIZE = 768;
+let glState = null; // null = sin probar, false = no disponible
+
+const VS = `
+attribute vec3 aPos;
+attribute vec3 aNormal;
+attribute vec3 aColor;
+uniform vec4 uHop;   // scaleX, scaleY, offsetY, -
+uniform vec2 uRotY;  // cos, sin
+uniform vec2 uRotX;  // cos, sin
+varying vec3 vColor;
+void main() {
+  vec3 p = vec3(aPos.x * uHop.x, (aPos.y + 0.84) * uHop.y - 0.84 + uHop.z, aPos.z * uHop.x);
+  float rx = p.x * uRotY.x - p.z * uRotY.y;
+  float rz = p.x * uRotY.y + p.z * uRotY.x;
+  float ry = p.y * uRotX.x - rz * uRotX.y;
+  float rz2 = p.y * uRotX.y + rz * uRotX.x;
+  float wc = 3.1 - rz2;
+  gl_Position = vec4(rx * 1.768, ry * 1.768 - 0.08 * wc, -rz2 * 0.5 * wc, wc);
+
+  vec3 n = aNormal;
+  float nrx = n.x * uRotY.x - n.z * uRotY.y;
+  float nrz = n.x * uRotY.y + n.z * uRotY.x;
+  float nry = n.y * uRotX.x - nrz * uRotX.y;
+  float nrz2 = n.y * uRotX.y + nrz * uRotX.x;
+  vec3 nn = normalize(vec3(nrx, nry, nrz2));
+  float keyDot = max(0.0, nn.x * 0.32 + nn.y * 0.68 + nn.z * 0.66);
+  float fillDot = max(0.0, -nn.x * 0.45 + nn.y * 0.35 + nn.z * 0.5);
+  float shade = min(1.16, 0.72 + keyDot * 0.38 + fillDot * 0.12);
+  float lift = keyDot > 0.45 ? 10.0 : 0.0;
+  vColor = min(vec3(255.0), aColor * shade + vec3(lift, lift * 0.75, lift * 0.35)) / 255.0;
+}`;
+
+const FS = `
+precision mediump float;
+varying vec3 vColor;
+void main() { gl_FragColor = vec4(vColor, 1.0); }`;
+
+function initGL() {
+  if (glState !== null) return glState;
+  glState = false;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = GL_SIZE;
+    canvas.height = GL_SIZE;
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
+    if (!gl) return glState;
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
+    glState = {
+      canvas,
+      gl,
+      aPos: gl.getAttribLocation(prog, 'aPos'),
+      aNormal: gl.getAttribLocation(prog, 'aNormal'),
+      aColor: gl.getAttribLocation(prog, 'aColor'),
+      uHop: gl.getUniformLocation(prog, 'uHop'),
+      uRotY: gl.getUniformLocation(prog, 'uRotY'),
+      uRotX: gl.getUniformLocation(prog, 'uRotX'),
+      meshes: new Map(),
+    };
+    gl.enableVertexAttribArray(glState.aPos);
+    gl.enableVertexAttribArray(glState.aNormal);
+    gl.enableVertexAttribArray(glState.aColor);
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glState = false; });
+  } catch (err) {
+    console.warn('WebGL no disponible, se usa Canvas 2D', err);
+    glState = false;
+  }
+  return glState;
+}
+
+function getMesh(st, animalId) {
+  let mesh = st.meshes.get(animalId);
+  if (mesh) return mesh;
+  const tris = getModelTriangles(animalId);
+  // Intercalado: pos(3) normal(3) color(3)
+  const data = new Float32Array(tris.length * 3 * 9);
+  let o = 0;
+  for (const tri of tris) {
+    const [a, b, c] = tri.p;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of tri.p) {
+      data[o++] = v[0]; data[o++] = v[1]; data[o++] = v[2];
+      data[o++] = nx; data[o++] = ny; data[o++] = nz;
+      data[o++] = tri.color[0]; data[o++] = tri.color[1]; data[o++] = tri.color[2];
+    }
+  }
+  const gl = st.gl;
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  mesh = { buf, count: tris.length * 3 };
+  st.meshes.set(animalId, mesh);
+  return mesh;
+}
+
+function hopParams(hopProgress) {
+  let offsetY = 0, scaleX = 1, scaleY = 1;
+  if (hopProgress < 1) {
+    if (hopProgress < 0.55) {
+      const k = hopProgress / 0.55;
+      offsetY = (1 - k * k) * 0.52;
+      scaleX = 0.88 + 0.12 * k;
+      scaleY = 1.12 - 0.12 * k;
+    } else {
+      const k = (hopProgress - 0.55) / 0.45;
+      const squash = Math.sin(k * Math.PI);
+      scaleX = 1 + squash * 0.11;
+      scaleY = 1 - squash * 0.11;
+    }
+  }
+  return { offsetY, scaleX, scaleY };
+}
+
+export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, particles = null) {
+  const st = initGL();
+  if (!st) return renderPeana2D(canvas, animalId, angle, hopProgress, particles);
+
+  const cssSize = canvas.clientWidth || LOGICAL;
+  const target = Math.max(LOGICAL, Math.min(GL_SIZE, Math.round(cssSize * Math.min(window.devicePixelRatio || 1, MAX_DPR))));
+  if (canvas.width !== target) {
+    canvas.width = target;
+    canvas.height = target;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, target, target);
+
+  const { offsetY, scaleX, scaleY } = hopParams(hopProgress);
+  const k = target / LOGICAL;
+  const w = LOGICAL;
+  const h = LOGICAL;
+
+  // Sombra de contacto (2D, por debajo del modelo)
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const shadowScale = Math.max(0.55, 1 - offsetY * 0.65);
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.82, w * 0.28 * shadowScale, h * 0.08 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(116, 74, 38, 0.24)';
+  ctx.fill();
+
+  // Modelo en WebGL sobre el lienzo compartido y copiado al canvas destino
+  const gl = st.gl;
+  const mesh = getMesh(st, animalId);
+  gl.viewport(0, 0, target, target);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, target, target);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
+  gl.vertexAttribPointer(st.aPos, 3, gl.FLOAT, false, 36, 0);
+  gl.vertexAttribPointer(st.aNormal, 3, gl.FLOAT, false, 36, 12);
+  gl.vertexAttribPointer(st.aColor, 3, gl.FLOAT, false, 36, 24);
+  gl.uniform4f(st.uHop, scaleX, scaleY, offsetY, 0);
+  gl.uniform2f(st.uRotY, Math.cos(angle), Math.sin(angle));
+  gl.uniform2f(st.uRotX, Math.cos(0.32), Math.sin(0.32));
+  gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(st.canvas, 0, GL_SIZE - target, target, target, 0, 0, target, target);
+
+  if (particles && particles.length > 0) {
+    ctx.setTransform(k, 0, 0, k, 0, 0);
     for (const pt of particles) {
       if (pt.life <= 0) continue;
       const size = Math.max(2, Math.round(pt.size * pt.life));
