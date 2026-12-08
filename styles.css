@@ -2807,7 +2807,8 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
   background-repeat: repeat-x; background-position: 0 50%; background-size: 40px 20px;
   animation: lane-flow 1.6s linear infinite;
 }
-.tiles-stage-reverse .track-lane-arrows { transform: scaleX(-1); }
+.tiles-stage-reverse .track-lane-arrows { transform: scaleX(-1); animation-name: lane-flow-rev; }
+@keyframes lane-flow-rev { from { translate: 0 0; } to { translate: -40px 0; } }
 @keyframes lane-flow { from { translate: 0 0; } to { translate: 40px 0; } }
 .tiles-lane { position: relative; z-index: 1; }
 .tiles-stage-overlay .track-lane { visibility: hidden; }
