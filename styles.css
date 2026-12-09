@@ -1904,6 +1904,10 @@ body.rotate-bypassed .rotate-overlay {
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(3px 5px 0 rgba(110, 80, 40, 0.22));
 }
 
 .bag-idle {
@@ -2631,7 +2635,7 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .howto-num { position: absolute; top: -7px; left: -7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #ffcf6e; font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.72rem; box-shadow: 1px 2px 0 rgba(90, 60, 30, 0.35); }
 .howto-art { height: clamp(52px, 15vh, 74px); display: flex; align-items: center; justify-content: center; gap: 5px; }
 .howto-ring { height: 100%; }
-.howto-bag svg { height: clamp(52px, 15vh, 74px); width: auto; }
+.howto-bag svg, .howto-bag img { height: clamp(52px, 15vh, 74px); width: auto; }
 .howto-arrow { color: #d98e16; font-weight: 900; }
 .howto-stack { display: flex; flex-direction: column; gap: 3px; }
 .howto-plus { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.3rem; color: #67ad60; }
@@ -2818,7 +2822,7 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .howto-page .howto-step p { font-size: 0.95rem; line-height: 1.2; }
 .howto-page .howto-num { width: 26px; height: 26px; font-size: 0.9rem; }
 .howto-page .howto-art { height: clamp(70px, 30vh, 120px); gap: 8px; }
-.howto-page .howto-bag svg { height: clamp(70px, 30vh, 120px); }
+.howto-page .howto-bag svg, .howto-page .howto-bag img { height: clamp(70px, 30vh, 120px); }
 .howto-page .mini-tile { width: 34px; height: 34px; }
 .howto-page .mini-tile svg, .howto-page .mini-tile img { width: 26px; height: 26px; }
 .howto-page .mini-die { width: 34px; height: 34px; padding: 5px; }

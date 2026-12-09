@@ -25,13 +25,14 @@ const CORE = [
   'js/ui/icons.js',
   'js/ui/colors.js',
   'js/tileIcons.js',
+  'assets/bag.png',
   'assets/tiles/normal.svg',
-  'assets/tiles/bomb.svg',
-  'assets/tiles/reverse.svg',
-  'assets/tiles/shield.svg',
-  'assets/tiles/heal.svg',
-  'assets/tiles/ice.svg',
-  'assets/tiles/spring.svg',
+  'assets/tiles/bomb.png',
+  'assets/tiles/reverse.png',
+  'assets/tiles/shield.png',
+  'assets/tiles/heal.png',
+  'assets/tiles/ice.png',
+  'assets/tiles/spring.png',
 ];
 
 self.addEventListener('install', (e) => {

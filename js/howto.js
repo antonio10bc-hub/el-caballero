@@ -10,7 +10,7 @@ let howtoPage = 0;
 export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
   if (els.howtoGrid.dataset.built) return;
   els.howtoGrid.dataset.built = '1';
-  const bagSvg = els.bagTap.querySelector('svg').outerHTML;
+  const bagArt = els.bagTap.querySelector('.bag-svg').outerHTML;
   const ring = `<svg viewBox="0 0 100 70" class="howto-ring">
       <ellipse cx="50" cy="35" rx="30" ry="21" fill="#f1dcb6"/>
       <ellipse cx="50" cy="35" rx="40" ry="29" fill="none" stroke="#d98e16" stroke-width="2" stroke-dasharray="4 4"/>
@@ -33,7 +33,7 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
       title: 'Cómo se juega',
       html: `<div class="howto-grid">
         ${step(1, ring, 'Poned los móviles en círculo')}
-        ${step(2, `<span class="howto-bag">${bagSvg}</span>`, 'En tu turno, saca una ficha')}
+        ${step(2, `<span class="howto-bag">${bagArt}</span>`, 'En tu turno, saca una ficha')}
         ${step(3, `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`, 'Dásela a otro… o quédatela')}
         ${step(4, `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, 'Se coloca a un lado de su fila')}
       </div>`,
