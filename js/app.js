@@ -593,9 +593,12 @@ function renderAnimalPills(container, currentId, onPick, voteCounts = null) {
 }
 
 function voteLobbyAnimal(animalId) {
+  // Volver a tocar tu peana votada quita el voto
+  if (appState.room.animalVotes?.[myClientId] === animalId) animalId = null;
   if (appState.isHost) {
     if (!appState.room.animalVotes) appState.room.animalVotes = {};
-    appState.room.animalVotes[myClientId] = animalId;
+    if (animalId) appState.room.animalVotes[myClientId] = animalId;
+    else delete appState.room.animalVotes[myClientId];
     broadcastState();
     renderLobby();
   } else {
@@ -1345,9 +1348,10 @@ function handleHostMessage(msg) {
     }
 
     case 'VOTE_ANIMAL': {
-      if (ANIMALS.some((a) => a.id === msg.animal)) {
+      if (msg.animal === null || ANIMALS.some((a) => a.id === msg.animal)) {
         if (!appState.room.animalVotes) appState.room.animalVotes = {};
-        appState.room.animalVotes[msg.from] = msg.animal;
+        if (msg.animal) appState.room.animalVotes[msg.from] = msg.animal;
+        else delete appState.room.animalVotes[msg.from];
         broadcastState();
         renderCurrentView();
       }

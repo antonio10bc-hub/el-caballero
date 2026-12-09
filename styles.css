@@ -2982,3 +2982,15 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .settings-card .settings-toggles .settings-badge { font-size: clamp(0.85rem, 3.6vmin, 1rem); padding: 4px 14px; }
 .settings-card #lobby-exit-block { display: flex; flex-direction: column; gap: clamp(6px, 2vmin, 10px); }
 .settings-card .confirm-box .btn-crimson { background: #d9483a !important; color: #fff !important; }
+
+/* Voto: sin hueco cuando no hay resumen */
+.peana-vote-sub:empty { display: none; }
+.peana-picker-card .peana-vote-header { margin-bottom: 0; }
+/* Empezar partida: llamada a la accion suave */
+#btn-start-game:not([disabled]) { animation: start-cta 2.4s ease-in-out infinite; }
+@keyframes start-cta {
+  0%, 70%, 100% { scale: 1; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 0 rgba(255,196,70,0); }
+  80% { scale: 1.045; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 6px rgba(255,196,70,.35); }
+  90% { scale: 1; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 10px rgba(255,196,70,0); }
+}
+@media (prefers-reduced-motion: reduce) { #btn-start-game { animation: none !important; } }
