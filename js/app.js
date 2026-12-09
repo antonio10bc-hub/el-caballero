@@ -1100,8 +1100,9 @@ const SKIP_TURN_GRACE_MS = 6000;
 const HOST_SILENCE_MS = 10000;
 const HOST_DROPPED_GRACE_MS = 6000;
 const MIGRATION_STEP_MS = 2500;
-const SESSION_KEY = 'ec_session';
-const SNAPSHOT_KEY = 'ec_room_snapshot';
+// En el simulador los moviles son iframes de la misma pestana y comparten sessionStorage: cada uno usa sus claves
+const SESSION_KEY = SIM_SLOT ? `ec_session_sim${SIM_SLOT}` : 'ec_session';
+const SNAPSHOT_KEY = SIM_SLOT ? `ec_room_snapshot_sim${SIM_SLOT}` : 'ec_room_snapshot';
 
 const lastSeen = new Map();
 let lastHostMsgAt = 0;
