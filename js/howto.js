@@ -1,7 +1,7 @@
 // Como se juega: tres paginas (la mesa, el caballo y las fichas especiales)
 import { TILE_KINDS } from './rules.js';
 import { tileIconHtml } from './tileIcons.js';
-import { DIE_ANIMAL_SVG, HEART_MINI, miniDie, miniTile } from './ui/icons.js';
+import { DIE_ANIMAL_SVG, HEART_MINI, TROPHY_SVG, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, miniBadge } from './ui/colors.js';
 
 let HOWTO_PAGES = [];
@@ -44,7 +44,7 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
         ${step(5, dice, `Tira el dado: de 1 a ${maxDieValue}`)}
         ${step(6, hop, 'El caballo salta de móvil en móvil')}
         ${step(7, `${miniTile()}<b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Si cae en una ficha tuya, pierdes 1 vida')}
-        ${step(8, `<span class="howto-win">🏆</span>${HEART_MINI()}`, 'El último con vidas gana')}
+        ${step(8, `<span class="howto-win">${TROPHY_SVG}</span>${HEART_MINI()}`, 'El último con vidas gana')}
       </div>`,
     },
     {

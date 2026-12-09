@@ -1,4 +1,4 @@
-# Reduce el peso de los PNG del juego (iconos de fichas, caras de reaccion y bolsa) pasandolos a 256 colores con transparencia.
+# Reduce el peso de los PNG del juego (iconos de fichas, caras de reaccion, iconos de interfaz y bolsa) pasandolos a 256 colores con transparencia.
 # Uso: python3 tools/optimize_images.py   (necesita Pillow: pip install pillow)
 # Se puede repetir sin problema: si un archivo no baja de peso, se deja como estaba.
 import glob
@@ -8,7 +8,7 @@ import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ['assets/bag.png'] + sorted(glob.glob('assets/tiles/*.png', root_dir=ROOT)) + sorted(glob.glob('assets/reactions/*.png', root_dir=ROOT))
+FILES = ['assets/bag.png'] + sorted(glob.glob('assets/tiles/*.png', root_dir=ROOT)) + sorted(glob.glob('assets/reactions/*.png', root_dir=ROOT)) + sorted(glob.glob('assets/ui/*.png', root_dir=ROOT))
 MAX_SIDE = {'assets/bag.png': 320}  # resto: 256 px
 
 

@@ -1,6 +1,7 @@
 // Efectos visuales sueltos (solo DOM): destellos de borde, corazon roto, explosion, fichas volando...
 // No conocen el estado de la partida: reciben lo que necesitan como argumentos.
 import { sound } from './audio.js';
+import { hasUiIcon, uiIconUrl } from './ui/icons.js';
 
 // Corazon que se parte por la mitad en el centro de la pantalla
 export function playHeartBreak(damage) {
@@ -9,9 +10,16 @@ export function playHeartBreak(damage) {
   const half = (side) => `<svg viewBox="0 0 24 24" class="hb-half hb-${side}"><clipPath id="hb-clip-${side}"><polygon points="${
     side === 'l' ? `0,0 12,0 ${crack} 12,24 0,24` : `24,0 12,0 ${crack} 12,24 24,24`
   }"/></clipPath><path d="${heart}" clip-path="url(#hb-clip-${side})" fill="#ef6b6b" stroke="#4a2c1a" stroke-width="0.9" stroke-linejoin="round"/><path d="M6.5 6.2 C 5.4 6.6 4.8 7.6 4.9 8.8" fill="none" stroke="#ffd2cc" stroke-width="1.6" stroke-linecap="round" clip-path="url(#hb-clip-${side})"/></svg>`;
+  // Con imagen propia de corazon (assets/ui/heart.png): la misma grieta recortando la imagen
+  const crackPct = '50% 24.6%, 43.3% 37.5%, 55% 50%, 45% 62.5%, 52.5% 75%, 50% 87.5%';
+  const halfImg = (side) =>
+    `<img src="${uiIconUrl('heart')}" alt="" class="hb-half hb-${side}" style="object-fit:contain;clip-path:polygon(${
+      side === 'l' ? `0 0, 50% 0, ${crackPct}, 50% 100%, 0 100%` : `100% 0, 50% 0, ${crackPct}, 50% 100%, 100% 100%`
+    })">`;
+  const halves = hasUiIcon('heart') ? halfImg('l') + halfImg('r') : half('l') + half('r');
   const el = document.createElement('div');
   el.className = 'heart-break';
-  el.innerHTML = `<div class="hb-heart">${half('l')}${half('r')}</div><span class="hb-label">−${damage}</span>`;
+  el.innerHTML = `<div class="hb-heart">${halves}</div><span class="hb-label">−${damage}</span>`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1900);
 }

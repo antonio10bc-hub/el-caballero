@@ -18,7 +18,7 @@ import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js'
 import { renderGameSummary } from './gameOverView.js';
 import { REACTIONS, REACTION_IDS, reactionIconHtml } from './reactionIcons.js';
 import { STOMP_IMPACT_MS, boardPeanaMotion } from './peanaMotion.js';
-import { DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
+import { initUiIcons, DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
 import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
 import {
@@ -3696,6 +3696,7 @@ function bindEvents() {
 
 // ==================== ARRANQUE ====================
 function init() {
+  initUiIcons(() => renderCurrentView());
   const params = new URLSearchParams(window.location.search);
   const sala = (params.get('sala') || '').trim().toUpperCase().slice(0, 4);
   if (sala.length === 4) {
