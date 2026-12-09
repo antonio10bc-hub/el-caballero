@@ -73,7 +73,7 @@ npm run test:e2e
 
 ## Subir a Vercel
 
-Es una web 100% estática sin paso de build:
+Es una web estática. El build de Vercel (`tools/build.mjs`) solo escribe `version.json` y minifica `js/` y `styles.css` con esbuild (vía `npx`; si falla, se sirve sin minificar). Para probar la versión minificada en local: `node tools/build.mjs --minify` sobre una copia de la carpeta.
 - Con Vercel CLI: `vercel` dentro de esta carpeta.
 - O sube la carpeta a un repositorio de GitHub e impórtalo en Vercel (Framework Preset: **Other**).
 
@@ -91,6 +91,8 @@ Es una web 100% estática sin paso de build:
 - `js/howto.js`: "Cómo se juega" (3 páginas) y la ayuda de la bolsa.
 - `js/gameOverView.js`: pantalla final con podio y destacados.
 - `js/session.js`: sesión guardada para volver a la sala al recargar.
+- `vendor/` y `fonts/`: librería MQTT y fuentes servidas desde la propia web (sin CDNs). MQTT se descarga en un momento libre o al crear/entrar en sala.
+- Rendimiento en móviles modestos: el 3D en reposo va a 30 fps y a 60 solo durante saltos y partículas (20 y 30 en móviles con poca memoria o pocos núcleos, o con `?lowend`, que además usan menos resolución y sin suavizado de bordes); el lienzo WebGL compartido mide lo justo para cada peana.
 - `js/install.js` y `sw.js`: app instalable, abre sin conexión y avisa de instalar la primera vez.
 - `js/ui/icons.js` y `js/ui/colors.js`: iconos SVG y colores de jugador.
 - `tests/`: tests de `js/rules.js` (`npm test`) y tests de partida con el simulador en `tests/e2e/` (`npm run test:e2e`).

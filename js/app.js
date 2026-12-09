@@ -1,13 +1,13 @@
 import { sound } from './audio.js';
 import { wakeLock } from './wakeLock.js';
-import { RoomNetwork } from './network.js';
+import { RoomNetwork, loadMqtt } from './network.js';
 import {
   ANIMALS,
   getAnimalLabel,
   renderLowPolyPeana,
-  getObjectIconDataUrl,
   createImpactParticles,
   stepParticles,
+  LOW_END,
 } from './lowpoly3d.js';
 import * as rules from './rules.js';
 import { watchForNewVersion } from './version.js';
@@ -17,7 +17,7 @@ import { setupInstallable } from './install.js';
 import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js';
 import { renderGameSummary } from './gameOverView.js';
 import { REACTIONS, REACTION_IDS, reactionIconHtml } from './reactionIcons.js';
-import { STOMP_IMPACT_MS, boardPeanaMotion } from './peanaMotion.js';
+import { STOMP_IMPACT_MS, STOMP_TOTAL_MS, BOARD_HOP_MS, boardPeanaMotion } from './peanaMotion.js';
 import { initUiIcons, DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
 import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
@@ -83,6 +83,35 @@ function clearTimeout(id) {
 function clearAllGameTimers() {
   gameTimers.forEach((id) => window.clearTimeout(id));
   gameTimers.clear();
+}
+
+// A x3 cada animacion nueva arranca ya acelerada: las CSS al empezar (animationstart / transitionrun)
+// y las de Web Animations al crearse. Sin recorrer todas las animaciones en cada fotograma.
+function speedUpTarget(e) {
+  if (gameSpeed === 1 || !e.target?.getAnimations) return;
+  for (const anim of e.target.getAnimations()) {
+    if (anim.playbackRate !== gameSpeed) anim.playbackRate = gameSpeed;
+  }
+}
+// Tras cada repintado de pantalla, una pasada (cubre las animaciones CSS con retraso antes de empezar)
+let speedSyncPending = false;
+function scheduleSpeedSync() {
+  if (gameSpeed === 1 || speedSyncPending) return;
+  speedSyncPending = true;
+  requestAnimationFrame(() => {
+    speedSyncPending = false;
+    syncAnimationRates();
+  });
+}
+document.addEventListener('animationstart', speedUpTarget, true);
+document.addEventListener('transitionrun', speedUpTarget, true);
+if (typeof Element.prototype.animate === 'function') {
+  const nativeAnimate = Element.prototype.animate;
+  Element.prototype.animate = function animate(...args) {
+    const anim = nativeAnimate.apply(this, args);
+    if (gameSpeed !== 1) anim.playbackRate = gameSpeed;
+    return anim;
+  };
 }
 
 function applyGameSpeed(speed) {
@@ -500,40 +529,73 @@ function updateLobbyPeanaSizing() {
   });
 }
 
+// Fotogramas por segundo del 3D: lo justo para que se vea fluido sin quemar bateria.
+// Los movimientos rapidos (salto, pisoton, particulas) van a tope; el giro y la respiracion, a menos.
+const FPS_MOTION = LOW_END ? 30 : 60;
+const FPS_IDLE = LOW_END ? 20 : 30;
+
+function boardPeanaBusy(now) {
+  if (peanaParticles.length > 0) return true;
+  if (peanaAnim.kind === 'stomp' && now - peanaAnim.start < ms(STOMP_TOTAL_MS)) return true;
+  if (peanaAnim.kind === 'hop' && now - peanaAnim.start < ms(BOARD_HOP_MS)) return true;
+  return boardPeanaAngle !== null && Math.abs(peanaTargetAngle() - boardPeanaAngle) > 0.002;
+}
+
+function peanaTargetAngle() {
+  // Mira hacia donde avanza (3/4) y gira suave al cambiar de sentido
+  return (appState.room?.direction === -1 ? 1 : -1) * 0.97;
+}
+
 function start3DLoop() {
   if (rafId) return;
+  let last = 0;
   const loop = (now) => {
+    rafId = requestAnimationFrame(loop);
+    const view = appState.view;
+    let busy = false;
+    if (view === 'lobby') {
+      for (const slot of lobbyPeanaSlots.values()) {
+        if (slot.particles.length > 0 || (slot.hopStart > 0 && now - slot.hopStart < ms(340))) { busy = true; break; }
+      }
+    } else if (view === 'board') {
+      busy = boardPeanaBusy(now);
+    }
+    const fps = busy ? FPS_MOTION : FPS_IDLE;
+    if (now - last < 1000 / fps - 2) return;
+    // Pasos de 60 fps que tocan en este fotograma: particulas y giros van igual a cualquier fps
+    const steps = last ? Math.min(4, Math.max(1, Math.round((now - last) / (1000 / 60)))) : 1;
+    last = now;
+    const stepAll = (list) => {
+      let alive = false;
+      for (let i = 0; i < steps; i++) alive = stepParticles(list);
+      return alive;
+    };
+
     const angle = now * 0.0012;
-    if (appState.view === 'home') {
+    if (view === 'home') {
       renderLowPolyPeana(els.homeCanvas, appState.preferredAnimal, angle, 1, null);
-    } else if (appState.view === 'lobby') {
+    } else if (view === 'lobby') {
       ensureLobbyPeanaGridBuilt();
       lobbyPeanaSlots.forEach((slot) => {
         const hopProgress = slot.hopStart > 0 ? Math.min(1, (now - slot.hopStart) / ms(340)) : 1;
         if (slot.particles.length > 0) {
-          const alive = stepParticles(slot.particles);
+          const alive = stepAll(slot.particles);
           if (!alive) slot.particles = [];
         }
         renderLowPolyPeana(slot.canvas, slot.id, angle + slot.phase, hopProgress, slot.particles);
       });
     }
-    if (appState.view === 'board') {
-      document.querySelectorAll('canvas.object-canvas').forEach((c, i) => {
-        if (c.offsetParent) renderLowPolyPeana(c, c.dataset.object, angle * 0.8 + i * 0.9, 1, null);
-      });
-    }
-    if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
+    if (view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
       const motion = boardPeanaMotion(peanaAnim, now, gameSpeed);
       if (!peanaStompImpacted && peanaAnim.kind === 'stomp' && now - peanaAnim.start >= ms(STOMP_IMPACT_MS)) {
         peanaStompImpacted = true;
         peanaParticles = createImpactParticles(160, 160, 1.8);
       }
-      // Mira hacia donde avanza (3/4) y gira suave al cambiar de sentido
-      const targetAngle = (appState.room.direction === -1 ? 1 : -1) * 0.97;
+      const targetAngle = peanaTargetAngle();
       if (boardPeanaAngle === null) boardPeanaAngle = targetAngle;
-      boardPeanaAngle += (targetAngle - boardPeanaAngle) * 0.12;
+      boardPeanaAngle += (targetAngle - boardPeanaAngle) * (1 - Math.pow(0.88, steps));
       if (peanaParticles.length > 0) {
-        const stillAlive = stepParticles(peanaParticles);
+        const stillAlive = stepAll(peanaParticles);
         if (!stillAlive) peanaParticles = [];
       }
       renderLowPolyPeana(boardPeanaCanvas, appState.room.animal || 'horse', boardPeanaAngle, motion, peanaParticles, BOARD_PEANA_VIEW);
@@ -543,8 +605,6 @@ function start3DLoop() {
       const cycle = (now % 1100) / 1100;
       renderLowPolyPeana(goPeana, appState.room.animal || 'horse', angle * 1.4, cycle < 0.5 ? cycle * 2 : 1, null);
     }
-    if (gameSpeed !== 1) syncAnimationRates();
-    rafId = requestAnimationFrame(loop);
   };
   rafId = requestAnimationFrame(loop);
 }
@@ -2590,6 +2650,7 @@ function applyKnightLandingVisuals(stepMsg = null) {
 function renderCurrentView() {
   if (appState.view === 'lobby') renderLobby();
   if (appState.view === 'board') renderBoard();
+  scheduleSpeedSync();
   reportToSim();
 }
 
@@ -3228,6 +3289,7 @@ function renderRollPreview() {
   if (!reachBorderEl || !reachBorderEl.isConnected) {
     reachBorderEl = document.createElement('div');
     reachBorderEl.className = 'reach-border';
+    reachBorderEl.innerHTML = '<i class="rb-t"></i><i class="rb-b"></i><i class="rb-l"></i><i class="rb-r"></i>';
     document.body.appendChild(reachBorderEl);
   }
   reachBorderEl.classList.toggle('reach-border-on', mine.length > 0);
@@ -3709,6 +3771,9 @@ function init() {
   bindSimBridge(resumed);
   startVersionWatch();
   setupInstallable({ isSim: Boolean(SIM_SLOT), getView: () => appState.view, sound });
+  // La red se descarga cuando el movil esta libre, para que Crear/Entrar no esperen
+  const idle = window.requestIdleCallback || ((fn) => realSetTimeout(fn, 1500));
+  idle(() => loadMqtt().catch(() => {}), { timeout: 4000 });
 }
 
 
