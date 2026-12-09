@@ -13,6 +13,30 @@ const TOPIC_PREFIX = 'el-caballero-game/v0/rooms';
 // Sirve para el simulador y las pruebas sin conexion a internet.
 const LOCAL_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('net') === 'local';
 
+// La libreria MQTT (~95 KB comprimida) se carga al hacer falta (crear o entrar en sala),
+// o en un momento libre tras abrir la app: no compite con el primer pintado.
+const MQTT_SRC = 'vendor/mqtt-5.10.1.min.js';
+let mqttLoading = null;
+export function loadMqtt() {
+  if (LOCAL_MODE || typeof document === 'undefined') return Promise.resolve();
+  if (typeof window.mqtt !== 'undefined') return Promise.resolve();
+  if (!mqttLoading) {
+    mqttLoading = new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = MQTT_SRC;
+      el.async = true;
+      el.onload = () => resolve();
+      el.onerror = () => {
+        el.remove();
+        mqttLoading = null;
+        reject(new Error('mqtt'));
+      };
+      document.head.appendChild(el);
+    });
+  }
+  return mqttLoading;
+}
+
 export class RoomNetwork {
   constructor() {
     this.client = null;
@@ -43,11 +67,6 @@ export class RoomNetwork {
       return;
     }
 
-    if (typeof window.mqtt === 'undefined') {
-      onStatus?.('error', 'No se pudo cargar la librería de red (revisa tu conexión)');
-      return;
-    }
-
     this.roomCode = roomCode.toUpperCase();
     this.clientId = clientId;
     this.isHost = isHost;
@@ -56,7 +75,20 @@ export class RoomNetwork {
     this.brokerIndex = 0;
     this._closing = false;
 
-    this._connectToBroker(0);
+    if (typeof window.mqtt !== 'undefined') {
+      this._connectToBroker(0);
+      return;
+    }
+    const attempt = (this._attempt = (this._attempt || 0) + 1);
+    onStatus?.('connecting', 'Cargando la red...');
+    loadMqtt().then(
+      () => {
+        if (!this._closing && this._attempt === attempt) this._connectToBroker(0);
+      },
+      () => {
+        if (!this._closing && this._attempt === attempt) onStatus?.('error', 'No se pudo cargar la librería de red (revisa tu conexión)');
+      }
+    );
   }
 
   _connectToBroker(index) {

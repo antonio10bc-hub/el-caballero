@@ -1,3 +1,13 @@
+/* Fuentes servidas desde la propia web (antes Google Fonts: dos dominios mas y CSS que bloqueaba el primer pintado) */
+@font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/fredoka-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/fredoka-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Fredoka'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/fredoka-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/nunito-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/nunito-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/nunito-latin-800-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 900; font-display: swap; src: url(fonts/nunito-latin-900-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Gochi Hand'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/gochi-hand-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -40,7 +50,6 @@ body {
   inset: 0;
   z-index: 2000;
   background: rgba(250, 242, 226, 0.95);
-  backdrop-filter: blur(4px);
   padding: 24px;
   align-items: center;
   justify-content: center;
@@ -1864,8 +1873,8 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 @keyframes knight-spotlight {
-  0%, 100% { box-shadow: 0 10px 0 #d4a56c, 0 0 0 0 rgba(255, 196, 60, 0.9); transform: scale(1); }
-  50% { box-shadow: 0 10px 0 #d4a56c, 0 0 0 10px rgba(255, 196, 60, 0); transform: scale(1.08); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
 }
 
 /* ==================== BOLSA, FICHA REVELADA Y CASILLAS ESPECIALES ==================== */
@@ -2089,40 +2098,6 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 /* ==================== OBJETOS VOXEL Y EXPLOSION DE BOMBA ==================== */
-.voxel-icon {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-.fly-tile .voxel-icon,
-.burst-icon .voxel-icon,
-.incoming-stack .voxel-icon,
-.target-tile .voxel-icon {
-  width: 82%;
-  height: 82%;
-  margin: 9%;
-}
-
-.target-tile .voxel-icon {
-  width: 38px;
-  height: 38px;
-  margin: 0;
-}
-
-.object-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.drawn-icon .object-canvas {
-  width: 150%;
-  height: 150%;
-  margin: -25% 0 -5%;
-}
-
 .tile-kind-object {
   background: transparent;
   box-shadow: none;
@@ -2132,12 +2107,6 @@ body.rotate-bypassed .rotate-overlay {
   width: 92%;
   height: 92%;
   top: 40%;
-}
-
-.tile-kind-object .object-canvas {
-  width: 130%;
-  height: 130%;
-  margin: -15%;
 }
 
 .boom-fx {
@@ -2550,20 +2519,27 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 @keyframes preview-bob { 0%, 100% { translate: -50% 0; } 50% { translate: -50% -3px; } }
 .reach-border {
   position: fixed; inset: 3px; z-index: 930; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; border-radius: 6px;
+  overflow: hidden; contain: strict;
   --d: #2a2420;
-  background:
-    linear-gradient(90deg, var(--d) 55%, transparent 0) repeat-x 0 0 / 34px 9px,
-    linear-gradient(90deg, var(--d) 55%, transparent 0) repeat-x 0 100% / 34px 9px,
-    linear-gradient(0deg, var(--d) 55%, transparent 0) repeat-y 0 0 / 9px 34px,
-    linear-gradient(0deg, var(--d) 55%, transparent 0) repeat-y 100% 0 / 9px 34px;
-  animation: reach-march 1.2s linear infinite;
 }
+/* Borde de trazos que avanza: cuatro tiras que se deslizan con transform (sin repintar la pantalla) */
+.reach-border > i { position: absolute; display: block; will-change: transform; }
+.reach-border .rb-t, .reach-border .rb-b { left: -34px; right: -34px; height: 9px; background: linear-gradient(90deg, var(--d) 55%, transparent 0) repeat-x 0 0 / 34px 9px; }
+.reach-border .rb-l, .reach-border .rb-r { top: -34px; bottom: -34px; width: 9px; background: linear-gradient(0deg, var(--d) 55%, transparent 0) repeat-y 0 0 / 9px 34px; }
+.reach-border .rb-t { top: 0; } .reach-border .rb-b { bottom: 0; }
+.reach-border .rb-l { left: 0; } .reach-border .rb-r { right: 0; }
+.reach-border-on > i { animation: 1.2s linear infinite; }
+.reach-border-on .rb-t { animation-name: rb-right; }
+.reach-border-on .rb-b { animation-name: rb-left; }
+.reach-border-on .rb-l { animation-name: rb-up; }
+.reach-border-on .rb-r { animation-name: rb-down; }
 .reach-border-on { opacity: 0.92; }
-.reach-border-chosen { opacity: 1; --d: #000; animation-duration: 0.5s; }
-@keyframes reach-march {
-  from { background-position: 0 0, 0 100%, 0 0, 100% 0; }
-  to { background-position: 34px 0, -34px 100%, 0 -34px, 100% 34px; }
-}
+.reach-border-chosen { opacity: 1; --d: #000; }
+.reach-border-chosen > i { animation-duration: 0.5s; }
+@keyframes rb-right { to { transform: translateX(34px); } }
+@keyframes rb-left { to { transform: translateX(-34px); } }
+@keyframes rb-up { to { transform: translateY(-34px); } }
+@keyframes rb-down { to { transform: translateY(34px); } }
 .view-board.is-over ~ .reach-border, .is-over .reach-border { display: none; }
 
 /* Contador de pasos */
@@ -2763,7 +2739,6 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
   display: grid; place-items: center;
   padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: rgba(40, 26, 14, 0.62);
-  backdrop-filter: blur(2px);
   animation: settings-fade 0.18s ease both;
 }
 .settings-overlay[hidden] { display: none; }
@@ -2803,9 +2778,8 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 /* Empezar partida: llamada a la accion suave */
 #btn-start-game:not([disabled]) { animation: start-cta 2.4s ease-in-out infinite; }
 @keyframes start-cta {
-  0%, 70%, 100% { scale: 1; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 0 rgba(255,196,70,0); }
-  80% { scale: 1.045; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 6px rgba(255,196,70,.35); }
-  90% { scale: 1; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 10px rgba(255,196,70,0); }
+  0%, 70%, 90%, 100% { scale: 1; }
+  80% { scale: 1.045; }
 }
 @media (prefers-reduced-motion: reduce) { #btn-start-game { animation: none !important; } }
 
@@ -3020,3 +2994,13 @@ body:has(.game-over:not([hidden])) .toast { visibility: hidden; }
 .react-menu-row button .reaction-icon { width: 30px; height: 30px; font-size: 26px; }
 .react-face .reaction-icon { width: 1em; height: 1em; }
 .react-bubble .reaction-icon { width: 30px; height: 30px; font-size: 26px; }
+
+/* Movimiento reducido: fuera todos los bucles decorativos infinitos (las animaciones de jugada se quedan) */
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone-svg, .peana-slot-leading .peana-vfx-aura, .peana-slot-leading .peana-vfx-rays,
+  .vd1, .vd2, .vd3, .vd4, .dice-idle .die3d, .place-edge-btn, .receive-burst-rays,
+  .knight-spotlight .tile-active, .bag-idle, .track-lane-arrows, .reach-dice-tile, .reach-border-on > i,
+  #btn-start-game:not([disabled]), .go-winner-me, .bag-hint-row .bag-info-btn, .place-ghost {
+    animation: none !important;
+  }
+}

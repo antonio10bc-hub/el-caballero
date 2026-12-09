@@ -23,7 +23,10 @@ export function getAnimalLabel(id) {
 let boxCounter = 0;
 const BOX_BOUNDS = new Map();
 const LOGICAL = 160;
-const MAX_DPR = 2;
+// Movil modesto (poca memoria o pocos nucleos): menos pixeles y sin suavizado de bordes en el 3D
+export const LOW_END =
+  (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || new URLSearchParams(location.search).has('lowend');
+const MAX_DPR = LOW_END ? 1.5 : 2;
 
 function makeBox(cx, cy, cz, sx, sy, sz, color) {
   const group = ++boxCounter;
@@ -497,6 +500,21 @@ function renderPeana2D(canvas, animalId, angle, hopProgress = 1, particles = nul
 
 // ==================== WEBGL ====================
 const GL_SIZE = 768;
+// El lienzo WebGL compartido mide lo justo para el dibujo mas grande reciente: copiar un lienzo
+// de 768px para pintar una peana de 150px costaba 4 veces mas en cada fotograma.
+function fitGLSize(st, target) {
+  st.maxRecent = Math.max(st.maxRecent, target);
+  if (++st.renders % 120 === 0) {
+    if (st.maxRecent * 1.5 < st.size) resizeGL(st, st.maxRecent);
+    st.maxRecent = target;
+  }
+  if (target > st.size) resizeGL(st, target);
+}
+function resizeGL(st, target) {
+  st.size = Math.min(GL_SIZE, Math.ceil(target / 64) * 64);
+  st.canvas.width = st.size;
+  st.canvas.height = st.size;
+}
 let glState = null; // null = sin probar, false = no disponible
 
 const VS = `
@@ -540,9 +558,9 @@ function initGL() {
   glState = false;
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = GL_SIZE;
-    canvas.height = GL_SIZE;
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
+    canvas.width = 64;
+    canvas.height = 64;
+    const gl = canvas.getContext('webgl', { antialias: !LOW_END, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
     if (!gl) return glState;
     const compile = (type, src) => {
       const sh = gl.createShader(type);
@@ -572,6 +590,9 @@ function initGL() {
       uRotY: gl.getUniformLocation(prog, 'uRotY'),
       uRotX: gl.getUniformLocation(prog, 'uRotX'),
       meshes: new Map(),
+      size: 64,
+      maxRecent: 0,
+      renders: 0,
     };
     gl.enableVertexAttribArray(glState.aPos);
     gl.enableVertexAttribArray(glState.aNormal);
@@ -665,6 +686,7 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
 
   // Modelo en WebGL sobre el lienzo compartido y copiado al canvas destino
   const gl = st.gl;
+  fitGLSize(st, target);
   const mesh = getMesh(st, animalId);
   gl.viewport(0, 0, target, target);
   gl.enable(gl.SCISSOR_TEST);
@@ -682,7 +704,7 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(st.canvas, 0, GL_SIZE - target, target, target, 0, 0, target, target);
+  ctx.drawImage(st.canvas, 0, st.size - target, target, target, 0, 0, target, target);
 
   if (particles && particles.length > 0) {
     ctx.setTransform(...viewTx);
@@ -729,51 +751,4 @@ export function stepParticles(particles) {
     if (pt.life > 0) alive = true;
   }
   return alive;
-}
-
-// Icono estatico (data URL recortado) de un objeto voxel para iconos pequenos
-const OBJECT_ICON_CACHE = new Map();
-export function getObjectIconDataUrl(objectId, angle = 0.65) {
-  if (OBJECT_ICON_CACHE.has(objectId)) return OBJECT_ICON_CACHE.get(objectId);
-  const c = document.createElement('canvas');
-  c.width = 320;
-  c.height = 320;
-  c.style.width = '320px';
-  c.dataset.noshadow = '1';
-  renderLowPolyPeana(c, objectId, angle, 1, null);
-  const ctx = c.getContext('2d');
-  const W = c.width;
-  const data = ctx.getImageData(0, 0, W, W).data;
-  let x0 = W, y0 = W, x1 = 0, y1 = 0;
-  for (let y = 0; y < W; y++) {
-    for (let x = 0; x < W; x++) {
-      if (data[(y * W + x) * 4 + 3] > 120) {
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-    }
-  }
-  let url = c.toDataURL();
-  if (x1 > x0 && y1 > y0) {
-    const size = Math.max(x1 - x0, y1 - y0) + 12;
-    const out = document.createElement('canvas');
-    out.width = size;
-    out.height = size;
-    out.getContext('2d').drawImage(
-      c,
-      (x0 + x1) / 2 - size / 2,
-      (y0 + y1) / 2 - size / 2,
-      size,
-      size,
-      0,
-      0,
-      size,
-      size
-    );
-    url = out.toDataURL();
-  }
-  OBJECT_ICON_CACHE.set(objectId, url);
-  return url;
 }
