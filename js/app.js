@@ -10,6 +10,7 @@ import {
   stepParticles,
 } from './lowpoly3d.js';
 import * as rules from './rules.js';
+import { watchForNewVersion } from './version.js';
 import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
 import {
   TILE_KINDS,
@@ -604,8 +605,30 @@ function setHomeError(msg) {
   }
 }
 
+// Version nueva desplegada: se recarga en cuanto no molesta (inicio o lobby).
+// Al recargar se vuelve solo a la misma sala, asi que nadie pierde su sitio.
+let newVersionPending = false;
+
+function reloadIfNewVersion() {
+  if (!newVersionPending || appState.view === 'board') return false;
+  saveSession();
+  if (appState.isHost && appState.room) saveRoomSnapshot();
+  window.location.reload();
+  return true;
+}
+
+function startVersionWatch() {
+  // En el simulador manda la mesa entera (sim.html recarga todos los moviles a la vez)
+  if (SIM_SLOT) return;
+  watchForNewVersion(() => {
+    newVersionPending = true;
+    if (!reloadIfNewVersion()) showToast('Hay una versión nueva: se cargará al terminar la partida');
+  });
+}
+
 function switchView(viewName) {
   appState.view = viewName;
+  if (viewName !== 'board' && reloadIfNewVersion()) return;
   isEditingMyName = false;
   closeSettingsMenu();
   Object.entries(els.views).forEach(([key, node]) => {
@@ -3610,6 +3633,7 @@ function init() {
   start3DLoop();
   const resumed = resumeSavedSession();
   bindSimBridge(resumed);
+  startVersionWatch();
 }
 
 init();
