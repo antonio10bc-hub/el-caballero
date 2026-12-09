@@ -357,6 +357,7 @@ const els = {
   drawnIcon: $('drawn-icon'),
   drawnName: $('drawn-name'),
   drawnDesc: $('drawn-desc'),
+  btnDrawnOk: $('btn-drawn-ok'),
   targetTile: $('target-tile'),
   cubeNumber: $('cube-number'),
   diceHint: $('dice-hint'),
@@ -1068,7 +1069,7 @@ function hostPresenceTick() {
   if (room.phase !== 'playing') return;
   // Turno de alguien desconectado: tras un margen se salta
   const cur = currentTurnPlayer();
-  const waitingOnTurnPlayer = ['waiting_draw', 'choosing_target', 'waiting_roll'].includes(room.turnState);
+  const waitingOnTurnPlayer = ['waiting_draw', 'drawing', 'choosing_target', 'waiting_roll'].includes(room.turnState);
   if (cur && cur.connected === false && waitingOnTurnPlayer && now - (cur.offSince || now) > SKIP_TURN_GRACE_MS) {
     stopTurnTimers();
     room.drawnTile = null;
@@ -1321,6 +1322,11 @@ function handleHostMessage(msg) {
 
     case 'DRAW_TILE': {
       hostHandleDrawTile(msg.from);
+      break;
+    }
+
+    case 'DRAWN_OK': {
+      hostHandleDrawnOk(msg.from);
       break;
     }
 
@@ -1759,7 +1765,6 @@ function reorderPlayer(index, delta) {
 // ==================== FLUJO DEL TURNO (host) ====================
 // 1) bolsa -> 2) ficha revelada -> 3) elegir destino (yo u otro) -> 4) el receptor la coloca
 // 5) dado de pasos -> 6) foco en el caballo -> 7) saltos -> 8) efecto de la casilla -> siguiente turno
-const DRAW_REVEAL_MS = 2600;
 const THROW_MS = 1300;
 const SELF_THROW_MS = 800;
 const ROLL_HOLD_MS = 2600;
@@ -1810,16 +1815,20 @@ function hostHandleDrawTile(requesterId) {
   handleTileDrawnEvent(msg);
   hostSync();
 
-  turnMoveTimer = setTimeout(() => {
-    if (appState.room.phase !== 'playing' || appState.room.turnState !== 'drawing') return;
-    if (getTargetCandidates().length > 0) {
-      appState.room.turnState = 'choosing_target';
-    } else {
-      appState.room.drawnTile = null;
-      appState.room.turnState = 'waiting_roll';
-    }
-    hostSync();
-  }, DRAW_REVEAL_MS);
+  // La ficha se queda a la vista hasta que el jugador toca "Continuar"
+}
+
+function hostHandleDrawnOk(requesterId) {
+  if (!appState.isHost || appState.room.phase !== 'playing' || appState.room.turnState !== 'drawing') return;
+  const player = currentTurnPlayer();
+  if (!player || player.id !== requesterId) return;
+  if (getTargetCandidates().length > 0) {
+    appState.room.turnState = 'choosing_target';
+  } else {
+    appState.room.drawnTile = null;
+    appState.room.turnState = 'waiting_roll';
+  }
+  hostSync();
 }
 
 function hostHandleSendTiles(requesterId, targetId) {
@@ -3245,6 +3254,9 @@ function renderTurnStage() {
       els.drawnName.textContent = k.label;
       els.drawnDesc.textContent = k.desc;
       els.drawnCard.className = `drawn-card drawn-${kind}`;
+      const mine = currentTurnPlayer()?.id === myClientId;
+      els.btnDrawnOk.hidden = !mine;
+      els.btnDrawnOk.disabled = false;
       els.bagHint.textContent = '';
     } else {
       els.bagHint.textContent = state === 'waiting_draw' ? 'Toca la bolsa para sacar una ficha' : '¡Sacando...!';
@@ -3454,6 +3466,14 @@ function bindEvents() {
     } else {
       network.sendToHost({ type: 'DRAW_TILE' });
     }
+  });
+
+  els.btnDrawnOk.addEventListener('click', () => {
+    if (els.btnDrawnOk.disabled) return;
+    sound.playClick();
+    els.btnDrawnOk.disabled = true;
+    if (appState.isHost) hostHandleDrawnOk(myClientId);
+    else network.sendToHost({ type: 'DRAWN_OK' });
   });
 
   els.diceTap.addEventListener('click', () => {

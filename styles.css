@@ -2903,3 +2903,11 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .install-share { width: 17px; height: 17px; vertical-align: -3px; color: #2f6fd6; }
 .install-actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .install-actions .btn[hidden] { display: none; }
+
+/* Ficha sacada: se queda hasta que el jugador pulsa Continuar; la descripcion en una sola fila */
+.drawn-card { position: absolute !important; top: 6px !important; translate: -50% 0 !important; width: auto !important; max-width: 94vw; min-width: min(300px, 90vw); max-height: calc(100% - 12px); padding: 12px 22px 14px !important; gap: 4px !important; }
+.drawn-card .drawn-icon { width: clamp(56px, 20vh, 84px); height: clamp(56px, 20vh, 84px); }
+.bag-stage:has(.drawn-card:not([hidden])) .bag-info-btn { display: none; }
+.drawn-card #drawn-desc { white-space: nowrap; font-size: clamp(0.78rem, 2.6vmin, 0.95rem); color: #5a3e28; }
+.drawn-card .drawn-ok { margin-top: 6px; min-width: 150px; padding: 8px 22px; }
+.drawn-card .drawn-ok[hidden] { display: none; }

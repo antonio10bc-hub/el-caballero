@@ -62,7 +62,7 @@ export async function autoplay(pages, { secs = 60, until = null } = {}) {
   while (Date.now() - t0 < secs * 1000) {
     for (const p of pages) {
       if (p.isClosed()) continue;
-      for (const sel of ['#bag-tap', '.target-btn', '#btn-place-right', '#dice-tap', '#btn-keep-watching']) {
+      for (const sel of ['#bag-tap', '#btn-drawn-ok', '.target-btn', '#btn-place-right', '#dice-tap', '#btn-keep-watching']) {
         const el = await p.$(`${sel}:visible:not([disabled])`).catch(() => null);
         if (el) {
           await el.evaluate((e) => e.click()).catch(() => {});
