@@ -1,6 +1,6 @@
 // Service worker de El Caballero: la app abre aunque no haya conexion.
 // Red primero (siempre la version nueva si hay internet); si falla, la copia guardada.
-const CACHE = 'ec-v1';
+const CACHE = 'ec-v2';
 const CORE = [
   './',
   'index.html',
@@ -17,6 +17,13 @@ const CORE = [
   'js/lowpoly3d.js',
   'js/network.js',
   'js/wakeLock.js',
+  'js/howto.js',
+  'js/gameOverView.js',
+  'js/peanaMotion.js',
+  'js/session.js',
+  'js/install.js',
+  'js/ui/icons.js',
+  'js/ui/colors.js',
 ];
 
 self.addEventListener('install', (e) => {

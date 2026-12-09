@@ -150,21 +150,8 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 /* ==================== CANVAS 3D LOW-POLY ==================== */
-.peana-canvas,
-.peana-canvas-sm,
 .peana-3d-canvas {
   display: block;
-}
-
-.peana-canvas {
-  width: 138px;
-  height: 138px;
-}
-
-.peana-canvas-sm {
-  width: 80px;
-  height: 80px;
-  flex-shrink: 0;
 }
 
 .peana-3d-canvas {
@@ -282,11 +269,6 @@ body.rotate-bypassed .rotate-overlay {
   box-shadow: 0 3px 0 #822218;
 }
 
-.btn-ready-done {
-  background: linear-gradient(180deg, #91cf86 0%, #63a65b 100%);
-  border-color: #467d3f;
-}
-
 .retro-chip-btn {
   display: inline-flex;
   align-items: center;
@@ -310,40 +292,6 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 /* ==================== SELECTOR DE ANIMALES ==================== */
-.animal-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 5px;
-  margin-top: 8px;
-}
-
-.animal-pills-left {
-  justify-content: flex-start;
-  margin-top: 4px;
-}
-
-.animal-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 4px;
-  border: 1.5px solid #d6b68c;
-  background: #fffaf0;
-  color: #6b4d35;
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.animal-pill-active {
-  background: linear-gradient(180deg, #ffe382 0%, #f5b93a 100%);
-  border-color: #c98616;
-  color: #3a200a;
-  box-shadow: 0 2px 0 #b57712;
-}
 
 .vote-count-badge {
   display: inline-flex;
@@ -415,7 +363,6 @@ body.rotate-bypassed .rotate-overlay {
   padding-bottom: 13px;
 }
 
-.field-label,
 .micro-label {
   display: block;
   font-size: 0.68rem;
@@ -537,13 +484,6 @@ body.rotate-bypassed .rotate-overlay {
   flex-shrink: 0;
 }
 
-.top-bar-left,
-.top-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
 .lobby-code-inline {
   display: inline-flex;
   align-items: baseline;
@@ -559,34 +499,6 @@ body.rotate-bypassed .rotate-overlay {
   font-size: 1.04rem;
   letter-spacing: 0.16em;
   color: #4a2d18;
-}
-
-.conn-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 5px;
-  background: #fffaf0;
-  border: 1.5px solid #d4b084;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #7c5f45;
-}
-
-.conn-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: #f2b434;
-}
-
-.conn-pill-ok .conn-dot {
-  background: #5ca856;
-}
-
-.conn-pill-err .conn-dot {
-  background: #dc5644;
 }
 
 .lobby-landscape-grid {
@@ -870,14 +782,6 @@ body.rotate-bypassed .rotate-overlay {
   50% { transform: translateY(-7px) rotate(90deg) scale(1.25); opacity: 1; }
 }
 
-.lobby-start-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 10px;
-  flex-shrink: 0;
-}
-
 .btn-start-hero {
   min-width: 280px;
   padding: 14px 32px;
@@ -1033,22 +937,6 @@ body.rotate-bypassed .rotate-overlay {
   display: flex;
   align-items: center;
   gap: 5px;
-}
-
-.status-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: #f3e6cf;
-  border: 1px solid #d4b48c;
-  color: #7c5f45;
-}
-
-.status-tag-ready {
-  background: #e3f4df;
-  border-color: #7bb872;
-  color: #2f632a;
 }
 
 .reorder-btn {
@@ -1348,8 +1236,6 @@ body.rotate-bypassed .rotate-overlay {
   max-width: 100%;
 }
 
-
-
 /* Casilla crema porcelana y melocotón galleta soleado */
 .tile-card {
   position: relative;
@@ -1457,11 +1343,6 @@ body.rotate-bypassed .rotate-overlay {
   font-size: 0.92rem;
 }
 
-.dice-btn-svg {
-  width: 19px;
-  height: 19px;
-}
-
 .turn-status-pill {
   padding: 7px 16px;
   font-size: 0.82rem;
@@ -1475,28 +1356,6 @@ body.rotate-bypassed .rotate-overlay {
 }
 
 /* ==================== PASTILLAS DE OPCIONES ==================== */
-.speed-pills {
-  display: flex;
-  gap: 4px;
-}
-
-.speed-pill {
-  border: 1.5px solid #d4b288;
-  background: #fffaf0;
-  color: #6b4d35;
-  font-family: inherit;
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 4px 7px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.speed-pill-active {
-  background: linear-gradient(180deg, #ffe382 0%, #f5b93a 100%);
-  color: #3a200a;
-  border-color: #c98616;
-}
 
 /* ==================== COLOR DE JUGADOR (pastel) ==================== */
 .player-colored {
@@ -1521,21 +1380,8 @@ body.rotate-bypassed .rotate-overlay {
   filter: brightness(0.98);
 }
 
-/* ==================== TEMA: JUGUETE DE MADERA ====================
-   Bloques gruesos de madera pintada con canto inferior marcado.
-   Titan One en titulos (solo tiene un peso), Nunito en texto. */
-.lobby-code-inline strong, .peana-vote-title, .player-seat-num, .radar-medallion, .retro-input-code, .rotate-title, .seat-badge-hero, .seat-badge-hex, .seat-role-title, .section-head h2, .settings-title, h1, h2, h3 { font-family: 'Titan One', system-ui, sans-serif; font-weight: 400; letter-spacing: 0.01em; font-variant: normal; text-transform: none; }
-.retro-panel, .retro-bar, .btn, .retro-chip-btn, .gear-btn, .retro-input, .player-row { border-radius: 16px; }
-
-  html, body { background: repeating-linear-gradient(90deg, #f3dcb8 0 60px, #efd4ad 60px 62px, #f5e0bf 62px 130px, #edd2a8 130px 132px); }
-  .retro-panel, .retro-bar { background: #fff4e0; border: none; box-shadow: 0 10px 0 #d49a5c, 0 10px 0 2px rgba(120,70,30,.25), 0 18px 24px rgba(120,70,30,.25); }
-  .btn, .retro-chip-btn, .gear-btn { border: none; border-radius: 14px; }
-  .btn-gold { background: #ffcf57; box-shadow: 0 7px 0 #d18f1f; }
-  .btn-olive { background: #7cc46e; box-shadow: 0 7px 0 #4e8a43; }
-  .btn-warm, .retro-chip-btn, .gear-btn { background: #fff7ea; box-shadow: 0 5px 0 #cf9b62; }
-  .tile-card { border: none; border-radius: 18px; }
-  .tile-sand { box-shadow: 0 10px 0 #d4a56c; } .tile-terracotta { box-shadow: 0 10px 0 #c47a45; }
-  
+/* Titulos: espaciado fijo (la letra la pone el tema de papel) */
+.lobby-code-inline strong, .peana-vote-title, .player-seat-num, .radar-medallion, .retro-input-code, .rotate-title, .seat-badge-hero, .seat-badge-hex, .seat-role-title, .section-head h2, .settings-title, h1, h2, h3 { letter-spacing: 0.01em; font-variant: normal; text-transform: none; }
 
 /* ==================== TURNO: AVISO, DADOS 3D Y ELEGIR JUGADOR ==================== */
 .tiles-stage-overlay .tiles-lane,
@@ -1562,10 +1408,6 @@ body.rotate-bypassed .rotate-overlay {
   display: flex;
   align-items: center;
   gap: 18px;
-}
-
-.turn-intro-pop {
-  animation: intro-pop 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
 
 @keyframes intro-pop {
@@ -1690,9 +1532,6 @@ body.rotate-bypassed .rotate-overlay {
   width: 58%;
   height: 58%;
 }
-
-.face-knight { color: #c2512f; }
-.face-tile { color: #6b8f3a; }
 
 .die3d-pips {
   grid-template-columns: repeat(3, 1fr);
@@ -2145,9 +1984,6 @@ body.rotate-bypassed .rotate-overlay {
   color: #7a5c42;
 }
 
-.drawn-bomb { box-shadow: 0 9px 0 #c86a5a, 0 0 0 4px #f49189, 0 18px 30px rgba(120, 70, 30, 0.28); }
-.drawn-reverse { box-shadow: 0 9px 0 #5c8bcf, 0 0 0 4px #a9c9f2, 0 18px 30px rgba(120, 70, 30, 0.28); }
-
 .target-tile {
   display: flex;
   align-items: center;
@@ -2217,7 +2053,6 @@ body.rotate-bypassed .rotate-overlay {
   0%, 100% { transform: rotate(0); }
   50% { transform: rotateY(180deg); box-shadow: 0 0 0 10px rgba(143, 184, 238, 0.6); }
 }
-
 
 /* Fichas en vuelo y estallido con icono */
 .fly-tile svg {
@@ -2816,8 +2651,6 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .howto-horse svg { width: 22px; height: 22px; color: #c2512f; }
 .howto-arcs { width: 92px; height: 20px; }
 .howto-tiles { display: flex; gap: 4px; }
-.howto-effects { display: flex; flex-direction: column; gap: 3px; }
-.howto-effects > span { display: flex; align-items: center; gap: 3px; font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.8rem; color: #c8281f; }
 .howto-win { font-size: 2.2rem; }
 .mini-tile { width: 20px; height: 20px; border-radius: 3px; background: #fff3d6; box-shadow: 0 0 0 2px #fff, 1px 2px 0 2px rgba(110, 80, 40, 0.2); display: inline-grid; place-items: center; flex: 0 0 auto; }
 .mini-tile-alt { background: #ffd6c4; }
@@ -2919,8 +2752,6 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 @keyframes fx-spring { 0% { transform: scaleY(1); } 30% { transform: scaleY(.82) translateY(6px); } 65% { transform: scaleY(1.12) translateY(-8px); } 100% { transform: none; } }
 .edge-flash-green { box-shadow: inset 0 0 0 12px #5cb85c, inset 0 0 100px 40px rgba(110, 200, 100, 0.7); }
 .bag-info-heal, .howto-heal { color: #3d8a39; }
-.howto-effects { display: grid !important; grid-template-columns: auto auto; column-gap: 10px; row-gap: 2px; }
-.howto-effects > span { font-size: 0.72rem !important; }
 .tile-kind-shield { outline: 3px solid #9cc9f0; outline-offset: -3px; }
 .tile-kind-heal { outline: 3px solid #98d694; outline-offset: -3px; }
 .tile-kind-ice { outline: 3px solid #a6dcf2; outline-offset: -3px; }

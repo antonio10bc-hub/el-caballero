@@ -11,6 +11,13 @@ import {
 } from './lowpoly3d.js';
 import * as rules from './rules.js';
 import { watchForNewVersion } from './version.js';
+import { writeSession, writeRoomSnapshot, clearSavedSession, readSavedSession } from './session.js';
+import { setupInstallable } from './install.js';
+import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js';
+import { renderGameSummary } from './gameOverView.js';
+import { STOMP_IMPACT_MS, boardPeanaMotion } from './peanaMotion.js';
+import { DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
+import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
 import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
 import {
   TILE_KINDS,
@@ -32,46 +39,11 @@ const FALLBACK_NAMES = ['Caballero', 'Escudero', 'Heraldo', 'Alquimista', 'Bardo
 // Dado de pasos del caballo
 const LEAD_TIME_MS = 135;
 
-const DIE_PIP_MAP = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
-};
 
-const SHIELD_SVG = `
-  <svg viewBox="0 0 24 24" class="shield-svg heart-svg" aria-hidden="true">
-    <path d="M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z" fill="#ef6b6b" stroke="#4a2c1a" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M6.5 6.2 C 5.4 6.6 4.8 7.6 4.9 8.8" fill="none" stroke="#ffd2cc" stroke-width="1.8" stroke-linecap="round"/>
-  </svg>
-`;
 
-const CROWN_SVG = `
-  <svg viewBox="0 0 24 24" class="host-crown-svg" fill="currentColor" aria-hidden="true">
-    <polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/>
-  </svg>
-`;
 
-const EDIT_PENCIL_SVG = `
-  <svg viewBox="0 0 24 24" class="edit-pencil-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
-    <path d="M16.5 3.5l4 4L8 20H4v-4L16.5 3.5z"/>
-  </svg>
-`;
 
-const DIE_ANIMAL_SVG = `
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <polygon points="4,20 20,20 18,16 6,16"/>
-    <polygon points="7,16 8,8 5,8 7,4 14,3 17,6 16,16"/>
-  </svg>
-`;
 
-const DIE_TILE_SVG = `
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M4 4h4v3h2V4h4v3h2V4h4v6l-2 2v8H6v-8l-2-2V4z"/>
-  </svg>
-`;
 
 // ==================== SIMULADOR (sim.html) ====================
 // Cada movil del simulador es un iframe con ?sim=N: identidad, nombre y sonido propios
@@ -298,57 +270,9 @@ let peanaParticles = [];
 let peanaAnim = { kind: 'hop', start: 0 };
 let peanaStompImpacted = true;
 let boardPeanaAngle = null;
-const STOMP_IMPACT_MS = 950;
-const STOMP_TOTAL_MS = 1300;
-const BOARD_HOP_MS = 460;
 // El lienzo de la peana del tablero se agranda x1.6 por CSS (desde abajo) para que los saltos no se corten
 const BOARD_PEANA_VIEW = { zoom: 1 / 1.6, shiftY: 1 / 1.6 - 1 };
 
-const lerp = (a, b, k) => a + (b - a) * k;
-function boardPeanaMotion(now) {
-  const t = now - peanaAnim.start;
-  if (peanaAnim.kind === 'stomp' && t < ms(STOMP_TOTAL_MS)) {
-    const p = t * gameSpeed;
-    if (p < 120) {
-      // Coge impulso
-      const s = Math.sin((p / 120) * Math.PI * 0.5);
-      return { offsetY: 0, scaleX: 1 + 0.14 * s, scaleY: 1 - 0.18 * s };
-    }
-    if (p < 380) {
-      // Sube rapido
-      const k = (p - 120) / 260;
-      const e = 1 - Math.pow(1 - k, 3);
-      return { offsetY: e * 0.95, scaleX: lerp(0.84, 0.96, k), scaleY: lerp(1.24, 1.06, k) };
-    }
-    if (p < 800) {
-      // Se queda un momento en el aire
-      const k = (p - 380) / 420;
-      return { offsetY: 0.95 + Math.sin(k * Math.PI) * 0.05, scaleX: lerp(0.96, 1, k), scaleY: lerp(1.06, 1, k) };
-    }
-    if (p < STOMP_IMPACT_MS) {
-      // Cae de golpe
-      const k = (p - 800) / (STOMP_IMPACT_MS - 800);
-      return { offsetY: 0.95 * (1 - k * k), scaleX: lerp(1, 0.86, k), scaleY: lerp(1, 1.3, k) };
-    }
-    // Aplastamiento con rebote
-    const k = (p - STOMP_IMPACT_MS) / (STOMP_TOTAL_MS - STOMP_IMPACT_MS);
-    const s = Math.cos(k * Math.PI * 2.5) * Math.pow(1 - k, 1.5) * 0.34;
-    return { offsetY: 0, scaleX: 1 + s * 0.8, scaleY: 1 - s };
-  }
-  if (peanaAnim.kind === 'hop' && t < ms(BOARD_HOP_MS)) {
-    const p = t * gameSpeed / BOARD_HOP_MS;
-    if (p < 0.6) {
-      const k = p / 0.6;
-      return { offsetY: (1 - k * k) * 0.78, scaleX: lerp(0.84, 1, k), scaleY: lerp(1.2, 1, k) };
-    }
-    const k = (p - 0.6) / 0.4;
-    const s = Math.sin(k * Math.PI) * (1 - k * 0.3) * 0.2;
-    return { offsetY: 0, scaleX: 1 + s, scaleY: 1 - s };
-  }
-  // Quieta, respirando
-  const b = Math.sin(now * 0.004) * 0.022;
-  return { offsetY: 0, scaleX: 1 - b * 0.5, scaleY: 1 + b };
-}
 
 function startPeanaStomp() {
   peanaAnim = { kind: 'stomp', start: performance.now() };
@@ -591,7 +515,7 @@ function start3DLoop() {
       });
     }
     if (appState.view === 'board' && boardPeanaCanvas && boardPeanaCanvas.isConnected) {
-      const motion = boardPeanaMotion(now);
+      const motion = boardPeanaMotion(peanaAnim, now, gameSpeed);
       if (!peanaStompImpacted && peanaAnim.kind === 'stomp' && now - peanaAnim.start >= ms(STOMP_IMPACT_MS)) {
         peanaStompImpacted = true;
         peanaParticles = createImpactParticles(160, 160, 1.8);
@@ -758,12 +682,6 @@ let diceAnimating = false;
 let diceResultText = '';
 let diceSpin = 0;
 
-function pipsHtml(value) {
-  const pips = DIE_PIP_MAP[value] || DIE_PIP_MAP[1];
-  let html = '';
-  for (let i = 0; i < 9; i++) html += `<span class="${pips.includes(i) ? 'pip' : ''}"></span>`;
-  return html;
-}
 
 function buildDiceFaces() {
   const mode = roomSettings().dice;
@@ -865,46 +783,9 @@ function resolvePlayerName() {
 }
 
 // Colores clasicos en pastel: cada jugador de la mesa recibe uno libre al entrar
-const PLAYER_COLORS = [
-  { id: 'red', label: 'Rojo', light: '#fde6e3', bg: '#f49189', border: '#d2665c', text: '#5a1f1a' },
-  { id: 'blue', label: 'Azul', light: '#e3eefc', bg: '#8fb8ee', border: '#5c8bcf', text: '#17345c' },
-  { id: 'green', label: 'Verde', light: '#e5f6e3', bg: '#98d694', border: '#66ad61', text: '#1f4a1d' },
-  { id: 'yellow', label: 'Amarillo', light: '#fef6d9', bg: '#f8d872', border: '#d3ac36', text: '#4f3b06' },
-  { id: 'purple', label: 'Morado', light: '#f0e8fa', bg: '#bea0e6', border: '#8f6fc4', text: '#36205a' },
-  { id: 'orange', label: 'Naranja', light: '#feebdc', bg: '#f8ae76', border: '#d97f42', text: '#56280a' },
-  { id: 'pink', label: 'Rosa', light: '#fdebf4', bg: '#f2a5cc', border: '#d0729f', text: '#5a1a3c' },
-  { id: 'teal', label: 'Turquesa', light: '#e2f5f3', bg: '#86d3cd', border: '#4ea69f', text: '#11423f' },
-];
 
-function pickFreePlayerColor(players) {
-  const used = new Set(players.map((p) => p.color));
-  const free = PLAYER_COLORS.find((c) => !used.has(c.id));
-  return (free || PLAYER_COLORS[players.length % PLAYER_COLORS.length]).id;
-}
 
-function ensurePlayerColors(players) {
-  let changed = false;
-  players.forEach((p, i) => {
-    if (!p.color) {
-      p.color = pickFreePlayerColor(players.slice(0, i).concat(players.slice(i + 1)).filter((o) => o.color));
-      changed = true;
-    }
-  });
-  return changed;
-}
 
-function applyPlayerColor(el, colorId) {
-  const c = PLAYER_COLORS.find((x) => x.id === colorId);
-  if (!c) {
-    el.classList.remove('player-colored');
-    return;
-  }
-  el.classList.add('player-colored');
-  el.style.setProperty('--pc-bg', c.bg);
-  el.style.setProperty('--pc-border', c.border);
-  el.style.setProperty('--pc-text', c.text);
-  el.title = c.label;
-}
 
 function makePlayerRecord(id, name, isHost, seatIdx, color = PLAYER_COLORS[0].id) {
   return {
@@ -1111,9 +992,6 @@ const SKIP_TURN_GRACE_MS = 6000;
 const HOST_SILENCE_MS = 10000;
 const HOST_DROPPED_GRACE_MS = 6000;
 const MIGRATION_STEP_MS = 2500;
-// En el simulador los moviles son iframes de la misma pestana y comparten sessionStorage: cada uno usa sus claves
-const SESSION_KEY = SIM_SLOT ? `ec_session_sim${SIM_SLOT}` : 'ec_session';
-const SNAPSHOT_KEY = SIM_SLOT ? `ec_room_snapshot_sim${SIM_SLOT}` : 'ec_room_snapshot';
 
 const lastSeen = new Map();
 let lastHostMsgAt = 0;
@@ -1312,45 +1190,23 @@ function recoverTurnState() {
   }
 }
 
-function saveSession() {
-  try {
-    sessionStorage.setItem(
-      SESSION_KEY,
-      JSON.stringify({ code: appState.roomCode, isHost: appState.isHost, name: appState.myName, v: URL_PARAMS.get('v') || '' })
-    );
-  } catch (_) {
-    // Sin almacenamiento: no se podra volver al recargar
-  }
-}
 
-function clearSavedSession() {
-  try {
-    sessionStorage.removeItem(SESSION_KEY);
-    sessionStorage.removeItem(SNAPSHOT_KEY);
-  } catch (_) {
-    // Ignorar
-  }
-}
 
-function saveRoomSnapshot() {
-  try {
-    sessionStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ code: appState.roomCode, room: appState.room }));
-  } catch (_) {
-    // Ignorar
-  }
-}
 
 // Al recargar: vuelve a la misma sala. El antiguo anfitrion escucha primero por si otro
 // ya ha tomado el relevo; si nadie contesta, recupera la sala desde su copia.
+function saveSession() {
+  writeSession({ code: appState.roomCode, isHost: appState.isHost, name: appState.myName, v: URL_PARAMS.get('v') || '' });
+}
+
+function saveRoomSnapshot() {
+  writeRoomSnapshot(appState.roomCode, appState.room);
+}
+
 function resumeSavedSession() {
-  let ses = null;
-  let snap = null;
-  try {
-    ses = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-    snap = JSON.parse(sessionStorage.getItem(SNAPSHOT_KEY) || 'null');
-  } catch (_) {
-    return false;
-  }
+  const saved = readSavedSession();
+  if (!saved) return false;
+  const { ses, snap } = saved;
   if (!ses || !ses.code || ses.v !== (URL_PARAMS.get('v') || '')) return false;
   const snapshot = snap && snap.code === ses.code ? snap.room : null;
   const asHost = Boolean(ses.isHost && snapshot);
@@ -2928,200 +2784,22 @@ function stopConfetti() {
 
 // Resumen: puesto, fichas lanzadas, vidas quitadas y eliminaciones de cada jugador
 // ==================== AYUDA VISUAL: COMO SE JUEGA, BOLSA Y ANILLO DEL LOBBY ====================
-const HEART_MINI = (lost = false) =>
-  `<svg viewBox="0 0 24 24" class="mini-heart${lost ? ' mini-heart-lost' : ''}"><path d="M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z"/></svg>`;
 
-function miniBadge(n, colorId) {
-  const c = PLAYER_COLORS.find((x) => x.id === colorId) || PLAYER_COLORS[0];
-  return `<span class="elim-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${n}</span>`;
-}
 
-function miniDie(n) {
-  return `<span class="mini-die">${pipsHtml(n)}</span>`;
-}
 
-function miniTile(extra = '', cls = '') {
-  return `<span class="mini-tile ${cls}">${extra}</span>`;
-}
 
-function buildHowTo() {
-  if (els.howtoGrid.dataset.built) return;
-  els.howtoGrid.dataset.built = '1';
-  const bagSvg = els.bagTap.querySelector('svg').outerHTML;
-  const ring = `<svg viewBox="0 0 100 70" class="howto-ring">
-      <ellipse cx="50" cy="35" rx="30" ry="21" fill="#f1dcb6"/>
-      <ellipse cx="50" cy="35" rx="40" ry="29" fill="none" stroke="#d98e16" stroke-width="2" stroke-dasharray="4 4"/>
-      <path d="M86 26 l4 6 l-7 1" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-linecap="round"/>
-      ${[[50, 6], [90, 35], [50, 64], [10, 35]]
-        .map(([x, y], i) => `<rect x="${x - 10}" y="${y - 6}" width="20" height="12" rx="3" fill="${PLAYER_COLORS[i].bg}" stroke="#3d2b1f" stroke-width="1.6"/>`)
-        .join('')}
-    </svg>`;
-  const step = (n, art, text) =>
-    `<div class="howto-step"><span class="howto-num">${n}</span><div class="howto-art">${art}</div><p>${text}</p></div>`;
-  const dice = maxDieValue() > 3 ? `${miniDie(1)}${miniDie(3)}${miniDie(6)}` : `${miniDie(1)}${miniDie(2)}${miniDie(3)}`;
-  const hop = `<span class="howto-hop"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><svg viewBox="0 0 90 20" class="howto-arcs"><path d="M8 18 Q22 0 36 18 M36 18 Q50 0 64 18 M64 18 Q76 4 86 14" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span class="howto-tiles">${miniTile()}${miniTile('', 'mini-tile-alt')}${miniTile()}</span></span>`;
-  const special = (kind, effect, text) => {
-    const k = TILE_KINDS[kind];
-    const icon = kind === 'bomb' ? tileKindIcon('bomb') : k.svg;
-    return `<div class="howto-special"><span class="mini-tile howto-special-tile">${icon}</span><div class="howto-special-txt"><b>${k.label}</b><span class="howto-special-fx">${effect}</span><p>${text}</p></div></div>`;
-  };
-  HOWTO_PAGES = [
-    {
-      title: 'Cómo se juega',
-      html: `<div class="howto-grid">
-        ${step(1, ring, 'Poned los móviles en círculo')}
-        ${step(2, `<span class="howto-bag">${bagSvg}</span>`, 'En tu turno, saca una ficha')}
-        ${step(3, `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`, 'Dásela a otro… o quédatela')}
-        ${step(4, `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, 'Se coloca a un lado de su fila')}
-      </div>`,
-    },
-    {
-      title: 'El caballo',
-      html: `<div class="howto-grid">
-        ${step(5, dice, `Tira el dado: de 1 a ${maxDieValue()}`)}
-        ${step(6, hop, 'El caballo salta de móvil en móvil')}
-        ${step(7, `${miniTile()}<b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Si cae en una ficha tuya, pierdes 1 vida')}
-        ${step(8, `<span class="howto-win">🏆</span>${HEART_MINI()}`, 'El último con vidas gana')}
-      </div>`,
-    },
-    {
-      title: 'Fichas especiales',
-      html: `<div class="howto-specials">
-        ${special('bomb', `<b class="howto-dmg">−2</b>${HEART_MINI()}${HEART_MINI()}`, 'Pierdes 2 vidas.')}
-        ${special('reverse', `<b class="howto-rev">⇄</b>${HEART_MINI(true)}`, 'El caballo da la vuelta. Nadie pierde vida.')}
-        ${special('shield', `<b class="howto-rev">0</b>${HEART_MINI(true)}`, 'Para un golpe y se rompe.')}
-        ${special('heal', `<b class="howto-heal">+1</b>${HEART_MINI()}`, 'Ganas 1 vida en vez de perderla.')}
-        ${special('ice', `<b class="howto-rev">+1 ➜</b>`, 'Resbala y avanza 1 casilla más.')}
-        ${special('spring', `<b class="howto-rev">➜ siguiente</b>`, 'Salta a la primera casilla del jugador siguiente.')}
-      </div>`,
-    },
-  ];
-  els.howtoGrid.innerHTML = HOWTO_PAGES.map((pg, i) => `<div class="howto-page" data-page="${i}">${pg.html}</div>`).join('');
-  els.howtoDots.innerHTML = HOWTO_PAGES.map((_, i) => `<button type="button" class="howto-dot" data-page="${i}" aria-label="Página ${i + 1}"></button>`).join('');
-}
 
-let HOWTO_PAGES = [];
-let howtoPage = 0;
-function showHowToPage(i) {
-  howtoPage = Math.max(0, Math.min(HOWTO_PAGES.length - 1, i));
-  els.howtoGrid.querySelectorAll('.howto-page').forEach((el) => {
-    el.hidden = Number(el.dataset.page) !== howtoPage;
-  });
-  els.howtoDots.querySelectorAll('.howto-dot').forEach((el) => {
-    el.classList.toggle('is-on', Number(el.dataset.page) === howtoPage);
-  });
-  els.howtoTitle.textContent = HOWTO_PAGES[howtoPage].title;
-  els.btnHowtoPrev.disabled = howtoPage === 0;
-  const last = howtoPage === HOWTO_PAGES.length - 1;
-  els.btnHowtoNext.textContent = last ? '¡A jugar!' : 'Siguiente ›';
-}
 
 function openHowTo() {
-  buildHowTo();
+  buildHowTo(els, { maxDieValue: maxDieValue(), tileKindIcon });
   closeSettingsMenu();
-  showHowToPage(0);
+  showHowToPage(els, 0);
   els.howto.hidden = false;
 }
 
-// Ayuda de la bolsa: cada ficha, su efecto, lo comun que es y su maximo en la mesa
-function renderBagInfo() {
-  const onBoard = countTileKindsOnBoard();
-  const totalW = Object.values(TILE_KINDS).reduce((a, k) => a + k.weight, 0);
-  const effect = {
-    normal: `<b>−1</b>${HEART_MINI()}`,
-    bomb: `<b>−2</b>${HEART_MINI()}${HEART_MINI()}`,
-    reverse: `<b class="bag-info-rev">⇄</b>${HEART_MINI(true)}`,
-    shield: `<b class="bag-info-rev">0</b>${HEART_MINI(true)}`,
-    heal: `<b class="bag-info-heal">+1</b>${HEART_MINI()}`,
-    ice: `<b class="bag-info-rev">+1 ➜</b>`,
-    spring: `<b class="bag-info-rev">➜ #</b>`,
-  };
-  els.bagInfo.innerHTML =
-    `<div class="bag-info-head"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><span class="howto-arrow">➜</span>${miniTile()}<span class="howto-arrow">=</span></div>` +
-    Object.entries(TILE_KINDS)
-      .map(([id, k]) => {
-        const dots = Math.max(1, Math.round((k.weight / totalW) * 5));
-        const limit = k.max ? `<span class="bag-info-max">${onBoard[id] || 0}/${k.max}</span>` : '<span class="bag-info-max">∞</span>';
-        return `<div class="bag-info-row"><span class="bag-info-icon">${tileKindIcon(id)}</span><span class="bag-info-name">${k.label}</span><span class="bag-info-fx">${effect[id] || ''}</span><span class="bag-info-odds" title="Probabilidad">${'●'.repeat(dots)}${'○'.repeat(5 - dots)}</span>${limit}</div>`;
-      })
-      .join('');
-}
 
-// Anillo de la mesa en el lobby: el orden de la lista es el orden real del circulo
-function renderGameSummary(room) {
-  const order = [room.winnerId, ...[...(room.outOrder || [])].reverse()];
-  room.players.forEach((p) => {
-    if (!order.includes(p.id) && !p.spectator) order.push(p.id);
-  });
-  const rows = order
-    .map((id) => room.players.find((p) => p.id === id))
-    .filter(Boolean)
-    .map((p, rank) => {
-      const st = room.stats?.[p.id] || { sent: 0, dmg: 0, kills: 0 };
-      const c = getPlayerColor(p);
-      return `<tr class="${p.id === myClientId ? 'go-me' : ''}">
-        <td class="go-rank">${rank === 0 ? '🏆' : rank + 1}</td>
-        <td><span class="elim-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${room.players.indexOf(p) + 1}</span></td>
-        <td class="go-name">${p.name}</td>
-        <td>${st.sent}</td><td>${st.dmg}</td><td>${st.kills}</td></tr>`;
-    })
-    .join('');
-  els.goSummary.hidden = false;
-  els.gameOver.querySelector('.game-over-card').classList.add('has-summary');
-  renderPodium(room, order);
-  renderHighlights(room);
-  els.goSummary.innerHTML = `<table>
-    <thead><tr><th></th><th></th><th></th>
-      <th title="Fichas lanzadas a otros">${TILE_KINDS.normal.svg}</th>
-      <th title="Vidas quitadas">${SHIELD_SVG}</th>
-      <th title="Jugadores eliminados">✕</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
-}
 
-// Podio: 2o, 1o y 3o; la peana de la partida baila encima del ganador
-function renderPodium(room, order) {
-  const top = order.slice(0, 3).map((id) => room.players.find((p) => p.id === id)).filter(Boolean);
-  const key = top.map((p) => p.id).join(',');
-  if (els.goPodium.dataset.key === key) return;
-  els.goPodium.dataset.key = key;
-  const slot = (p, place) => {
-    if (!p) return '';
-    const c = getPlayerColor(p);
-    return `<div class="go-step go-step-${place}" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text};--pc-light:${c.light}">
-      ${place === 1 ? '<canvas id="go-peana" class="go-peana" width="160" height="160"></canvas>' : ''}
-      <div class="go-step-name">${p.name}</div>
-      <div class="go-step-block"><span>${place === 1 ? '🏆' : place}</span></div>
-    </div>`;
-  };
-  els.goPodium.innerHTML = `${slot(top[1], 2)}${slot(top[0], 1)}${slot(top[2], 3)}`;
-  els.goPodium.hidden = false;
-}
 
-function renderHighlights(room) {
-  const best = (field) => {
-    let who = null;
-    let val = 0;
-    room.players.forEach((p) => {
-      const v = room.stats?.[p.id]?.[field] || 0;
-      if (v > val) {
-        val = v;
-        who = p;
-      }
-    });
-    return who ? { who, val } : null;
-  };
-  const turns = Math.max(1, (room.turnNo || 0) - (room.startTurnNo || room.turnNo || 0) + 1);
-  const secs = room.startedAt ? Math.round(((room.endedAt || Date.now()) - room.startedAt) / 1000) : 0;
-  const items = [`<span class="go-hl"><b>${turns}</b> turnos · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span>`];
-  const dmg = best('dmg');
-  if (dmg) items.push(`<span class="go-hl">${HEART_MINI()} Más daño: <b>${dmg.who.name}</b> (${dmg.val})</span>`);
-  const bombs = best('bombs');
-  if (bombs) items.push(`<span class="go-hl">${tileKindIcon('bomb')} Más bombas: <b>${bombs.who.name}</b> (${bombs.val})</span>`);
-  const sent = best('sent');
-  if (sent && !bombs) items.push(`<span class="go-hl">${TILE_KINDS.normal.svg} Más fichas lanzadas: <b>${sent.who.name}</b> (${sent.val})</span>`);
-  els.goHighlights.innerHTML = items.join('');
-  els.goHighlights.hidden = false;
-}
 
 function renderGameOver() {
   const room = appState.room;
@@ -3181,7 +2859,7 @@ function renderGameOver() {
   els.btnPlayAgain.hidden = false;
   els.gameOverWait.hidden = true;
   els.btnKeepWatching.hidden = true;
-  renderGameSummary(room);
+  renderGameSummary(els, room, { myClientId, tileKindIcon });
   // Confeti solo para quien gana
   if (iWon && !confettiTimer) {
     confettiTimer = setInterval(spawnConfetti, 180);
@@ -3478,9 +3156,6 @@ let shownIntroTurnNo = null;
 let introUntil = 0;
 let introTimer = null;
 
-function getPlayerColor(player) {
-  return PLAYER_COLORS.find((c) => c.id === player?.color) || PLAYER_COLORS[0];
-}
 
 function renderTurnStage() {
   const room = appState.room;
@@ -3680,32 +3355,11 @@ function bindEvents() {
   els.howto.addEventListener('click', (e) => {
     if (e.target === els.howto) els.howto.hidden = true;
   });
-  els.btnHowtoPrev.addEventListener('click', () => {
-    sound.playClick();
-    showHowToPage(howtoPage - 1);
-  });
-  els.btnHowtoNext.addEventListener('click', () => {
-    sound.playClick();
-    if (howtoPage >= HOWTO_PAGES.length - 1) els.howto.hidden = true;
-    else showHowToPage(howtoPage + 1);
-  });
-  els.howtoDots.addEventListener('click', (e) => {
-    const d = e.target.closest('[data-page]');
-    if (d) showHowToPage(Number(d.dataset.page));
-  });
-  // Deslizar para cambiar de pagina
-  let howtoTouchX = null;
-  els.howtoGrid.addEventListener('touchstart', (e) => { howtoTouchX = e.touches[0].clientX; }, { passive: true });
-  els.howtoGrid.addEventListener('touchend', (e) => {
-    if (howtoTouchX === null) return;
-    const dx = e.changedTouches[0].clientX - howtoTouchX;
-    howtoTouchX = null;
-    if (Math.abs(dx) > 40) showHowToPage(howtoPage + (dx < 0 ? 1 : -1));
-  }, { passive: true });
+  bindHowTo(els, sound);
   els.btnBagInfo.addEventListener('click', (e) => {
     e.stopPropagation();
     sound.playClick();
-    if (els.bagInfo.hidden) renderBagInfo();
+    if (els.bagInfo.hidden) renderBagInfo(els, { onBoard: countTileKindsOnBoard(), tileKindIcon });
     els.bagInfo.hidden = !els.bagInfo.hidden;
   });
   document.addEventListener('click', (e) => {
@@ -3864,55 +3518,8 @@ function init() {
   const resumed = resumeSavedSession();
   bindSimBridge(resumed);
   startVersionWatch();
-  setupInstallable();
+  setupInstallable({ isSim: Boolean(SIM_SLOT), getView: () => appState.view, sound });
 }
 
-// ==================== APP INSTALABLE ====================
-// Service worker (abre sin conexion) y, la primera vez, aviso para instalar la app
-const INSTALL_ASKED_KEY = 'ec_install_asked';
-let deferredInstall = null;
-function setupInstallable() {
-  if (SIM_SLOT) return;
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (standalone || localStorage.getItem(INSTALL_ASKED_KEY)) return;
-  const prompt = $('install-prompt');
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const show = (ios) => {
-    if (localStorage.getItem(INSTALL_ASKED_KEY) || appState.view !== 'home') return;
-    localStorage.setItem(INSTALL_ASKED_KEY, '1');
-    $('install-ios').hidden = !ios;
-    $('btn-install-yes').hidden = ios;
-    $('btn-install-no').textContent = ios ? 'Entendido' : 'Ahora no';
-    prompt.hidden = false;
-  };
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstall = e;
-    realSetTimeout(() => show(false), 1200);
-  });
-  if (isIOS) realSetTimeout(() => show(true), 1500);
-  $('btn-install-yes').addEventListener('click', async () => {
-    sound.playClick();
-    prompt.hidden = true;
-    if (!deferredInstall) return;
-    deferredInstall.prompt();
-    try {
-      await deferredInstall.userChoice;
-    } catch (_) {
-      // Ignorar
-    }
-    deferredInstall = null;
-  });
-  $('btn-install-no').addEventListener('click', () => {
-    sound.playClick();
-    prompt.hidden = true;
-  });
-  prompt.addEventListener('click', (e) => {
-    if (e.target === prompt) prompt.hidden = true;
-  });
-}
 
 init();

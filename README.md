@@ -64,6 +64,13 @@ Las reglas puras del juego (carril, fichas, muelle, dado, turnos, bolsa y votos)
 npm test
 ```
 
+Tests de partida completa (varios móviles en un navegador con `?net=local`): necesitan Playwright.
+
+```bash
+npm i --no-save playwright && npx playwright install chromium
+npm run test:e2e
+```
+
 ## Subir a Vercel
 
 Es una web 100% estática sin paso de build:
@@ -80,5 +87,11 @@ Es una web 100% estática sin paso de build:
 - `js/lowpoly3d.js`: peanas y objetos voxel low poly.
 - `js/audio.js`: síntesis de sonidos con Web Audio API y vibración.
 - `js/wakeLock.js`: mantiene las pantallas encendidas en la mesa.
-- `tests/`: tests de `js/rules.js`.
+- `js/peanaMotion.js`: movimiento de la peana en la partida (quieta, salto al avanzar y pisotón).
+- `js/howto.js`: "Cómo se juega" (3 páginas) y la ayuda de la bolsa.
+- `js/gameOverView.js`: pantalla final con podio y destacados.
+- `js/session.js`: sesión guardada para volver a la sala al recargar.
+- `js/install.js` y `sw.js`: app instalable, abre sin conexión y avisa de instalar la primera vez.
+- `js/ui/icons.js` y `js/ui/colors.js`: iconos SVG y colores de jugador.
+- `tests/`: tests de `js/rules.js` (`npm test`) y tests de partida con el simulador en `tests/e2e/` (`npm run test:e2e`).
 - `sim.html` y `tools/sim_server.py`: simulador de mesa.

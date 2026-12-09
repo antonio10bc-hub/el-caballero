@@ -1,0 +1,60 @@
+// Iconos SVG y mini dibujos (dados, fichas, corazones) que comparten las pantallas
+
+export const DIE_PIP_MAP = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+export const SHIELD_SVG = `
+  <svg viewBox="0 0 24 24" class="shield-svg heart-svg" aria-hidden="true">
+    <path d="M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z" fill="#ef6b6b" stroke="#4a2c1a" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M6.5 6.2 C 5.4 6.6 4.8 7.6 4.9 8.8" fill="none" stroke="#ffd2cc" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>
+`;
+
+export const CROWN_SVG = `
+  <svg viewBox="0 0 24 24" class="host-crown-svg" fill="currentColor" aria-hidden="true">
+    <polygon points="3,18 5,7 10,12 12,5 14,12 19,7 21,18"/>
+  </svg>
+`;
+
+export const EDIT_PENCIL_SVG = `
+  <svg viewBox="0 0 24 24" class="edit-pencil-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+    <path d="M16.5 3.5l4 4L8 20H4v-4L16.5 3.5z"/>
+  </svg>
+`;
+
+export const DIE_ANIMAL_SVG = `
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <polygon points="4,20 20,20 18,16 6,16"/>
+    <polygon points="7,16 8,8 5,8 7,4 14,3 17,6 16,16"/>
+  </svg>
+`;
+
+export const DIE_TILE_SVG = `
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M4 4h4v3h2V4h4v3h2V4h4v6l-2 2v8H6v-8l-2-2V4z"/>
+  </svg>
+`;
+
+export const HEART_MINI = (lost = false) =>
+  `<svg viewBox="0 0 24 24" class="mini-heart${lost ? ' mini-heart-lost' : ''}"><path d="M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z"/></svg>`;
+
+export function pipsHtml(value) {
+  const pips = DIE_PIP_MAP[value] || DIE_PIP_MAP[1];
+  let html = '';
+  for (let i = 0; i < 9; i++) html += `<span class="${pips.includes(i) ? 'pip' : ''}"></span>`;
+  return html;
+}
+
+export function miniDie(n) {
+  return `<span class="mini-die">${pipsHtml(n)}</span>`;
+}
+
+export function miniTile(extra = '', cls = '') {
+  return `<span class="mini-tile ${cls}">${extra}</span>`;
+}
