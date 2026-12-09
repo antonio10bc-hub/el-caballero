@@ -3261,8 +3261,10 @@ function renderTurnStage() {
       els.btnDrawnOk.hidden = !mine;
       els.btnDrawnOk.disabled = false;
       els.bagHint.textContent = '';
+      els.btnBagInfo.hidden = true;
     } else {
       els.bagHint.textContent = state === 'waiting_draw' ? 'Toca la bolsa para sacar una ficha' : '¡Sacando...!';
+      els.btnBagInfo.hidden = state !== 'waiting_draw';
     }
     return;
   }

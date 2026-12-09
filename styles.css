@@ -2914,3 +2914,11 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 
 /* Sin nada en la barra de abajo: el escenario ocupa todo el hueco bajo la barra de arriba */
 .dock-collapsed .turn-dock { display: none; }
+
+/* Boton de ayuda de la bolsa: a la derecha del texto, algo elevado y mas visible */
+.bag-hint-row { position: relative; display: inline-block; }
+.bag-hint-row .bag-info-btn { position: absolute; left: 100%; top: -12px; right: auto; margin-left: 8px; width: 30px; height: 30px; font-size: 1rem; background: #ffcf6e; color: #3d2b1f; opacity: 1; box-shadow: 0 0 0 3px #fffdf7, 2px 3px 0 3px rgba(90, 60, 30, 0.25); animation: bag-info-nudge 3.2s ease-in-out infinite; }
+.bag-hint-row .bag-info-btn[hidden] { display: none; }
+@keyframes bag-info-nudge { 0%, 85%, 100% { transform: scale(1); } 92% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .bag-hint-row .bag-info-btn { animation: none; } }
+.bag-hint-row .bag-info { top: auto; bottom: calc(100% + 2px); right: -44px; gap: 3px; padding: 6px 10px; }
