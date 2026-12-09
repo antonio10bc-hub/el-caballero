@@ -146,62 +146,6 @@
             </svg>
           </button>
 
-          <div id="settings-menu" class="retro-panel settings-popover" hidden>
-            <div class="settings-title">Ajustes</div>
-
-            <button id="btn-sound-toggle" class="settings-item">
-              <span class="settings-item-left">
-                <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
-                <span>Sonido y efectos</span>
-              </span>
-              <span id="sound-status-badge" class="settings-badge settings-badge-on">ON</span>
-            </button>
-
-            <button id="btn-vibration-toggle" class="settings-item" type="button">
-              <span class="settings-item-left">
-                <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/></svg>
-                <span>Vibración</span>
-              </span>
-              <span id="vibration-status-badge" class="settings-badge settings-badge-on">ON</span>
-            </button>
-
-            <button id="btn-howto-settings" class="settings-item" type="button">
-              <span class="settings-item-left">
-                <span class="howto-q">?</span>
-                <span>Cómo se juega</span>
-              </span>
-            </button>
-
-            <div class="settings-speed-block">
-              <span class="micro-label">Velocidad de juego</span>
-              <div class="speed-pills" id="game-speed-pills" role="group" aria-label="Velocidad de juego">
-                <button class="speed-pill speed-pill-active" data-speed="1" type="button">x1</button>
-                <button class="speed-pill" data-speed="3" type="button">x3</button>
-              </div>
-            </div>
-
-            <div class="settings-animal-block">
-              <span class="micro-label">Animal de la peana</span>
-              <div id="settings-animal-pills" class="animal-pills animal-pills-left"></div>
-            </div>
-
-            <div id="lobby-exit-block">
-              <button id="btn-back-lobby" class="settings-item settings-item-danger">
-                <span class="settings-item-left">
-                  <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span id="btn-back-lobby-label">Volver al lobby</span>
-                </span>
-              </button>
-
-              <div id="lobby-confirm-box" class="confirm-box" hidden>
-                <p id="lobby-confirm-text">¿Seguro que quieres volver al lobby?</p>
-                <div class="confirm-actions">
-                  <button id="btn-confirm-cancel" class="retro-chip-btn">Cancelar</button>
-                  <button id="btn-confirm-yes" class="btn btn-crimson btn-xs">Sí, salir</button>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -306,6 +250,48 @@
       </div>
 
     </section>
+  </div>
+
+  <!-- Ajustes: ventana casi a pantalla completa con el fondo oscurecido -->
+  <div id="settings-menu" class="settings-overlay" hidden>
+    <div class="retro-panel settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-head">
+        <h2 id="settings-title" class="settings-title">Ajustes</h2>
+        <button id="btn-settings-close" class="retro-chip-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="settings-toggles">
+        <button id="btn-sound-toggle" class="settings-item">
+              <span class="settings-item-left">
+                <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                <span>Sonido y efectos</span>
+              </span>
+              <span id="sound-status-badge" class="settings-badge settings-badge-on">ON</span>
+            </button>
+        <button id="btn-vibration-toggle" class="settings-item" type="button">
+              <span class="settings-item-left">
+                <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/></svg>
+                <span>Vibración</span>
+              </span>
+              <span id="vibration-status-badge" class="settings-badge settings-badge-on">ON</span>
+            </button>
+      </div>
+      <div id="lobby-exit-block">
+              <button id="btn-back-lobby" class="settings-item settings-item-danger">
+                <span class="settings-item-left">
+                  <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span id="btn-back-lobby-label">Volver al lobby</span>
+                </span>
+              </button>
+
+              <div id="lobby-confirm-box" class="confirm-box" hidden>
+                <p id="lobby-confirm-text">¿Seguro que quieres volver al lobby?</p>
+                <div class="confirm-actions">
+                  <button id="btn-confirm-cancel" class="retro-chip-btn">Cancelar</button>
+                  <button id="btn-confirm-yes" class="btn btn-crimson btn-xs">Sí, salir</button>
+                </div>
+              </div>
+            </div>
+    </div>
   </div>
 
   <div id="howto" class="howto" hidden>

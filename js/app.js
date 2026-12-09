@@ -104,7 +104,6 @@ function applyGameSpeed(speed) {
     document.documentElement.dataset.speed = String(next);
     syncAnimationRates();
   }
-  renderSpeedPills();
 }
 
 function syncAnimationRates() {
@@ -127,12 +126,6 @@ function setGameSpeed(speed) {
   renderCurrentView();
 }
 
-function renderSpeedPills() {
-  if (!els.gameSpeedPills) return;
-  els.gameSpeedPills.querySelectorAll('[data-speed]').forEach((btn) => {
-    btn.classList.toggle('speed-pill-active', Number(btn.dataset.speed) === gameSpeed);
-  });
-}
 
 // ==================== IDENTIDAD Y UTILIDADES ====================
 function getOrCreateClientId() {
@@ -316,7 +309,7 @@ const els = {
   btnVibrationToggle: $('btn-vibration-toggle'),
   vibrationStatusBadge: $('vibration-status-badge'),
   lobbyOptions: $('lobby-options'),
-  settingsAnimalPills: $('settings-animal-pills'),
+  btnSettingsClose: $('btn-settings-close'),
   btnBackLobby: $('btn-back-lobby'),
   btnBackLobbyLabel: $('btn-back-lobby-label'),
   lobbyConfirmBox: $('lobby-confirm-box'),
@@ -367,9 +360,7 @@ const els = {
   howto: $('howto'),
   howtoGrid: $('howto-grid'),
   btnHowtoHome: $('btn-howto-home'),
-  btnHowtoSettings: $('btn-howto-settings'),
   btnHowtoClose: $('btn-howto-close'),
-  gameSpeedPills: $('game-speed-pills'),
 };
 
 // ==================== BUCLE 3D EN TIEMPO REAL ====================
@@ -571,17 +562,6 @@ function voteLobbyAnimal(animalId) {
     renderLobby();
   } else {
     network.sendToHost({ type: 'VOTE_ANIMAL', animal: animalId });
-  }
-}
-
-function selectBoardAnimal(animalId) {
-  if (appState.isHost) {
-    appState.room.animal = animalId;
-    broadcastState();
-    renderBoard();
-    showToast(`Peana cambiada a ${getAnimalLabel(animalId)}`);
-  } else {
-    network.sendToHost({ type: 'SET_ANIMAL', animal: animalId });
   }
 }
 
@@ -2992,7 +2972,6 @@ function renderBoard() {
   const track = buildTrack(players);
   const turnPlayer = players[appState.room.turnIndex] || null;
   const isMyTurn = Boolean(turnPlayer && turnPlayer.id === myClientId);
-  const currentAnimal = appState.room.animal || 'horse';
 
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   applyPlayerColor(els.boardSeatPill, me.color);
@@ -3010,8 +2989,6 @@ function renderBoard() {
     if (i >= currentLives && i < prevLives) svg.classList.add('shield-breaking');
     els.boardLives.appendChild(svg);
   }
-
-  renderAnimalPills(els.settingsAnimalPills, currentAnimal, selectBoardAnimal);
 
   els.btnBackLobbyLabel.textContent = appState.isHost ? 'Volver al lobby' : 'Salir de la sala';
   els.lobbyConfirmText.textContent = appState.isHost
@@ -3465,10 +3442,6 @@ function bindEvents() {
     sound.playClick();
     openHowTo();
   });
-  els.btnHowtoSettings.addEventListener('click', () => {
-    sound.playClick();
-    openHowTo();
-  });
   els.btnHowtoClose.addEventListener('click', () => {
     sound.playClick();
     els.howto.hidden = true;
@@ -3500,6 +3473,13 @@ function bindEvents() {
 
   els.settingsMenu.addEventListener('click', (e) => {
     e.stopPropagation();
+    // Tocar el fondo oscuro cierra los ajustes
+    if (e.target === els.settingsMenu) closeSettingsMenu();
+  });
+
+  els.btnSettingsClose.addEventListener('click', () => {
+    sound.playClick();
+    closeSettingsMenu();
   });
 
   document.addEventListener('click', () => {
@@ -3597,13 +3577,6 @@ function bindEvents() {
     startNewRoundAsHost(false);
   });
 
-  els.gameSpeedPills.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-speed]');
-    if (!btn) return;
-    sound.unlock();
-    sound.playClick();
-    setGameSpeed(Number(btn.dataset.speed));
-  });
 
   window.addEventListener('resize', () => {
     updateTileSizing();
