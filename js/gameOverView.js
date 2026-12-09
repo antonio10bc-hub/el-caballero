@@ -1,5 +1,6 @@
 // Pantalla final: podio con la peana, destacados de la partida y tabla de puestos
 import { TILE_KINDS } from './rules.js';
+import { tileIconHtml } from './tileIcons.js';
 import { SHIELD_SVG, HEART_MINI } from './ui/icons.js';
 import { getPlayerColor } from './ui/colors.js';
 
@@ -29,7 +30,7 @@ export function renderGameSummary(els, room, ctx) {
   renderHighlights(els, room, ctx);
   els.goSummary.innerHTML = `<table>
     <thead><tr><th></th><th></th><th></th>
-      <th title="Fichas lanzadas a otros">${TILE_KINDS.normal.svg}</th>
+      <th title="Fichas lanzadas a otros">${tileIconHtml('normal')}</th>
       <th title="Vidas quitadas">${SHIELD_SVG}</th>
       <th title="Jugadores eliminados">✕</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
@@ -75,7 +76,7 @@ function renderHighlights(els, room, { tileKindIcon }) {
   const bombs = best('bombs');
   if (bombs) items.push(`<span class="go-hl">${tileKindIcon('bomb')} Más bombas: <b>${bombs.who.name}</b> (${bombs.val})</span>`);
   const sent = best('sent');
-  if (sent && !bombs) items.push(`<span class="go-hl">${TILE_KINDS.normal.svg} Más fichas lanzadas: <b>${sent.who.name}</b> (${sent.val})</span>`);
+  if (sent && !bombs) items.push(`<span class="go-hl">${tileIconHtml('normal')} Más fichas lanzadas: <b>${sent.who.name}</b> (${sent.val})</span>`);
   els.goHighlights.innerHTML = items.join('');
   els.goHighlights.hidden = false;
 }

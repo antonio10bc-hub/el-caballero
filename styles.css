@@ -2928,3 +2928,18 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .target-btn-colored .target-badge { background: rgba(255, 255, 255, 0.6) !important; color: var(--pc-text) !important; box-shadow: inset 0 0 0 2px var(--pc-border) !important; border: none !important; }
 .target-btn-colored .target-name, .target-btn-me.target-btn-colored .target-name { color: var(--pc-text) !important; }
 .target-btn-colored .target-tiles { color: var(--pc-text) !important; opacity: 0.75; }
+
+/* ===== Iconos de ficha (assets/tiles/*.svg via js/tileIcons.js): mismas medidas en todos los sitios ===== */
+.tile-icon { display: block; object-fit: contain; pointer-events: none; user-select: none; }
+.drawn-icon .tile-icon { width: 70%; height: 70%; }
+.target-tile .tile-icon { width: 34px; height: 34px; }
+.tile-kind-icon .tile-icon { width: 78%; height: 78%; }
+.fly-tile .tile-icon { width: 70%; height: 70%; margin: 15%; }
+.burst-icon .tile-icon { width: 72%; height: 72%; }
+.incoming-stack .tile-icon { width: 30px; height: 30px; }
+.game-over-summary th .tile-icon { display: inline-block; width: 16px; height: 16px; vertical-align: middle; }
+.go-hl .tile-icon { width: 16px; height: 16px; }
+.mini-tile .tile-icon { width: 16px; height: 16px; }
+.bag-info-icon .tile-icon { width: 22px; height: 22px; }
+.howto-page .mini-tile .tile-icon { width: 26px; height: 26px; }
+.howto-page .howto-special-tile .tile-icon { width: 72%; height: 72%; }

@@ -1,5 +1,6 @@
 // Como se juega: tres paginas (la mesa, el caballo y las fichas especiales)
 import { TILE_KINDS } from './rules.js';
+import { tileIconHtml } from './tileIcons.js';
 import { DIE_ANIMAL_SVG, HEART_MINI, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, miniBadge } from './ui/colors.js';
 
@@ -24,7 +25,7 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
   const hop = `<span class="howto-hop"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><svg viewBox="0 0 90 20" class="howto-arcs"><path d="M8 18 Q22 0 36 18 M36 18 Q50 0 64 18 M64 18 Q76 4 86 14" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span class="howto-tiles">${miniTile()}${miniTile('', 'mini-tile-alt')}${miniTile()}</span></span>`;
   const special = (kind, effect, text) => {
     const k = TILE_KINDS[kind];
-    const icon = kind === 'bomb' ? tileKindIcon('bomb') : k.svg;
+    const icon = tileIconHtml(kind);
     return `<div class="howto-special"><span class="mini-tile howto-special-tile">${icon}</span><div class="howto-special-txt"><b>${k.label}</b><span class="howto-special-fx">${effect}</span><p>${text}</p></div></div>`;
   };
   HOWTO_PAGES = [

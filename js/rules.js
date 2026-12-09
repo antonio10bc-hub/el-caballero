@@ -7,23 +7,21 @@ export const MIN_TILES = 1;
 export const MAX_TILES = 12;
 
 // ==================== TIPOS DE CASILLA (bolsa) ====================
+// Los iconos de cada tipo NO estan aqui: son archivos en assets/tiles/<id>.svg (ver js/tileIcons.js)
 export const TILE_KINDS = {
   normal: {
     label: 'Casilla',
     article: 'la casilla',
     desc: 'Si el caballo cae aquí, su dueño pierde 1 vida.',
     weight: 50,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="#f1c28f" stroke="#c47a45" stroke-width="2"/></svg>',
   },
   bomb: {
     label: 'Bomba',
     article: 'la bomba',
     desc: 'Si el caballo cae aquí, su dueño pierde 2 vidas.',
-    object: 'obj:bomb',
     weight: 14,
     max: 3,
     special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#3d2a22"/><path d="M15.5 8.5l2.5-2.5" stroke="#3d2a22" stroke-width="2.6" stroke-linecap="round"/><circle cx="19.5" cy="4.5" r="2.2" fill="#f5a524"/><circle cx="8.6" cy="11.4" r="1.8" fill="#fff" opacity=".45"/></svg>',
   },
   reverse: {
     label: 'Cambio de sentido',
@@ -34,7 +32,6 @@ export const TILE_KINDS = {
     // Solo puede salir uno en toda la partida
     perGame: 1,
     special: true,
-    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#5c8bcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7M10 12.5L6.5 16 10 19.5"/></svg>',
   },
   shield: {
     label: 'Escudo',
@@ -43,7 +40,6 @@ export const TILE_KINDS = {
     weight: 8,
     max: 3,
     special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l7.4 3v5.4c0 5-3.3 8.4-7.4 10.1-4.1-1.7-7.4-5.1-7.4-10.1V5.8z" fill="#9cc9f0" stroke="#3f74b5" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v12.5" stroke="#3f74b5" stroke-width="1.6" opacity=".55"/><path d="M8.2 8.4c.9-.6 1.9-1 3-1.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>',
   },
   heal: {
     label: 'Curación',
@@ -52,7 +48,6 @@ export const TILE_KINDS = {
     weight: 6,
     max: 2,
     special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" fill="#7fd07a" stroke="#3d8a39" stroke-width="2" stroke-linejoin="round"/><path d="M10.6 5.4v4.2" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".8"/></svg>',
   },
   ice: {
     label: 'Hielo',
@@ -61,7 +56,6 @@ export const TILE_KINDS = {
     weight: 9,
     max: 3,
     special: true,
-    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="14" height="14" rx="3" fill="#d4f1fc" stroke="#4aa3d1" stroke-width="2"/><path d="M6.6 9.2l3-2M7 13.4l5.4-4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 15h5.5M18.8 12.6l2.4 2.4-2.4 2.4" fill="none" stroke="#2f7fae" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   },
   spring: {
     label: 'Muelle',
@@ -70,7 +64,6 @@ export const TILE_KINDS = {
     weight: 8,
     max: 3,
     special: true,
-    svg: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 20.5h14M5 3.5h14" stroke="#7a5c42" stroke-width="2.4" stroke-linecap="round"/><path d="M7 17.6l10-2.3-10-2.3 10-2.3-10-2.3 10-2.3" stroke="#d98e16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   },
 };
 

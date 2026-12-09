@@ -1,6 +1,6 @@
 // Service worker de El Caballero: la app abre aunque no haya conexion.
 // Red primero (siempre la version nueva si hay internet); si falla, la copia guardada.
-const CACHE = 'ec-v2';
+const CACHE = 'ec-v3';
 const CORE = [
   './',
   'index.html',
@@ -24,6 +24,14 @@ const CORE = [
   'js/install.js',
   'js/ui/icons.js',
   'js/ui/colors.js',
+  'js/tileIcons.js',
+  'assets/tiles/normal.svg',
+  'assets/tiles/bomb.svg',
+  'assets/tiles/reverse.svg',
+  'assets/tiles/shield.svg',
+  'assets/tiles/heal.svg',
+  'assets/tiles/ice.svg',
+  'assets/tiles/spring.svg',
 ];
 
 self.addEventListener('install', (e) => {

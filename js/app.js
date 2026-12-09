@@ -11,6 +11,7 @@ import {
 } from './lowpoly3d.js';
 import * as rules from './rules.js';
 import { watchForNewVersion } from './version.js';
+import { tileIconHtml } from './tileIcons.js';
 import { writeSession, writeRoomSnapshot, clearSavedSession, readSavedSession } from './session.js';
 import { setupInstallable } from './install.js';
 import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js';
@@ -215,18 +216,9 @@ function tileKind(id) {
   return TILE_KINDS[id] || TILE_KINDS.normal;
 }
 
-// Icono de una casilla: imagen voxel para objetos (bomba), SVG para el resto
+// Icono de una casilla: siempre sale de assets/tiles/ (js/tileIcons.js)
 function tileKindIcon(id) {
-  const k = tileKind(id);
-  if (k.object) return `<img class="voxel-icon" src="${getObjectIconDataUrl(k.object)}" alt="">`;
-  return k.svg;
-}
-
-// Objeto voxel girando (se dibuja en el bucle 3D)
-function tileKindLive(id) {
-  const k = tileKind(id);
-  if (k.object) return `<canvas class="object-canvas" data-object="${k.object}" width="160" height="160"></canvas>`;
-  return k.svg;
+  return tileIconHtml(TILE_KINDS[id] ? id : 'normal');
 }
 
 // ==================== ESTADO DE LA APP ====================
@@ -2973,8 +2965,8 @@ function renderBoard() {
     card.dataset.tileIndex = String(t);
     if (kind !== 'normal') {
       const icon = document.createElement('span');
-      icon.className = `tile-kind-icon${tileKind(kind).object ? ' tile-kind-object' : ''}`;
-      icon.innerHTML = tileKindLive(kind);
+      icon.className = 'tile-kind-icon';
+      icon.innerHTML = tileKindIcon(kind);
       icon.title = tileKind(kind).label;
       card.appendChild(icon);
     }
@@ -3252,7 +3244,7 @@ function renderTurnStage() {
       const k = tileKind(kind);
       if (els.drawnIcon.dataset.kind !== kind) {
         els.drawnIcon.dataset.kind = kind;
-        els.drawnIcon.innerHTML = tileKindLive(kind);
+        els.drawnIcon.innerHTML = tileKindIcon(kind);
       }
       els.drawnName.textContent = k.label;
       els.drawnDesc.textContent = k.desc;
