@@ -330,7 +330,7 @@
     renderWinOptions();
     $('sel-win').addEventListener('change', (e) => {
       if (e.target.value === '') return;
-      send(1, { type: 'debug-win', winnerIndex: Number(e.target.value) });
+      broadcast({ type: 'debug-win', winnerIndex: Number(e.target.value) });
       e.target.value = '';
     });
     $('sel-count').addEventListener('change', renderWinOptions);
