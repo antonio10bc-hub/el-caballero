@@ -23,6 +23,7 @@ Esta carpeta tiene **un icono por tipo de ficha**. El juego los usa en todas par
 - **Legible de 16 px a 120 px**: formas simples y reconocibles, el dibujo ocupando ~80% del cuadrado con algo de margen.
 - Cada icono debe distinguirse de los demás por **forma y color** a la vez.
 - Si prefieres PNG, cambia la extensión en `js/tileIconUrl()` (una línea) y usa 256×256 con fondo transparente.
+- **Después de cambiar los PNG**, ejecuta `python3 tools/optimize_images.py`: los deja a 256 colores (unas 8 veces menos peso, carga más rápido con datos móviles) sin que se note.
 
 ## Probar
 
