@@ -3013,3 +3013,10 @@ body:has(.game-over:not([hidden])) .toast { visibility: hidden; }
 .react-from { padding: 3px 14px; border-radius: 3px; background: var(--pc-bg); color: var(--pc-text); box-shadow: 0 0 0 3px var(--pc-border), 2px 4px 0 3px rgba(90,60,30,.2); font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.1rem; }
 @keyframes react-big { 0% { opacity: 0; transform: scale(.3) rotate(-12deg); } 14% { opacity: 1; transform: scale(1.08) rotate(4deg); } 22% { transform: scale(1) rotate(0); } 82% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.9) translateY(-20px); } }
 @media (prefers-reduced-motion: reduce) { .react-big, .react-bubble { animation: none; } }
+/* Caras de reaccion: imagen o emoji de reserva, siempre centradas en su caja */
+.reaction-icon { display: inline-grid; place-items: center; width: 1em; height: 1em; line-height: 1; }
+.reaction-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.react-menu-row button { display: grid; place-items: center; padding: 0; font-size: 1.7rem; font-family: system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.react-menu-row button .reaction-icon { width: 30px; height: 30px; font-size: 26px; }
+.react-face .reaction-icon { width: 1em; height: 1em; }
+.react-bubble .reaction-icon { width: 30px; height: 30px; font-size: 26px; }

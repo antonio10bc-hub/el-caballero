@@ -16,6 +16,7 @@ import { writeSession, writeRoomSnapshot, clearSavedSession, readSavedSession } 
 import { setupInstallable } from './install.js';
 import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js';
 import { renderGameSummary } from './gameOverView.js';
+import { REACTIONS, REACTION_IDS, reactionIconHtml } from './reactionIcons.js';
 import { STOMP_IMPACT_MS, boardPeanaMotion } from './peanaMotion.js';
 import { DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
@@ -1972,12 +1973,11 @@ function runKnightHopSequence(remainingSteps, totalSteps = remainingSteps) {
 
 // ==================== REACCIONES ENTRE JUGADORES ====================
 // Toca el numero de otro jugador en la barra de arriba y mandale una cara
-const REACTIONS = ['😂', '😠', '😭', '👏'];
 const lastReactAt = new Map();
 
 function hostHandleReact(fromId, toId, r) {
   const room = appState.room;
-  if (!room || !REACTIONS.includes(r)) return;
+  if (!room || !REACTION_IDS.includes(r)) return;
   const from = room.players.find((p) => p.id === fromId);
   const to = room.players.find((p) => p.id === toId);
   if (!from || !to || from.id === to.id) return;
@@ -1998,14 +1998,14 @@ function sendReaction(toId, r) {
 function handleReactionEvent(msg) {
   const room = appState.room;
   const from = room?.players.find((p) => p.id === msg.from);
-  if (!from || !REACTIONS.includes(msg.r)) return;
+  if (!from || !REACTION_IDS.includes(msg.r)) return;
   // Burbuja pequena sobre el numero de quien la recibe (la ve toda la mesa)
   const target = els.tableRadar.querySelector(`.radar-medallion[data-player-id="${CSS.escape(msg.to)}"]`);
   if (target) {
     const r = target.getBoundingClientRect();
     const bubble = document.createElement('span');
     bubble.className = 'react-bubble';
-    bubble.textContent = msg.r;
+    bubble.innerHTML = reactionIconHtml(msg.r);
     bubble.style.left = `${r.left + r.width / 2}px`;
     bubble.style.top = `${r.bottom}px`;
     document.body.appendChild(bubble);
@@ -2016,7 +2016,7 @@ function handleReactionEvent(msg) {
   const c = getPlayerColor(from);
   const big = document.createElement('div');
   big.className = 'react-big';
-  big.innerHTML = `<span class="react-face">${msg.r}</span><span class="react-from" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}"></span>`;
+  big.innerHTML = `<span class="react-face">${reactionIconHtml(msg.r)}</span><span class="react-from" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}"></span>`;
   big.querySelector('.react-from').textContent = from.name;
   document.body.appendChild(big);
   sound.playClick();
@@ -2046,10 +2046,11 @@ function openReactMenu(node) {
   title.textContent = `Para ${player.name}`;
   const row = document.createElement('div');
   row.className = 'react-menu-row';
-  REACTIONS.forEach((face) => {
+  REACTIONS.forEach(({ id: face, label }) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = face;
+    b.title = label;
+    b.innerHTML = reactionIconHtml(face);
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       sendReaction(toId, face);
