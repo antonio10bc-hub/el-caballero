@@ -2498,6 +2498,31 @@ function setSoundMuted(muted) {
   els.soundStatusBadge.className = `settings-badge ${muted ? 'settings-badge-off' : 'settings-badge-on'}`;
 }
 
+// Solo simulador: termina la partida al momento para ver la pantalla final
+function debugFinishGame(winnerIndex) {
+  const room = appState.room;
+  if (!room || room.phase !== 'playing') return;
+  clearTimeout(turnMoveTimer);
+  const players = room.players.filter((p) => !p.spectator);
+  const winner = players[Math.min(winnerIndex, players.length - 1)];
+  if (!winner) return;
+  room.stats = room.stats || {};
+  room.outOrder = [];
+  players.forEach((p) => {
+    const st = (room.stats[p.id] = room.stats[p.id] || { sent: 0, dmg: 0, kills: 0, bombs: 0 });
+    if (!st.sent) Object.assign(st, { sent: 1 + Math.floor(Math.random() * 5), dmg: Math.floor(Math.random() * 4), kills: Math.floor(Math.random() * 2), bombs: Math.floor(Math.random() * 2) });
+    if (p.id !== winner.id) {
+      p.lives = 0;
+      p.out = true;
+      room.outOrder.push(p.id);
+    }
+  });
+  room.turnState = 'finished';
+  room.endedAt = Date.now();
+  room.winnerId = winner.id;
+  hostSync();
+}
+
 function bindSimBridge(resumed = false) {
   if (!SIM_SLOT) return;
   // Gancho para pruebas automaticas del simulador
@@ -2509,6 +2534,7 @@ function bindSimBridge(resumed = false) {
     if (msg.type === 'start' && appState.isHost && appState.room?.phase === 'lobby') startGameFromLobby();
     if (msg.type === 'speed' && appState.room) setGameSpeed(msg.speed);
     if (msg.type === 'mute') setSoundMuted(Boolean(msg.muted));
+    if (msg.type === 'debug-win' && appState.isHost) debugFinishGame(msg.winnerIndex || 0);
   });
   realSetTimeout(() => {
     if (resumed) return reportToSim();

@@ -83,6 +83,12 @@
 
     <button class="btn primary" id="btn-start">Empezar partida</button>
     <button class="btn" id="btn-restart">Nueva sala</button>
+    <div class="group">
+      <span class="label">Debug</span>
+      <select id="sel-win" title="Termina la partida en curso y la gana el móvil elegido">
+        <option value="">Ganar partida…</option>
+      </select>
+    </div>
 
     <span class="status" id="status">Preparando…</span>
   </header>
@@ -316,6 +322,18 @@
     $('chk-reload').addEventListener('change', (e) => { state.reload = e.target.checked; savePrefs(); });
     $('btn-start').addEventListener('click', () => send(1, { type: 'start' }));
     $('btn-restart').addEventListener('click', restart);
+    // Debug: termina la partida en curso y la gana el móvil elegido
+    function renderWinOptions() {
+      $('sel-win').innerHTML = '<option value="">Ganar partida…</option>' +
+        Array.from({ length: state.count }, (_, i) => `<option value="${i}">Gana móvil ${i + 1}</option>`).join('');
+    }
+    renderWinOptions();
+    $('sel-win').addEventListener('change', (e) => {
+      if (e.target.value === '') return;
+      send(1, { type: 'debug-win', winnerIndex: Number(e.target.value) });
+      e.target.value = '';
+    });
+    $('sel-count').addEventListener('change', renderWinOptions);
     window.addEventListener('resize', layout);
 
     $('sel-count').value = String(state.count);

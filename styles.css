@@ -2908,7 +2908,8 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .go-highlights[hidden] { display: none; }
 .go-hl { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 9px; border-radius: 3px; background: #fbf3e2; box-shadow: 1px 2px 0 rgba(90,60,30,.15);
   font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.85rem; color: #4a2d18; white-space: nowrap; }
-.go-hl svg, .go-hl img, 
+.go-hl svg, .go-hl img, .go-hl .tile-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+
 @media (prefers-reduced-motion: reduce) { .go-winner-me { animation: none; } }
 
 /* ===== Aviso de instalar ===== */
@@ -2985,3 +2986,13 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .go-v2 .go-winner { margin-bottom: 14px; }
 .go-v2 .go-winner-peana { width: clamp(92px, 27vh, 124px); margin: -6px 0; }
 body:has(.game-over:not([hidden])) .toast { visibility: hidden; }
+
+/* Pantalla final: ganador más arriba y hasta 4 filas visibles; con más jugadores la lista hace scroll */
+.go-v2 .go-head { gap: 0; }
+.go-v2 .go-body { flex: 1 1 auto; }
+.go-v2 .go-rank-col { gap: 6px; min-height: 0; }
+.go-v2 .go-winner { margin: 12px 9px 10px; padding-top: 4px; padding-bottom: 4px; }
+.go-v2 .game-over-summary { flex: 1 1 auto; min-height: 0; max-height: calc(4 * 34px + 3 * 5px + 4px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 4px 2px; margin: 0 5px 0 7px; }
+.go-row { min-height: 34px; padding: 3px 12px; }
+.go-row.go-me { background: #ffe7a3; box-shadow: none; }
+.go-v2 .go-side { justify-content: center; }
