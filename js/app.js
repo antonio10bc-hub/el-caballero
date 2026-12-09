@@ -3205,6 +3205,9 @@ function renderTurnStage() {
   const active = mode !== 'none';
   els.turnStage.hidden = !active;
   els.tilesStage.classList.toggle('tiles-stage-overlay', active);
+  // Con la bolsa, el dado o el selector a la vista y la barra de abajo vacia, se centra en todo el hueco bajo la barra de arriba
+  const dockEmpty = els.turnStatusPill.hidden && els.btnNewRound.hidden;
+  els.views.board.classList.toggle('dock-collapsed', active && dockEmpty);
   if (overlayWasActive && !active) {
     els.tilesStage.classList.remove('tiles-return');
     void els.tilesStage.offsetWidth;
