@@ -1,6 +1,6 @@
 // Service worker de El Caballero: la app abre aunque no haya conexion.
 // Red primero (siempre la version nueva si hay internet); si falla, la copia guardada.
-const CACHE = 'ec-v8';
+const CACHE = 'ec-v9';
 const CORE = [
   './',
   'index.html',
@@ -9,6 +9,7 @@ const CORE = [
   'favicon.png',
   'apple-touch-icon.png',
   'icon-512.png',
+  'icon-maskable-512.png',
   'js/app.js',
   'js/rules.js',
   'js/effects.js',

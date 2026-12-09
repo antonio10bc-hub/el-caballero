@@ -21,12 +21,12 @@ function horseParts(base=true,mane=RED){return[
 function horse(tx,ty,s=1,o={}){const p=horseParts(o.base!==false,o.mane);const fl=o.flip?`translate(200,0) scale(-1,1)`:'';
  return`<g transform="translate(${tx},${ty}) scale(${s}) ${o.rot?`rotate(${o.rot} 100 110)`:''} ${fl}">
  <g stroke="${o.out||'#2b160d'}" stroke-width="${16/s*s}" stroke-linejoin="round">${p}</g><g>${p}</g></g>`}
-function frame(id,bg,inner,o={}){return`<svg viewBox="0 0 512 512"><defs><clipPath id="c${id}"><rect width="512" height="512" rx="112"/></clipPath>
+function frame(id,bg,inner,o={}){return`<svg viewBox="0 0 512 512"><defs><clipPath id="c${id}"><rect width="512" height="512" rx="${o.sq?0:112}"/></clipPath>
 <radialGradient id="g${id}" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></radialGradient>
 <linearGradient id="gl${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 <g clip-path="url(#c${id})"><rect width="512" height="512" fill="url(#g${id})"/>${o.rays?rays(o.rays):''}${inner}
 <path d="M0 0H512V150Q256 230 0 150Z" fill="url(#gl${id})" opacity="${o.gloss??.6}"/></g>
-<rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="6"/></svg>`}
+${o.sq?'':'<rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="6"/>'}</svg>`}
 function rays(c,cx=256,cy=230){let s='';for(let i=0;i<16;i++)s+=`<polygon points="${cx},${cy} ${cx+800*Math.cos(i*Math.PI/8)},${cy+800*Math.sin(i*Math.PI/8)} ${cx+800*Math.cos((i+.5)*Math.PI/8)},${cy+800*Math.sin((i+.5)*Math.PI/8)}" fill="${c}"/>`;return s}
 const spark=(x,y,r=18,c='#fff')=>`<path d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z" fill="${c}"/>`;
 const heart=(x,y,s=1,c='#ff3b5c')=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M0 18C-30-14-58 12-40 36L0 72L40 36C58 12 30-14 0 18Z" fill="${c}" stroke="#2b160d" stroke-width="9" stroke-linejoin="round"/><ellipse cx="-22" cy="16" rx="9" ry="6" fill="#fff" opacity=".7"/></g>`;
@@ -37,6 +37,7 @@ const die=(x,y,s,r)=>{const p=(a,b)=>`<circle cx="${x+s*a}" cy="${y+s*b}" r="${s
 const crown=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M0 60L-6 0L30 30L55-8L80 30L116 0L110 60Z" fill="#ffc93a" stroke="#2b160d" stroke-width="9" stroke-linejoin="round"/><rect x="-2" y="56" width="114" height="22" rx="6" fill="#f0a521" stroke="#2b160d" stroke-width="9"/><circle cx="55" cy="38" r="9" fill="#e8483a"/><circle cx="-6" cy="0" r="8" fill="#fff4b0"/><circle cx="55" cy="-8" r="8" fill="#fff4b0"/><circle cx="116" cy="0" r="8" fill="#fff4b0"/></g>`;
 const bomb=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s})"><path d="M28-40Q50-70 80-60" stroke="#8a5a2b" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="0" cy="0" r="58" fill="#2e2a38" stroke="#14111a" stroke-width="9"/><rect x="14" y="-62" width="32" height="26" rx="6" fill="#55506a" stroke="#14111a" stroke-width="8" transform="rotate(35 30 -49)"/><ellipse cx="-20" cy="-22" rx="16" ry="10" fill="#fff" opacity=".35" transform="rotate(-35 -20 -22)"/>${spark(82,-62,26,'#ffe14a')}${spark(82,-62,12,'#fff')}</g>`;
 
+window.icon10=(m={})=>frame(10+(m.id||''),['#ff7a45','#e8483a'],`<circle cx="256" cy="268" r="196" fill="#fff" opacity=".18"/>`+(m.mask?horse(102,92,1.45,{out:'#7a1d14'}):horse(58,70,2.0,{out:'#7a1d14'})),{gloss:.3,sq:m.sq});
 const C=[
 ['Clásico épico',()=>frame(1,['#ffcf4a','#f08a1c'],shadow(256,440,150)+horse(78,92,1.85)+spark(420,110,26)+spark(90,140,16)+spark(440,330,14),{rays:'#fff3'})],
 ['Salto entre móviles',()=>frame(2,['#7fe0ff','#2f7de0'],phone(22,300,130,200,-12)+phone(360,300,130,200,12,'#ffd86b')+`<path d="M110 300Q256 20 400 290" stroke="#fff" stroke-width="10" stroke-dasharray="4 22" stroke-linecap="round" fill="none" opacity=".9"/>`+horse(130,70,1.25,{base:false,rot:-12})+spark(80,90,20)+spark(440,120,14))],
@@ -47,7 +48,7 @@ const C=[
 ['Vidas',()=>frame(7,['#ff9ccf','#d2357e'],shadow(250,440,140)+horse(90,100,1.6)+heart(410,140,1.05)+heart(415,280,.8)+heart(90,110,.7)+spark(60,330,16),{rays:'#fff2'})],
 ['Escudo de clan',()=>frame(8,['#3a4fa8','#141c45'],`<path d="M256 34L452 96V250Q452 400 256 482Q60 400 60 250V96Z" fill="#ffc93a" stroke="#2b160d" stroke-width="12" stroke-linejoin="round"/><path d="M256 70L418 122V250Q418 374 256 444Q94 374 94 250V122Z" fill="#e8483a"/><path d="M256 70L418 122V250H94V122Z" fill="#ff6b5a"/>`+horse(128,110,1.25)+spark(440,60,18)+spark(70,440,14),{gloss:.4})],
 ['Bolsa de fichas',()=>frame(9,['#ffe27a','#f5a623'],img('tiles/bomb.png',20,40,150,-18)+img('tiles/shield.png',350,30,140,16)+img('tiles/heal.png',380,200,120,22)+img('tiles/ice.png',10,220,110,-24)+img('tiles/spring.png',300,140,95,8)+img('bag.png',120,190,320)+horse(150,40,1.0,{base:false}),{rays:'#fff4'})],
-['Icono limpio',()=>frame(10,['#ff7a45','#e8483a'],`<circle cx="256" cy="268" r="196" fill="#fff" opacity=".18"/>`+horse(58,70,2.0,{out:'#7a1d14'}),{gloss:.3})],
+['Icono limpio',()=>icon10()],
 ];
 const g=document.getElementById('grid');C.forEach(([n,f],i)=>{g.insertAdjacentHTML('beforeend',`<figure id="f${i+1}">${f()}<figcaption>${i+1}. ${n}</figcaption></figure>`)});
 </script></body></html>
