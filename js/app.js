@@ -750,20 +750,27 @@ function updateTileSizing() {
   if (count === 0) return;
 
   const stageRect = els.tilesStage.getBoundingClientRect();
-  const sideReserve = els.btnPlaceLeft.hidden ? 60 : 250;
-  const availWidth = Math.max(160, stageRect.width - sideReserve);
+  // Colocando: dos casillas fantasma a los lados cuentan como casillas más
+  const ghosts = els.btnPlaceLeft.hidden ? 0 : 2;
+  const availWidth = Math.max(160, stageRect.width - 60);
   const availHeight = Math.max(100, stageRect.height - 20);
 
-  const gap = count > 6 ? 6 : 10;
+  const gap = count + ghosts > 6 ? 6 : 10;
   els.tilesRow.style.gap = `${gap}px`;
+  els.tilesStage.style.setProperty('--lane-gap', `${gap + (ghosts ? 8 : 0)}px`);
 
   const maxSquare = Math.min(124, Math.floor(availHeight * 0.72));
-  const fitByWidth = Math.floor((availWidth - gap * (count - 1)) / count);
+  const slots = count + ghosts;
+  const fitByWidth = Math.floor((availWidth - gap * (slots - 1) - (ghosts ? 16 : 0)) / slots);
   const size = Math.max(42, Math.min(maxSquare, fitByWidth));
 
   cards.forEach((card) => {
     card.style.width = `${size}px`;
     card.style.height = `${size}px`;
+  });
+  [els.btnPlaceLeft, els.btnPlaceRight].forEach((g) => {
+    g.style.width = `${size}px`;
+    g.style.height = `${size}px`;
   });
 }
 
@@ -2992,6 +2999,9 @@ function renderBoard() {
       pending.fromId === myClientId ? `Tu ${k.label.toLowerCase()} · colócala` : `${k.label} de ${pending.fromName} · colócala`;
     els.incomingPile.dataset.count = '1';
     els.incomingPile.querySelector('.incoming-stack').innerHTML = tileKindIcon(pending.kind);
+    const ghostIcon = pending.kind && pending.kind !== 'normal' ? tileKindIcon(pending.kind) : '';
+    els.btnPlaceLeft.querySelector('.place-ghost-icon').innerHTML = ghostIcon;
+    els.btnPlaceRight.querySelector('.place-ghost-icon').innerHTML = ghostIcon;
     if (receivedAnimSeq !== pending.seq) {
       receivedAnimSeq = pending.seq;
       requestAnimationFrame(() => playReceiveAnimation(pending.kind));
