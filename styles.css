@@ -2994,3 +2994,6 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
   90% { scale: 1; box-shadow: 0 4px 0 rgba(150,100,20,.35), 0 0 0 10px rgba(255,196,70,0); }
 }
 @media (prefers-reduced-motion: reduce) { #btn-start-game { animation: none !important; } }
+
+/* Peana del tablero: lienzo con aire por arriba para los saltos (el modelo se dibuja a escala 1/1.6) */
+.tile-card .peana-3d-canvas { transform: translateY(-10%) scale(1.6); transform-origin: 50% 100%; position: relative; z-index: 4; }

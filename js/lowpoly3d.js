@@ -506,6 +506,7 @@ attribute vec3 aColor;
 uniform vec4 uHop;   // scaleX, scaleY, offsetY, -
 uniform vec2 uRotY;  // cos, sin
 uniform vec2 uRotX;  // cos, sin
+uniform vec2 uView;  // zoom, desplazamiento vertical (lienzo con aire para saltos)
 varying vec3 vColor;
 void main() {
   vec3 p = vec3(aPos.x * uHop.x, (aPos.y + 0.84) * uHop.y - 0.84 + uHop.z, aPos.z * uHop.x);
@@ -514,7 +515,7 @@ void main() {
   float ry = p.y * uRotX.x - rz * uRotX.y;
   float rz2 = p.y * uRotX.y + rz * uRotX.x;
   float wc = 3.1 - rz2;
-  gl_Position = vec4(rx * 1.768, ry * 1.768 - 0.08 * wc, -rz2 * 0.5 * wc, wc);
+  gl_Position = vec4(rx * 1.768 * uView.x, (ry * 1.768 - 0.08 * wc) * uView.x + uView.y * wc, -rz2 * 0.5 * wc, wc);
 
   vec3 n = aNormal;
   float nrx = n.x * uRotY.x - n.z * uRotY.y;
@@ -567,6 +568,7 @@ function initGL() {
       aNormal: gl.getAttribLocation(prog, 'aNormal'),
       aColor: gl.getAttribLocation(prog, 'aColor'),
       uHop: gl.getUniformLocation(prog, 'uHop'),
+      uView: gl.getUniformLocation(prog, 'uView'),
       uRotY: gl.getUniformLocation(prog, 'uRotY'),
       uRotX: gl.getUniformLocation(prog, 'uRotX'),
       meshes: new Map(),
@@ -627,12 +629,15 @@ function hopParams(hopProgress) {
   return { offsetY, scaleX, scaleY };
 }
 
-export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, particles = null) {
+// view: { zoom, shiftY } para dibujar en un lienzo mas grande (escalado por CSS) sin cambiar el tamano del modelo
+export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, particles = null, view = null) {
   const st = initGL();
   if (!st) return renderPeana2D(canvas, animalId, angle, hopProgress, particles);
+  const zoom = view?.zoom || 1;
+  const shiftY = view?.shiftY || 0;
 
   const cssSize = canvas.clientWidth || LOGICAL;
-  const target = Math.max(LOGICAL, Math.min(GL_SIZE, Math.round(cssSize * Math.min(window.devicePixelRatio || 1, MAX_DPR))));
+  const target = Math.max(LOGICAL, Math.min(GL_SIZE, Math.round((cssSize / zoom) * Math.min(window.devicePixelRatio || 1, MAX_DPR))));
   if (canvas.width !== target) {
     canvas.width = target;
     canvas.height = target;
@@ -641,13 +646,15 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, target, target);
 
-  const { offsetY, scaleX, scaleY } = hopParams(hopProgress);
+  const { offsetY, scaleX, scaleY } = (typeof hopProgress === 'object' ? hopProgress : hopParams(hopProgress));
   const k = target / LOGICAL;
   const w = LOGICAL;
   const h = LOGICAL;
 
   // Sombra de contacto (2D, por debajo del modelo)
-  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const kz = k * zoom;
+  const viewTx = [kz, 0, 0, kz, (k * w * (1 - zoom)) / 2, (k * h * (1 - zoom - shiftY)) / 2];
+  ctx.setTransform(...viewTx);
   const shadowScale = Math.max(0.55, 1 - offsetY * 0.65);
   if (!canvas.dataset.noshadow) {
     ctx.beginPath();
@@ -669,6 +676,7 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   gl.vertexAttribPointer(st.aNormal, 3, gl.FLOAT, false, 36, 12);
   gl.vertexAttribPointer(st.aColor, 3, gl.FLOAT, false, 36, 24);
   gl.uniform4f(st.uHop, scaleX, scaleY, offsetY, 0);
+  gl.uniform2f(st.uView, zoom, shiftY);
   gl.uniform2f(st.uRotY, Math.cos(angle), Math.sin(angle));
   gl.uniform2f(st.uRotX, Math.cos(0.32), Math.sin(0.32));
   gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
@@ -677,7 +685,7 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   ctx.drawImage(st.canvas, 0, GL_SIZE - target, target, target, 0, 0, target, target);
 
   if (particles && particles.length > 0) {
-    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.setTransform(...viewTx);
     for (const pt of particles) {
       if (pt.life <= 0) continue;
       const size = Math.max(2, Math.round(pt.size * pt.life));
@@ -690,12 +698,13 @@ export function renderLowPolyPeana(canvas, animalId, angle, hopProgress = 1, par
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-export function createImpactParticles(w, h) {
+export function createImpactParticles(w, h, power = 1) {
   const colors = ['#fff9d6', '#ffd25a', '#f7a541', '#ffffff'];
   const list = [];
-  for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2 + (Math.random() * 0.3 - 0.15);
-    const speed = 1.4 + Math.random() * 2.1;
+  const count = Math.round(12 * power);
+  for (let i = 0; i < count; i++) {
+    const ang = (i / count) * Math.PI * 2 + (Math.random() * 0.3 - 0.15);
+    const speed = (1.4 + Math.random() * 2.1) * power;
     list.push({
       x: w * 0.5 + Math.cos(ang) * (w * 0.12),
       y: h * 0.76 + Math.sin(ang) * (h * 0.04),
