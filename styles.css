@@ -3039,3 +3039,23 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .howto-dots { display: flex; gap: 8px; }
 .howto-dot { width: 11px; height: 11px; padding: 0; border: none; border-radius: 50%; background: #e3cfa9; cursor: pointer; }
 .howto-dot.is-on { background: #d98e16; transform: scale(1.2); }
+
+/* ===== Pantalla final: podio + datos ===== */
+.game-over-card.has-summary { flex-direction: row; align-items: stretch; gap: 22px; padding: 18px 24px 16px; max-height: calc(100% - 20px); }
+.go-main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.go-podium { display: flex; align-items: flex-end; gap: 6px; padding-top: 4px; }
+.go-podium[hidden] { display: none; }
+.go-step { display: flex; flex-direction: column; align-items: center; width: clamp(74px, 12vw, 104px); }
+.go-peana { width: 120%; aspect-ratio: 1; margin-bottom: -14%; pointer-events: none; }
+.go-step-name { max-width: 100%; padding: 2px 6px; margin-bottom: 4px; border-radius: 3px; background: var(--pc-light); color: var(--pc-text); font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 2px 0 rgba(90,60,30,.18); }
+.go-step-block { width: 100%; display: grid; place-items: center; background: var(--pc-bg); box-shadow: inset 0 0 0 3px var(--pc-border), 3px 4px 0 rgba(90,60,30,.22); border-radius: 3px 3px 0 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; color: var(--pc-text); font-size: 1.5rem; }
+.go-step-1 .go-step-block { height: clamp(70px, 24vh, 110px); font-size: 1.9rem; }
+.go-step-2 .go-step-block { height: clamp(48px, 16vh, 76px); }
+.go-step-3 .go-step-block { height: clamp(32px, 10vh, 50px); }
+.go-step-2, .go-step-3 { padding-top: 0; }
+.go-highlights { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 360px; }
+.go-highlights[hidden] { display: none; }
+.go-hl { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 3px; background: #fffdf7; box-shadow: 1px 2px 0 rgba(90,60,30,.2); font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.8rem; color: #4a2d18; white-space: nowrap; }
+.go-hl svg, .go-hl img { width: 16px; height: 16px; }
+.game-over-card.has-summary .game-over-title { font-size: clamp(2rem, 8vmin, 3.2rem); }
+.game-over-card.has-summary .game-over-label:empty { display: none; }

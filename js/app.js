@@ -452,6 +452,8 @@ const els = {
   btnGameOverLeave: $('btn-game-over-leave'),
   confettiLayer: $('confetti-layer'),
   goSummary: $('game-over-summary'),
+  goPodium: $('go-podium'),
+  goHighlights: $('go-highlights'),
   lobbySeatBanner: $('lobby-seat-banner'),
   btnBagInfo: $('btn-bag-info'),
   bagInfo: $('bag-info'),
@@ -603,6 +605,11 @@ function start3DLoop() {
         if (!stillAlive) peanaParticles = [];
       }
       renderLowPolyPeana(boardPeanaCanvas, appState.room.animal || 'horse', boardPeanaAngle, motion, peanaParticles, BOARD_PEANA_VIEW);
+    }
+    const goPeana = !els.gameOver.hidden && document.getElementById('go-peana');
+    if (goPeana && !els.goPodium.hidden) {
+      const cycle = (now % 1100) / 1100;
+      renderLowPolyPeana(goPeana, appState.room.animal || 'horse', angle * 1.4, cycle < 0.5 ? cycle * 2 : 1, null);
     }
     if (gameSpeed !== 1) syncAnimationRates();
     rafId = requestAnimationFrame(loop);
@@ -1707,6 +1714,9 @@ function startNewRoundAsHost(resolveVotes = false) {
   });
   appState.room.stats = {};
   appState.room.outOrder = [];
+  appState.room.startedAt = Date.now();
+  appState.room.endedAt = null;
+  appState.room.startTurnNo = (appState.room.turnNo || 0) + 1;
 
   appState.room.phase = 'playing';
   appState.room.running = false;
@@ -1963,7 +1973,10 @@ function hostHandleSendTiles(requesterId, targetId) {
   const kind = appState.room.drawnTile?.kind || 'normal';
 
   appState.room.turnState = 'sending';
-  if (target.id !== player.id) playerStats(player.id).sent += 1;
+  if (target.id !== player.id) {
+    playerStats(player.id).sent += 1;
+    if (kind === 'bomb') playerStats(player.id).bombs = (playerStats(player.id).bombs || 0) + 1;
+  }
   hostSync();
   const sentMsg = {
     type: 'TILES_SENT',
@@ -2182,6 +2195,7 @@ function finishTurnAfterLanding() {
     turnMoveTimer = setTimeout(() => {
       if (appState.room.phase !== 'playing') return;
       appState.room.turnState = 'finished';
+      appState.room.endedAt = Date.now();
       appState.room.winnerId = alivePlayers[0]?.id || null;
       hostSync();
     }, LANDING_PAUSE_MS);
@@ -3053,12 +3067,59 @@ function renderGameSummary(room) {
     .join('');
   els.goSummary.hidden = false;
   els.gameOver.querySelector('.game-over-card').classList.add('has-summary');
+  renderPodium(room, order);
+  renderHighlights(room);
   els.goSummary.innerHTML = `<table>
     <thead><tr><th></th><th></th><th></th>
       <th title="Fichas lanzadas a otros">${TILE_KINDS.normal.svg}</th>
       <th title="Vidas quitadas">${SHIELD_SVG}</th>
       <th title="Jugadores eliminados">✕</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
+}
+
+// Podio: 2o, 1o y 3o; la peana de la partida baila encima del ganador
+function renderPodium(room, order) {
+  const top = order.slice(0, 3).map((id) => room.players.find((p) => p.id === id)).filter(Boolean);
+  const key = top.map((p) => p.id).join(',');
+  if (els.goPodium.dataset.key === key) return;
+  els.goPodium.dataset.key = key;
+  const slot = (p, place) => {
+    if (!p) return '';
+    const c = getPlayerColor(p);
+    return `<div class="go-step go-step-${place}" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text};--pc-light:${c.light}">
+      ${place === 1 ? '<canvas id="go-peana" class="go-peana" width="160" height="160"></canvas>' : ''}
+      <div class="go-step-name">${p.name}</div>
+      <div class="go-step-block"><span>${place === 1 ? '🏆' : place}</span></div>
+    </div>`;
+  };
+  els.goPodium.innerHTML = `${slot(top[1], 2)}${slot(top[0], 1)}${slot(top[2], 3)}`;
+  els.goPodium.hidden = false;
+}
+
+function renderHighlights(room) {
+  const best = (field) => {
+    let who = null;
+    let val = 0;
+    room.players.forEach((p) => {
+      const v = room.stats?.[p.id]?.[field] || 0;
+      if (v > val) {
+        val = v;
+        who = p;
+      }
+    });
+    return who ? { who, val } : null;
+  };
+  const turns = Math.max(1, (room.turnNo || 0) - (room.startTurnNo || room.turnNo || 0) + 1);
+  const secs = room.startedAt ? Math.round(((room.endedAt || Date.now()) - room.startedAt) / 1000) : 0;
+  const items = [`<span class="go-hl"><b>${turns}</b> turnos · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span>`];
+  const dmg = best('dmg');
+  if (dmg) items.push(`<span class="go-hl">${HEART_MINI()} Más daño: <b>${dmg.who.name}</b> (${dmg.val})</span>`);
+  const bombs = best('bombs');
+  if (bombs) items.push(`<span class="go-hl">${tileKindIcon('bomb')} Más bombas: <b>${bombs.who.name}</b> (${bombs.val})</span>`);
+  const sent = best('sent');
+  if (sent && !bombs) items.push(`<span class="go-hl">${TILE_KINDS.normal.svg} Más fichas lanzadas: <b>${sent.who.name}</b> (${sent.val})</span>`);
+  els.goHighlights.innerHTML = items.join('');
+  els.goHighlights.hidden = false;
 }
 
 function renderGameOver() {
@@ -3096,6 +3157,9 @@ function renderGameOver() {
     els.gameOverWait.hidden = true;
     els.btnKeepWatching.hidden = false;
     els.goSummary.hidden = true;
+    els.goPodium.hidden = true;
+    els.goPodium.dataset.key = '';
+    els.goHighlights.hidden = true;
     els.gameOver.querySelector('.game-over-card').classList.remove('has-summary');
     return;
   }
@@ -3103,8 +3167,8 @@ function renderGameOver() {
   const iWon = winner && winner.id === myClientId;
   els.gameOverTitle.textContent = iWon ? '¡Has ganado!' : winner ? 'Has perdido' : 'Fin de la partida';
   els.gameOverTitle.classList.toggle('lost', !iWon);
-  els.gameOverLabel.textContent = 'Ganador';
-  els.gameOverWinner.hidden = false;
+  els.gameOverLabel.textContent = winner && !iWon ? `Gana ${winner.name}` : '';
+  els.gameOverWinner.hidden = true;
   els.gameOverWinner.textContent = winner ? winner.name : 'Nadie';
   // Todo el cartel toma el color del ganador
   const wc = winner ? getPlayerColor(winner) : null;
