@@ -2117,47 +2117,50 @@ function resolveKnightLanding(chain = 0) {
     };
     const springTo = landed.kind === 'spring' ? springTargetIndex(track, landed.globalIndex, appState.room.direction) : -1;
 
-    if (landed.kind === 'reverse') {
-      appState.room.direction *= -1;
-      applyTileDamage(landed, 0, 'reverse');
-    } else if (landed.kind === 'bomb') {
-      stompThenDamage(landed, 2, 'bomb');
-      return;
-    } else if (landed.kind === 'shield') {
-      // El escudo para el golpe y se rompe: vuelve a ser una casilla normal
-      const owner = appState.room.players.find((p) => p.id === landed.playerId);
-      const seatIdx = appState.room.players.indexOf(owner);
-      if (owner) ensureTileKinds(owner, seatIdx)[landed.tileIndex] = 'normal';
-      applyTileDamage(landed, 0, 'shield');
-    } else if (landed.kind === 'heal') {
-      applyTileDamage(landed, -1, 'heal');
-    } else if (landed.kind === 'ice' && canChain) {
-      applyTileDamage(landed, 0, 'ice');
-      broadcastState();
-      chainMove(null, { slide: true });
-      return;
-    } else if (landed.kind === 'spring' && canChain && springTo >= 0) {
-      applyTileDamage(landed, 0, 'spring');
-      broadcastState();
-      chainMove(springTo, { spring: true });
-      return;
-    } else {
-      stompThenDamage(landed, 1, 'normal');
-      return;
-    }
+    // Siempre hay pison: la peana salta, se queda en el aire y cae; al caer se aplica la casilla
+    const apply = () => {
+      if (landed.kind === 'reverse') {
+        appState.room.direction *= -1;
+        applyTileDamage(landed, 0, 'reverse');
+      } else if (landed.kind === 'bomb') {
+        applyTileDamage(landed, 2, 'bomb');
+      } else if (landed.kind === 'shield') {
+        // El escudo para el golpe y se rompe: vuelve a ser una casilla normal
+        const owner = appState.room.players.find((p) => p.id === landed.playerId);
+        const seatIdx = appState.room.players.indexOf(owner);
+        if (owner) ensureTileKinds(owner, seatIdx)[landed.tileIndex] = 'normal';
+        applyTileDamage(landed, 0, 'shield');
+      } else if (landed.kind === 'heal') {
+        applyTileDamage(landed, -1, 'heal');
+      } else if (landed.kind === 'ice' && canChain) {
+        applyTileDamage(landed, 0, 'ice');
+        broadcastState();
+        chainMove(null, { slide: true });
+        return;
+      } else if (landed.kind === 'spring' && canChain && springTo >= 0) {
+        applyTileDamage(landed, 0, 'spring');
+        broadcastState();
+        chainMove(springTo, { spring: true });
+        return;
+      } else {
+        applyTileDamage(landed, 1, 'normal');
+      }
+      finishTurnAfterLanding();
+    };
+    stompThen(landed, apply);
+    return;
   }
   finishTurnAfterLanding();
 }
 
-// Golpe: la peana salta, se queda en el aire y cae de golpe; justo al caer se aplica el dano
-function stompThenDamage(landed, amount, effect) {
+// Pison: la peana salta, se queda en el aire y cae de golpe; justo al caer se resuelve la casilla
+function stompThen(landed, apply) {
   const stomp = { type: 'KNIGHT_STOMP', playerId: landed.playerId, tileIndex: landed.tileIndex };
   network.broadcast(stomp);
   handleKnightStomp(stomp);
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing') return;
-    applyTileDamage(landed, amount, effect);
-    finishTurnAfterLanding();
+    apply();
   }, STOMP_IMPACT_MS);
 }
 
