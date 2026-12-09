@@ -11,7 +11,7 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
   if (els.howtoGrid.dataset.built) return;
   els.howtoGrid.dataset.built = '1';
   const bagArt = els.bagTap.querySelector('.bag-svg').outerHTML;
-  const ring = `<svg viewBox="0 0 100 70" class="howto-ring">
+  const ring = `<svg viewBox="-3 -3 106 76" class="howto-ring">
       <ellipse cx="50" cy="35" rx="30" ry="21" fill="#f1dcb6"/>
       <ellipse cx="50" cy="35" rx="40" ry="29" fill="none" stroke="#d98e16" stroke-width="2" stroke-dasharray="4 4"/>
       <path d="M86 26 l4 6 l-7 1" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-linecap="round"/>

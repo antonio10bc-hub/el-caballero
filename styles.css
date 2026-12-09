@@ -2610,7 +2610,7 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .howto-step p { margin: 0; text-align: center; font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.82rem; line-height: 1.15; color: #3d2b1f; }
 .howto-num { position: absolute; top: -7px; left: -7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #ffcf6e; font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.72rem; box-shadow: 1px 2px 0 rgba(90, 60, 30, 0.35); }
 .howto-art { height: clamp(52px, 15vh, 74px); display: flex; align-items: center; justify-content: center; gap: 5px; }
-.howto-ring { height: 100%; }
+.howto-ring { height: 100%; max-width: 100%; overflow: visible; }
 .howto-bag svg, .howto-bag img { height: clamp(52px, 15vh, 74px); width: auto; }
 .howto-arrow { color: #d98e16; font-weight: 900; }
 .howto-stack { display: flex; flex-direction: column; gap: 3px; }
@@ -2787,7 +2787,7 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .tile-card .peana-3d-canvas { transform: translateY(-10%) scale(1.6); transform-origin: 50% 100%; position: relative; z-index: 4; }
 
 /* ===== Como se juega: 3 paginas con dibujos grandes ===== */
-.howto-card { width: min(860px, 100%); height: min(100%, 380px); overflow: hidden; }
+.howto-card { width: min(860px, 100%); height: min(100%, 380px); overflow: hidden; overflow: clip; }
 .howto-pages { flex: 1; min-height: 0; display: flex; }
 .howto-page { flex: 1; min-height: 0; display: flex; }
 .howto-page[hidden] { display: none; }
