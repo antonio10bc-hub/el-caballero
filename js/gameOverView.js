@@ -1,57 +1,61 @@
-// Pantalla final: podio con la peana, destacados de la partida y tabla de puestos
+// Pantalla final: clasificación con el ganador destacado y destacados de la partida
 import { TILE_KINDS } from './rules.js';
 import { tileIconHtml } from './tileIcons.js';
-import { SHIELD_SVG, HEART_MINI } from './ui/icons.js';
+import { SHIELD_SVG, HEART_MINI, TROPHY_SVG } from './ui/icons.js';
 import { getPlayerColor } from './ui/colors.js';
 
-// Anillo de la mesa en el lobby: el orden de la lista es el orden real del circulo
+// Clasificación: el ganador en un marco destacado con su peana; el resto en filas grandes
 export function renderGameSummary(els, room, ctx) {
   const { myClientId } = ctx;
-  const order = [room.winnerId, ...[...(room.outOrder || [])].reverse()];
+  const order = [room.winnerId, ...[...(room.outOrder || [])].reverse()].filter(Boolean);
   room.players.forEach((p) => {
     if (!order.includes(p.id) && !p.spectator) order.push(p.id);
   });
-  const rows = order
-    .map((id) => room.players.find((p) => p.id === id))
-    .filter(Boolean)
-    .map((p, rank) => {
-      const st = room.stats?.[p.id] || { sent: 0, dmg: 0, kills: 0 };
-      const c = getPlayerColor(p);
-      return `<tr class="${p.id === myClientId ? 'go-me' : ''}">
-        <td class="go-rank">${rank === 0 ? '🏆' : rank + 1}</td>
-        <td><span class="elim-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${room.players.indexOf(p) + 1}</span></td>
-        <td class="go-name">${p.name}</td>
-        <td>${st.sent}</td><td>${st.dmg}</td><td>${st.kills}</td></tr>`;
-    })
+  const players = order.map((id) => room.players.find((p) => p.id === id)).filter(Boolean);
+  const statsOf = (p) => room.stats?.[p.id] || { sent: 0, dmg: 0, kills: 0 };
+  const statCells = (st) =>
+    `<span class="go-stat" title="Fichas lanzadas">${tileIconHtml('normal')}${st.sent}</span>` +
+    `<span class="go-stat" title="Vidas quitadas">${SHIELD_SVG}${st.dmg}</span>` +
+    `<span class="go-stat go-stat-kill" title="Eliminados">✕${st.kills}</span>`;
+  const badge = (p) => {
+    const c = getPlayerColor(p);
+    return `<span class="elim-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${room.players.indexOf(p) + 1}</span>`;
+  };
+  const winner = room.winnerId ? players[0] : null;
+  const rest = winner ? players.slice(1) : players;
+  renderWinner(els, room, winner, { iWon: winner?.id === myClientId, badge, statCells: statCells(winner ? statsOf(winner) : {}) });
+  els.goSummary.innerHTML = rest
+    .map((p, i) => `<div class="go-row${p.id === myClientId ? ' go-me' : ''}">
+        <span class="go-pos">${i + (winner ? 2 : 1)}</span>${badge(p)}
+        <span class="go-name">${p.name}${p.id === myClientId ? ' <small>(tú)</small>' : ''}</span>
+        <span class="go-stats">${statCells(statsOf(p))}</span></div>`)
     .join('');
-  els.goSummary.hidden = false;
-  els.gameOver.querySelector('.game-over-card').classList.add('has-summary');
-  renderPodium(els, room, order);
+  els.goSummary.hidden = rest.length === 0;
   renderHighlights(els, room, ctx);
-  els.goSummary.innerHTML = `<table>
-    <thead><tr><th></th><th></th><th></th>
-      <th title="Fichas lanzadas a otros">${tileIconHtml('normal')}</th>
-      <th title="Vidas quitadas">${SHIELD_SVG}</th>
-      <th title="Jugadores eliminados">✕</th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
 }
 
-// Podio: 2o, 1o y 3o; la peana de la partida baila encima del ganador
-function renderPodium(els, room, order) {
-  const top = order.slice(0, 3).map((id) => room.players.find((p) => p.id === id)).filter(Boolean);
-  const key = top.map((p) => p.id).join(',');
+// Marco de ganador: peana bailando, trofeo y, si ganas tú, los destellos del voto de peana
+function renderWinner(els, room, winner, { iWon, badge, statCells }) {
+  if (!winner) {
+    els.goPodium.hidden = true;
+    els.goPodium.dataset.key = '';
+    return;
+  }
+  const key = `${winner.id}|${iWon}`;
   if (els.goPodium.dataset.key === key) return;
   els.goPodium.dataset.key = key;
-  const slot = (p, place) => {
-    if (!p) return '';
-    const c = getPlayerColor(p);
-    return `<div class="go-step go-step-${place}" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text};--pc-light:${c.light}">
-      ${place === 1 ? '<canvas id="go-peana" class="go-peana" width="160" height="160"></canvas>' : ''}
-      <div class="go-step-name">${p.name}</div>
-      <div class="go-step-block"><span>${place === 1 ? '🏆' : place}</span></div>
+  els.goPodium.innerHTML = `<div class="go-winner${iWon ? ' peana-slot-leading go-winner-me' : ''}">
+      <div class="go-winner-ribbon">${TROPHY_SVG}<span>Ganador</span></div>
+      <div class="go-winner-peana">
+        <span class="peana-vfx-aura"></span><span class="peana-vfx-rays"></span>
+        <canvas id="go-peana" class="go-peana" width="160" height="160"></canvas>
+        <span class="peana-vfx-sparks"><span class="vfx-dot vd1"></span><span class="vfx-dot vd2"></span><span class="vfx-dot vd3"></span><span class="vfx-dot vd4"></span></span>
+      </div>
+      <div class="go-winner-info">
+        <div class="go-winner-name">${badge(winner)}<b>${winner.name}</b>${iWon ? '<small>(tú)</small>' : ''}</div>
+        <div class="go-stats">${statCells}</div>
+      </div>
     </div>`;
-  };
-  els.goPodium.innerHTML = `${slot(top[1], 2)}${slot(top[0], 1)}${slot(top[2], 3)}`;
   els.goPodium.hidden = false;
 }
 

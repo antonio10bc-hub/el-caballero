@@ -2841,8 +2841,6 @@ function renderGameOver() {
     els.gameOverTitle.classList.toggle('lost', !me.spectator);
     els.gameOverLabel.textContent = me.spectator ? 'La partida ya había empezado: juegas en la próxima' : 'Te has quedado sin vidas';
     els.gameOverWinner.hidden = true;
-    els.gameOver.querySelector('.game-over-card').style.setProperty('--win-light', '#fffdf7');
-    els.gameOver.querySelector('.game-over-card').style.setProperty('--win-border', '#e9d9bd');
     els.btnPlayAgain.hidden = true;
     els.gameOverWait.hidden = true;
     els.btnKeepWatching.hidden = false;
@@ -2850,7 +2848,7 @@ function renderGameOver() {
     els.goPodium.hidden = true;
     els.goPodium.dataset.key = '';
     els.goHighlights.hidden = true;
-    els.gameOver.querySelector('.game-over-card').classList.remove('has-summary');
+    els.gameOver.classList.remove('go-won');
     return;
   }
   const winner = room.players.find((p) => p.id === room.winnerId);
@@ -2859,15 +2857,11 @@ function renderGameOver() {
   els.gameOverTitle.classList.toggle('lost', !iWon);
   els.gameOverLabel.textContent = winner && !iWon ? `Gana ${winner.name}` : '';
   els.gameOverWinner.hidden = true;
-  els.gameOverWinner.textContent = winner ? winner.name : 'Nadie';
-  // Todo el cartel toma el color del ganador
+  els.gameOver.classList.toggle('go-won', !!iWon);
   const wc = winner ? getPlayerColor(winner) : null;
-  applyPlayerColor(els.gameOverWinner, wc?.id);
-  const card = els.gameOver.querySelector('.game-over-card');
-  card.style.setProperty('--win-light', wc ? wc.light : '#fffdf7');
-  card.style.setProperty('--win-border', wc ? wc.border : '#e9d9bd');
   winnerConfettiColors = wc ? [wc.bg, wc.border, wc.light, '#ffcf6e', '#ffffff'] : null;
-  els.btnPlayAgain.hidden = false;
+  // Solo el anfitrión puede pedir la revancha; el resto solo ve "Salir de la sala"
+  els.btnPlayAgain.hidden = !appState.isHost;
   els.gameOverWait.hidden = true;
   els.btnKeepWatching.hidden = true;
   renderGameSummary(els, room, { myClientId, tileKindIcon });

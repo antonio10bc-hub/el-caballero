@@ -58,3 +58,12 @@ export function miniDie(n) {
 export function miniTile(extra = '', cls = '') {
   return `<span class="mini-tile ${cls}">${extra}</span>`;
 }
+
+// Trofeo plano para la pantalla final (sin emojis)
+export const TROPHY_SVG = `
+<svg class="trophy-svg" viewBox="0 0 32 32" aria-hidden="true">
+  <path d="M9 4h14v7a7 7 0 0 1-14 0V4z" fill="#ffcf57" stroke="#8a5a14" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M9 7H5v2a5 5 0 0 0 5 5M23 7h4v2a5 5 0 0 1-5 5" fill="none" stroke="#8a5a14" stroke-width="2" stroke-linecap="round"/>
+  <path d="M16 18v5M11 28h10l-1.5-5h-7z" fill="#ffcf57" stroke="#8a5a14" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M12.5 6.5v4" stroke="#fff6d0" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
