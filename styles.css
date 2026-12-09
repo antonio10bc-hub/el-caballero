@@ -1014,7 +1014,7 @@ body.rotate-bypassed .rotate-overlay {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: clamp(10px, 1.8vw, 16px);
 }
 
 .radar-medallion {
