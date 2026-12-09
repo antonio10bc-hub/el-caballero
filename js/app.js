@@ -503,7 +503,8 @@ function ensureLobbyPeanaGridBuilt() {
 
 function updateLobbyPeanaSizing() {
   if (appState.view !== 'lobby' || lobbyPeanaSlots.size === 0) return;
-  const rect = els.lobbyPeanaGrid.getBoundingClientRect();
+  // Tamaño de maqueta (sin la inclinación de la tarjeta): getBoundingClientRect lo infla y no cabían
+  const rect = { width: els.lobbyPeanaGrid.clientWidth - 1, height: els.lobbyPeanaGrid.clientHeight - 1 };
   if (rect.width <= 0 || rect.height <= 0) return;
 
   // Reparto en columnas que deja las peanas lo mas grandes posible (p. ej. 5+4 en horizontal)
