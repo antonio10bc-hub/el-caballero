@@ -2852,8 +2852,8 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 
 /* Lobby: franja fina con tu color (puesto y rol) */
 .seat-banner { position: relative; }
-#lobby-seat-banner { padding: 3px 10px; gap: 8px; min-height: 0; }
-#lobby-seat-banner.seat-banner-colored { background: var(--pc-light) !important; box-shadow: inset 0 0 0 2px var(--pc-border), 2px 3px 0 rgba(90,60,30,.18) !important; }
+#lobby-seat-banner { padding: 6px 12px; gap: 10px; min-height: 0; }
+#lobby-seat-banner.seat-banner-colored { background: var(--pc-light) !important; box-shadow: 2px 3px 0 rgba(90,60,30,.22) !important; }
 #lobby-seat-banner .seat-badge-hero { min-width: 26px; height: 26px; padding: 0 5px; font-size: 0.9rem; }
 #lobby-seat-banner .seat-role-title { font-size: 0.95rem; }
 
@@ -2931,8 +2931,8 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .player-row-offline { opacity: 0.55; }
 .player-row-offline .player-tags { color: #c8281f; }
 /* Opciones de sala en la franja del lobby (el anfitrion las cambia tocandolas) */
-.lobby-options { margin-left: auto; display: flex; gap: 5px; flex-wrap: nowrap; min-width: 0; }
-.lobby-option { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 0.72rem; line-height: 1; padding: 5px 8px; border: none; border-radius: 3px; background: #fffdf7; color: #4a2d18; box-shadow: 1px 2px 0 rgba(90,60,30,.22); white-space: nowrap; }
+.lobby-options { margin-left: auto; display: flex; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.lobby-option { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 0.74rem; line-height: 1; padding: 7px 10px; border: none; border-radius: 3px; background: #fffdf7; color: #4a2d18; box-shadow: 1px 2px 0 rgba(90,60,30,.22); white-space: nowrap; }
 button.lobby-option { cursor: pointer; }
 button.lobby-option::after { content: ' ▸'; color: #d98e16; }
 button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(90,60,30,.22); }
