@@ -3864,6 +3864,55 @@ function init() {
   const resumed = resumeSavedSession();
   bindSimBridge(resumed);
   startVersionWatch();
+  setupInstallable();
+}
+
+// ==================== APP INSTALABLE ====================
+// Service worker (abre sin conexion) y, la primera vez, aviso para instalar la app
+const INSTALL_ASKED_KEY = 'ec_install_asked';
+let deferredInstall = null;
+function setupInstallable() {
+  if (SIM_SLOT) return;
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone || localStorage.getItem(INSTALL_ASKED_KEY)) return;
+  const prompt = $('install-prompt');
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const show = (ios) => {
+    if (localStorage.getItem(INSTALL_ASKED_KEY) || appState.view !== 'home') return;
+    localStorage.setItem(INSTALL_ASKED_KEY, '1');
+    $('install-ios').hidden = !ios;
+    $('btn-install-yes').hidden = ios;
+    $('btn-install-no').textContent = ios ? 'Entendido' : 'Ahora no';
+    prompt.hidden = false;
+  };
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    realSetTimeout(() => show(false), 1200);
+  });
+  if (isIOS) realSetTimeout(() => show(true), 1500);
+  $('btn-install-yes').addEventListener('click', async () => {
+    sound.playClick();
+    prompt.hidden = true;
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    try {
+      await deferredInstall.userChoice;
+    } catch (_) {
+      // Ignorar
+    }
+    deferredInstall = null;
+  });
+  $('btn-install-no').addEventListener('click', () => {
+    sound.playClick();
+    prompt.hidden = true;
+  });
+  prompt.addEventListener('click', (e) => {
+    if (e.target === prompt) prompt.hidden = true;
+  });
 }
 
 init();

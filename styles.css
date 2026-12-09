@@ -3059,3 +3059,16 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 .go-hl svg, .go-hl img { width: 16px; height: 16px; }
 .game-over-card.has-summary .game-over-title { font-size: clamp(2rem, 8vmin, 3.2rem); }
 .game-over-card.has-summary .game-over-label:empty { display: none; }
+
+/* ===== Aviso de instalar ===== */
+.install-prompt { position: fixed; inset: 0; z-index: 3200; display: grid; place-items: center; padding: 12px; background: rgba(40, 26, 14, 0.55); }
+.install-prompt[hidden] { display: none; }
+.install-card { width: min(560px, 100%); display: flex; align-items: center; gap: 18px; padding: 18px 22px; }
+.install-icon { width: clamp(64px, 22vh, 110px); height: auto; border-radius: 18%; box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.25); flex-shrink: 0; }
+.install-body { display: flex; flex-direction: column; gap: 8px; font-family: 'Fredoka', system-ui, sans-serif; color: #3d2b1f; }
+.install-body h2 { margin: 0; font-size: 1.25rem; }
+.install-body p { margin: 0; font-size: 0.92rem; line-height: 1.25; }
+.install-ios { background: #fff3d6; padding: 6px 9px; border-radius: 3px; }
+.install-share { width: 17px; height: 17px; vertical-align: -3px; color: #2f6fd6; }
+.install-actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.install-actions .btn[hidden] { display: none; }
