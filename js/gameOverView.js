@@ -74,7 +74,7 @@ function renderHighlights(els, room, { tileKindIcon }) {
   };
   const turns = Math.max(1, (room.turnNo || 0) - (room.startTurnNo || room.turnNo || 0) + 1);
   const secs = room.startedAt ? Math.round(((room.endedAt || Date.now()) - room.startedAt) / 1000) : 0;
-  const items = [`<span class="go-hl"><b>${turns}</b> turnos · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span>`];
+  const items = [`<span class="go-hl"><b>${turns}</b> ${turns === 1 ? "turno" : "turnos"} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span>`];
   const dmg = best('dmg');
   if (dmg) items.push(`<span class="go-hl">${HEART_MINI()} Más daño: <b>${dmg.who.name}</b> (${dmg.val})</span>`);
   const bombs = best('bombs');
