@@ -8,7 +8,11 @@ import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ['assets/bag.png'] + sorted(glob.glob('assets/tiles/*.png', root_dir=ROOT)) + sorted(glob.glob('assets/reactions/*.png', root_dir=ROOT)) + sorted(glob.glob('assets/ui/*.png', root_dir=ROOT))
+def _glob_rel(pattern):
+    return sorted(os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT, pattern)))
+
+
+FILES = ['assets/bag.png'] + _glob_rel('assets/tiles/*.png') + _glob_rel('assets/reactions/*.png') + _glob_rel('assets/ui/*.png')
 MAX_SIDE = {'assets/bag.png': 320}  # resto: 256 px
 
 
