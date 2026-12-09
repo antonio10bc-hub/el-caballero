@@ -124,3 +124,13 @@ test('tallyAnimalVotes: solo cuentan los jugadores que siguen en la sala', () =>
 test('generateRoomCode: 4 letras sin I ni O', () => {
   for (let i = 0; i < 50; i++) assert.match(generateRoomCode(), /^[A-HJ-NP-Z]{4}$/);
 });
+
+test('drawRandomTileKind: solo sale un cambio de sentido por partida', () => {
+  const r = room([player('a', ['normal'])]);
+  r.drawnCount = { reverse: 1 };
+  for (let i = 0; i < 200; i++) assert.notEqual(drawRandomTileKind(r, () => i / 200), 'reverse');
+  r.drawnCount = {};
+  let seen = false;
+  for (let i = 0; i < 200; i++) if (drawRandomTileKind(r, () => i / 200) === 'reverse') seen = true;
+  assert.ok(seen);
+});

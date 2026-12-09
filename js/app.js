@@ -1569,6 +1569,7 @@ function startNewRoundAsHost(resolveVotes = false) {
     p.tileFrom = [null];
   });
   appState.room.stats = {};
+  appState.room.drawnCount = {};
   appState.room.outOrder = [];
   appState.room.startedAt = Date.now();
   appState.room.endedAt = null;
@@ -1800,6 +1801,8 @@ function hostHandleDrawTile(requesterId) {
   if (!player || player.id !== requesterId) return;
 
   const kind = drawRandomTileKind();
+  if (!appState.room.drawnCount) appState.room.drawnCount = {};
+  appState.room.drawnCount[kind] = (appState.room.drawnCount[kind] || 0) + 1;
   appState.room.turnState = 'drawing';
   appState.room.drawnTile = { kind, playerId: player.id, playerName: player.name };
   const msg = { type: 'TILE_DRAWN', kind, playerId: player.id, playerName: player.name };
@@ -3359,7 +3362,7 @@ function bindEvents() {
   els.btnBagInfo.addEventListener('click', (e) => {
     e.stopPropagation();
     sound.playClick();
-    if (els.bagInfo.hidden) renderBagInfo(els, { onBoard: countTileKindsOnBoard(), tileKindIcon });
+    if (els.bagInfo.hidden) renderBagInfo(els, { onBoard: countTileKindsOnBoard(), drawn: appState.room.drawnCount || {}, tileKindIcon });
     els.bagInfo.hidden = !els.bagInfo.hidden;
   });
   document.addEventListener('click', (e) => {

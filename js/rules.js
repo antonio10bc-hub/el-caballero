@@ -30,7 +30,9 @@ export const TILE_KINDS = {
     article: 'el cambio de sentido',
     desc: 'El caballo da la vuelta y nadie pierde vida.',
     weight: 12,
-    max: 3,
+    max: 1,
+    // Solo puede salir uno en toda la partida
+    perGame: 1,
     special: true,
     svg: '<svg viewBox="0 0 24 24" fill="none" stroke="#5c8bcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7M10 12.5L6.5 16 10 19.5"/></svg>',
   },
@@ -169,7 +171,10 @@ export function drawRandomTileKind(room, rand = Math.random) {
   const onBoard = countTileKindsOnBoard(room.players);
   const factor = SPECIALS_FACTOR[roomSettings(room).specials] || 1;
   const weightOf = (k) => k.weight * (k.special ? factor : 1);
-  const entries = Object.entries(TILE_KINDS).filter(([id, k]) => !k.max || (onBoard[id] || 0) < k.max);
+  const drawn = room.drawnCount || {};
+  const entries = Object.entries(TILE_KINDS).filter(
+    ([id, k]) => (!k.max || (onBoard[id] || 0) < k.max) && (!k.perGame || (drawn[id] || 0) < k.perGame)
+  );
   const total = entries.reduce((sum, [, k]) => sum + weightOf(k), 0);
   let r = rand() * total;
   for (const [id, k] of entries) {

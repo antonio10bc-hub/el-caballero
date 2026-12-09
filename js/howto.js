@@ -50,7 +50,7 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
       title: 'Fichas especiales',
       html: `<div class="howto-specials">
         ${special('bomb', `<b class="howto-dmg">−2</b>${HEART_MINI()}${HEART_MINI()}`, 'Pierdes 2 vidas.')}
-        ${special('reverse', `<b class="howto-rev">⇄</b>${HEART_MINI(true)}`, 'El caballo da la vuelta. Nadie pierde vida.')}
+        ${special('reverse', `<b class="howto-rev">⇄</b>${HEART_MINI(true)}`, 'El caballo da la vuelta. Nadie pierde vida. Solo sale una por partida.')}
         ${special('shield', `<b class="howto-rev">0</b>${HEART_MINI(true)}`, 'Para un golpe y se rompe.')}
         ${special('heal', `<b class="howto-heal">+1</b>${HEART_MINI()}`, 'Ganas 1 vida en vez de perderla.')}
         ${special('ice', `<b class="howto-rev">+1 ➜</b>`, 'Resbala y avanza 1 casilla más.')}
@@ -102,7 +102,7 @@ export function bindHowTo(els, sound) {
 }
 
 // Ayuda de la bolsa: cada ficha, su efecto, lo comun que es y su maximo en la mesa
-export function renderBagInfo(els, { onBoard, tileKindIcon }) {
+export function renderBagInfo(els, { onBoard, drawn = {}, tileKindIcon }) {
   const totalW = Object.values(TILE_KINDS).reduce((a, k) => a + k.weight, 0);
   const effect = {
     normal: `<b>−1</b>${HEART_MINI()}`,
@@ -118,7 +118,8 @@ export function renderBagInfo(els, { onBoard, tileKindIcon }) {
     Object.entries(TILE_KINDS)
       .map(([id, k]) => {
         const dots = Math.max(1, Math.round((k.weight / totalW) * 5));
-        const limit = k.max ? `<span class="bag-info-max">${onBoard[id] || 0}/${k.max}</span>` : '<span class="bag-info-max">∞</span>';
+        const usedUp = k.perGame && (drawn[id] || 0) >= k.perGame;
+        const limit = usedUp ? '<span class="bag-info-max">agotada</span>' : k.max ? `<span class="bag-info-max">${onBoard[id] || 0}/${k.max}</span>` : '<span class="bag-info-max">∞</span>';
         return `<div class="bag-info-row"><span class="bag-info-icon">${tileKindIcon(id)}</span><span class="bag-info-name">${k.label}</span><span class="bag-info-fx">${effect[id] || ''}</span><span class="bag-info-odds" title="Probabilidad">${'●'.repeat(dots)}${'○'.repeat(5 - dots)}</span>${limit}</div>`;
       })
       .join('');
