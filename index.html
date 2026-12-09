@@ -297,10 +297,15 @@
   <div id="howto" class="howto" hidden>
     <div class="howto-card retro-panel" role="dialog" aria-modal="true" aria-label="Cómo se juega">
       <div class="howto-head">
-        <h2>Cómo se juega</h2>
+        <h2 id="howto-title">Cómo se juega</h2>
         <button id="btn-howto-close" class="retro-chip-btn" type="button" aria-label="Cerrar">✕</button>
       </div>
-      <div id="howto-grid" class="howto-grid"></div>
+      <div id="howto-grid" class="howto-pages"></div>
+      <div class="howto-nav">
+        <button id="btn-howto-prev" class="btn btn-warm btn-xs" type="button">‹ Anterior</button>
+        <div id="howto-dots" class="howto-dots"></div>
+        <button id="btn-howto-next" class="btn btn-gold btn-xs" type="button">Siguiente ›</button>
+      </div>
     </div>
   </div>
 

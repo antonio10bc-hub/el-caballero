@@ -459,6 +459,10 @@ const els = {
   howtoGrid: $('howto-grid'),
   btnHowtoHome: $('btn-howto-home'),
   btnHowtoClose: $('btn-howto-close'),
+  howtoTitle: $('howto-title'),
+  howtoDots: $('howto-dots'),
+  btnHowtoPrev: $('btn-howto-prev'),
+  btnHowtoNext: $('btn-howto-next'),
 };
 
 // ==================== BUCLE 3D EN TIEMPO REAL ====================
@@ -2937,42 +2941,70 @@ function buildHowTo() {
         .map(([x, y], i) => `<rect x="${x - 10}" y="${y - 6}" width="20" height="12" rx="3" fill="${PLAYER_COLORS[i].bg}" stroke="#3d2b1f" stroke-width="1.6"/>`)
         .join('')}
     </svg>`;
-  const steps = [
-    { art: ring, text: 'Móviles en círculo' },
-    { art: `<span class="howto-bag">${bagSvg}</span>`, text: 'Saca una ficha' },
+  const step = (n, art, text) =>
+    `<div class="howto-step"><span class="howto-num">${n}</span><div class="howto-art">${art}</div><p>${text}</p></div>`;
+  const dice = maxDieValue() > 3 ? `${miniDie(1)}${miniDie(3)}${miniDie(6)}` : `${miniDie(1)}${miniDie(2)}${miniDie(3)}`;
+  const hop = `<span class="howto-hop"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><svg viewBox="0 0 90 20" class="howto-arcs"><path d="M8 18 Q22 0 36 18 M36 18 Q50 0 64 18 M64 18 Q76 4 86 14" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span class="howto-tiles">${miniTile()}${miniTile('', 'mini-tile-alt')}${miniTile()}</span></span>`;
+  const special = (kind, effect, text) => {
+    const k = TILE_KINDS[kind];
+    const icon = kind === 'bomb' ? tileKindIcon('bomb') : k.svg;
+    return `<div class="howto-special"><span class="mini-tile howto-special-tile">${icon}</span><div class="howto-special-txt"><b>${k.label}</b><span class="howto-special-fx">${effect}</span><p>${text}</p></div></div>`;
+  };
+  HOWTO_PAGES = [
     {
-      art: `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`,
-      text: 'Para otro… o para ti',
+      title: 'Cómo se juega',
+      html: `<div class="howto-grid">
+        ${step(1, ring, 'Poned los móviles en círculo')}
+        ${step(2, `<span class="howto-bag">${bagSvg}</span>`, 'En tu turno, saca una ficha')}
+        ${step(3, `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`, 'Dásela a otro… o quédatela')}
+        ${step(4, `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, 'Se coloca a un lado de su fila')}
+      </div>`,
     },
-    { art: `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, text: 'Colócala a un lado' },
-    { art: maxDieValue() > 3 ? `${miniDie(1)}${miniDie(3)}${miniDie(6)}` : `${miniDie(1)}${miniDie(2)}${miniDie(3)}`, text: `Dado de 1 a ${maxDieValue()}` },
     {
-      art: `<span class="howto-hop"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><svg viewBox="0 0 90 20" class="howto-arcs"><path d="M8 18 Q22 0 36 18 M36 18 Q50 0 64 18 M64 18 Q76 4 86 14" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span class="howto-tiles">${miniTile()}${miniTile('', 'mini-tile-alt')}${miniTile()}${miniTile('', 'mini-tile-alt')}</span></span>`,
-      text: 'El caballo salta de móvil en móvil',
+      title: 'El caballo',
+      html: `<div class="howto-grid">
+        ${step(5, dice, `Tira el dado: de 1 a ${maxDieValue()}`)}
+        ${step(6, hop, 'El caballo salta de móvil en móvil')}
+        ${step(7, `${miniTile()}<b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Si cae en una ficha tuya, pierdes 1 vida')}
+        ${step(8, `<span class="howto-win">🏆</span>${HEART_MINI()}`, 'El último con vidas gana')}
+      </div>`,
     },
     {
-      art: `<span class="howto-effects">
-        <span>${miniTile()}<b>−1</b>${HEART_MINI()}</span>
-        <span>${miniTile(tileKindIcon('bomb'))}<b>−2</b>${HEART_MINI()}${HEART_MINI()}</span>
-        <span>${miniTile(TILE_KINDS.reverse.svg)}<b class="howto-rev">gira</b>${HEART_MINI(true)}</span>
-        <span>${miniTile(TILE_KINDS.shield.svg)}<b class="howto-rev">para 1</b>${HEART_MINI(true)}</span>
-        <span>${miniTile(TILE_KINDS.heal.svg)}<b class="howto-heal">+1</b>${HEART_MINI()}</span>
-        <span>${miniTile(TILE_KINDS.ice.svg)}<b class="howto-rev">+1 casilla</b></span>
-        <span>${miniTile(TILE_KINDS.spring.svg)}<b class="howto-rev">al siguiente</b></span></span>`,
-      text: 'Si cae en tu ficha',
+      title: 'Fichas especiales',
+      html: `<div class="howto-specials">
+        ${special('bomb', `<b class="howto-dmg">−2</b>${HEART_MINI()}${HEART_MINI()}`, 'Pierdes 2 vidas.')}
+        ${special('reverse', `<b class="howto-rev">⇄</b>${HEART_MINI(true)}`, 'El caballo da la vuelta. Nadie pierde vida.')}
+        ${special('shield', `<b class="howto-rev">0</b>${HEART_MINI(true)}`, 'Para un golpe y se rompe.')}
+        ${special('heal', `<b class="howto-heal">+1</b>${HEART_MINI()}`, 'Ganas 1 vida en vez de perderla.')}
+        ${special('ice', `<b class="howto-rev">+1 ➜</b>`, 'Resbala y avanza 1 casilla más.')}
+        ${special('spring', `<b class="howto-rev">➜ siguiente</b>`, 'Salta a la primera casilla del jugador siguiente.')}
+      </div>`,
     },
-    { art: `<span class="howto-win">🏆</span>${HEART_MINI()}`, text: 'El último con vidas gana' },
   ];
-  els.howtoGrid.innerHTML = steps
-    .map(
-      (st, i) => `<div class="howto-step"><span class="howto-num">${i + 1}</span><div class="howto-art">${st.art}</div><p>${st.text}</p></div>`
-    )
-    .join('');
+  els.howtoGrid.innerHTML = HOWTO_PAGES.map((pg, i) => `<div class="howto-page" data-page="${i}">${pg.html}</div>`).join('');
+  els.howtoDots.innerHTML = HOWTO_PAGES.map((_, i) => `<button type="button" class="howto-dot" data-page="${i}" aria-label="Página ${i + 1}"></button>`).join('');
+}
+
+let HOWTO_PAGES = [];
+let howtoPage = 0;
+function showHowToPage(i) {
+  howtoPage = Math.max(0, Math.min(HOWTO_PAGES.length - 1, i));
+  els.howtoGrid.querySelectorAll('.howto-page').forEach((el) => {
+    el.hidden = Number(el.dataset.page) !== howtoPage;
+  });
+  els.howtoDots.querySelectorAll('.howto-dot').forEach((el) => {
+    el.classList.toggle('is-on', Number(el.dataset.page) === howtoPage);
+  });
+  els.howtoTitle.textContent = HOWTO_PAGES[howtoPage].title;
+  els.btnHowtoPrev.disabled = howtoPage === 0;
+  const last = howtoPage === HOWTO_PAGES.length - 1;
+  els.btnHowtoNext.textContent = last ? '¡A jugar!' : 'Siguiente ›';
 }
 
 function openHowTo() {
   buildHowTo();
   closeSettingsMenu();
+  showHowToPage(0);
   els.howto.hidden = false;
 }
 
@@ -3583,6 +3615,28 @@ function bindEvents() {
   els.howto.addEventListener('click', (e) => {
     if (e.target === els.howto) els.howto.hidden = true;
   });
+  els.btnHowtoPrev.addEventListener('click', () => {
+    sound.playClick();
+    showHowToPage(howtoPage - 1);
+  });
+  els.btnHowtoNext.addEventListener('click', () => {
+    sound.playClick();
+    if (howtoPage >= HOWTO_PAGES.length - 1) els.howto.hidden = true;
+    else showHowToPage(howtoPage + 1);
+  });
+  els.howtoDots.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-page]');
+    if (d) showHowToPage(Number(d.dataset.page));
+  });
+  // Deslizar para cambiar de pagina
+  let howtoTouchX = null;
+  els.howtoGrid.addEventListener('touchstart', (e) => { howtoTouchX = e.touches[0].clientX; }, { passive: true });
+  els.howtoGrid.addEventListener('touchend', (e) => {
+    if (howtoTouchX === null) return;
+    const dx = e.changedTouches[0].clientX - howtoTouchX;
+    howtoTouchX = null;
+    if (Math.abs(dx) > 40) showHowToPage(howtoPage + (dx < 0 ? 1 : -1));
+  }, { passive: true });
   els.btnBagInfo.addEventListener('click', (e) => {
     e.stopPropagation();
     sound.playClick();
