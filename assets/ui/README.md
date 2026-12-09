@@ -11,6 +11,8 @@ Iconos sueltos del juego, cada uno **un PNG en esta carpeta**. Si el archivo exi
 | `horse.png` | Caballo (silueta de juego, no la peana 3D) | Ayuda de la bolsa, tutorial y aviso de eliminado | 22–34 px |
 | `gear.png` | Engranaje de ajustes | Botón de ajustes de la partida | 20 px |
 | `rotate-phone.png` | Móvil girando | Aviso de "gira el móvil" en vertical | 48 px |
+| `arrow-down.png` | Flecha hacia abajo | Orden de puestos entre jugadores en la lista de la mesa | 14×13 px |
+| `arrow-btn.png` | Flecha de botón (arriba; se rota 180° para bajar) | Botones de subir y bajar puesto en el lobby | 14 px |
 
 ## Estilo (igual que `assets/tiles/` y `assets/reactions/`)
 

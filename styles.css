@@ -2668,7 +2668,7 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 #lobby-player-list > .player-row { position: relative; }
 #lobby-player-list > .player-row:not(:last-child)::after {
   content: ''; position: absolute; left: 14px; bottom: -13px; width: 14px; height: 13px; pointer-events: none;
-  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 13'%3E%3Cpath d='M7 1v9M3 6.5l4 4 4-4' fill='none' stroke='%23b8946a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background: no-repeat center / contain url("assets/ui/arrow-down.png");
 }
 #lobby-player-list:has(> li:nth-child(5)) { gap: 11px; }
 #lobby-player-list:has(> li:nth-child(5)) > .player-row:not(:last-child)::after { bottom: -11px; height: 11px; }
@@ -3005,6 +3005,8 @@ img.mini-heart-lost { filter: grayscale(1); opacity: 0.35; }
 .go-stat .ui-icon { width: 17px; height: 17px; }
 .radar-hit .ui-icon { width: 13px; height: 13px; }
 img.hb-half { display: block; }
+.arrow-down-flip { transform: rotate(180deg); }
+.reorder-btn .ui-icon { width: 14px; height: 14px; }
 
 /* Movimiento reducido: fuera todos los bucles decorativos infinitos (las animaciones de jugada se quedan) */
 @media (prefers-reduced-motion: reduce) {

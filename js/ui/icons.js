@@ -4,7 +4,7 @@
 // Si existe assets/ui/<id>.png se usa esa imagen en todo el juego; si no, el dibujo SVG de abajo.
 // No hace falta tocar codigo para cambiarlos: lee assets/ui/README.md.
 export const UI_ICON_DIR = 'assets/ui';
-export const UI_ICON_IDS = ['heart', 'trophy', 'crown', 'pencil', 'horse', 'gear', 'rotate-phone'];
+export const UI_ICON_IDS = ['heart', 'trophy', 'crown', 'pencil', 'horse', 'gear', 'rotate-phone', 'arrow-btn'];
 const uiAvailable = new Set();
 export const hasUiIcon = (id) => uiAvailable.has(id);
 export const uiIconUrl = (id) => `${UI_ICON_DIR}/${id}.png`;
@@ -35,6 +35,18 @@ export let CROWN_SVG = `
 export let EDIT_PENCIL_SVG = `
   <svg viewBox="0 0 24 24" class="edit-pencil-svg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
     <path d="M16.5 3.5l4 4L8 20H4v-4L16.5 3.5z"/>
+  </svg>
+`;
+
+export let ARROW_UP_SVG = `
+  <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" aria-hidden="true">
+    <path d="M18 15l-6-6-6 6"/>
+  </svg>
+`;
+
+export let ARROW_DOWN_SVG = `
+  <svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" aria-hidden="true">
+    <path d="M6 9l6 6 6-6"/>
   </svg>
 `;
 
@@ -90,6 +102,10 @@ export function initUiIcons(onChange = () => {}) {
       if (id === 'pencil') EDIT_PENCIL_SVG = uiImg('pencil', 'edit-pencil-svg');
       if (id === 'horse') DIE_ANIMAL_SVG = uiImg('horse', 'horse-icon');
       if (id === 'trophy') TROPHY_SVG = uiImg('trophy', 'trophy-svg');
+      if (id === 'arrow-btn') {
+        ARROW_UP_SVG = uiImg('arrow-btn', 'ui-svg-sm');
+        ARROW_DOWN_SVG = uiImg('arrow-btn', 'ui-svg-sm arrow-down-flip');
+      }
       // Iconos fijos del HTML (engranaje, movil girando): el contenedor lleva data-ui-icon
       document.querySelectorAll(`[data-ui-icon="${id}"] > svg`).forEach((svg) => {
         svg.insertAdjacentHTML('afterend', uiImg(id, svg.getAttribute('class') || ''));

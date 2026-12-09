@@ -18,7 +18,7 @@ import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js'
 import { renderGameSummary } from './gameOverView.js';
 import { REACTIONS, REACTION_IDS, reactionIconHtml } from './reactionIcons.js';
 import { STOMP_IMPACT_MS, STOMP_TOTAL_MS, BOARD_HOP_MS, boardPeanaMotion } from './peanaMotion.js';
-import { initUiIcons, DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
+import { initUiIcons, DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, ARROW_UP_SVG, ARROW_DOWN_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
 import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
 import {
@@ -2879,7 +2879,7 @@ function renderLobby() {
         const upBtn = document.createElement('button');
         upBtn.className = 'reorder-btn';
         upBtn.setAttribute('aria-label', 'Subir puesto');
-        upBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M18 15l-6-6-6 6"/></svg>';
+        upBtn.innerHTML = ARROW_UP_SVG;
         upBtn.disabled = idx === 0;
         upBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -2889,7 +2889,7 @@ function renderLobby() {
         const downBtn = document.createElement('button');
         downBtn.className = 'reorder-btn';
         downBtn.setAttribute('aria-label', 'Bajar puesto');
-        downBtn.innerHTML = '<svg class="ui-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M6 9l6 6 6-6"/></svg>';
+        downBtn.innerHTML = ARROW_DOWN_SVG;
         downBtn.disabled = idx === players.length - 1;
         downBtn.addEventListener('click', (e) => {
           e.stopPropagation();
