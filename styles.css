@@ -2997,3 +2997,19 @@ body:has(.game-over:not([hidden])) .toast { visibility: hidden; }
 .go-row.go-me { background: #ffe7a3; box-shadow: none; }
 .go-v2 .go-side { justify-content: center; }
 .game-over-card.go-v2 { overflow: visible; }
+
+/* Reacciones: tocar el numero de otro jugador para mandarle una cara */
+.radar-medallion { cursor: pointer; }
+.react-menu { position: fixed; z-index: 1500; translate: -50% 0; padding: 6px 8px 8px; border-radius: 4px; background: #fffdf7; box-shadow: 2px 3px 0 #dcc6a0, 4px 8px 14px rgba(110,80,40,.25); animation: react-menu-in .18s ease-out both; }
+.react-menu-title { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 0.75rem; color: #9a7b5c; text-align: center; margin-bottom: 4px; }
+.react-menu-row { display: flex; gap: 6px; }
+.react-menu-row button { width: 44px; height: 44px; border: none; border-radius: 50%; background: #fbf3e2; font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: 1px 2px 0 rgba(90,60,30,.18); }
+.react-menu-row button:active { transform: scale(0.9); }
+@keyframes react-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.95); } }
+.react-bubble { position: fixed; z-index: 1400; translate: -50% 0; font-size: 1.6rem; pointer-events: none; animation: react-bubble 1.6s ease-out both; }
+@keyframes react-bubble { 0% { opacity: 0; transform: translateY(-6px) scale(.5); } 15% { opacity: 1; transform: translateY(4px) scale(1.15); } 75% { opacity: 1; transform: translateY(10px) scale(1); } 100% { opacity: 0; transform: translateY(22px) scale(.9); } }
+.react-big { position: fixed; left: 50%; top: 50%; z-index: 1600; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; animation: react-big 2.2s cubic-bezier(.2,1.5,.4,1) both; }
+.react-face { font-size: clamp(4.5rem, 24vmin, 8rem); line-height: 1; filter: drop-shadow(3px 5px 0 rgba(110,80,40,.25)); }
+.react-from { padding: 3px 14px; border-radius: 3px; background: var(--pc-bg); color: var(--pc-text); box-shadow: 0 0 0 3px var(--pc-border), 2px 4px 0 3px rgba(90,60,30,.2); font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.1rem; }
+@keyframes react-big { 0% { opacity: 0; transform: scale(.3) rotate(-12deg); } 14% { opacity: 1; transform: scale(1.08) rotate(4deg); } 22% { transform: scale(1) rotate(0); } 82% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.9) translateY(-20px); } }
+@media (prefers-reduced-motion: reduce) { .react-big, .react-bubble { animation: none; } }

@@ -66,8 +66,22 @@ const ms = (value) => value / gameSpeed;
 const realSetTimeout = window.setTimeout.bind(window);
 // Sombrea setTimeout solo dentro de este modulo: el ritmo del juego va a gameSpeed.
 // Lo que no es ritmo de juego (red, sincronizacion, toasts) usa realSetTimeout.
+const gameTimers = new Set();
 function setTimeout(fn, delay = 0, ...args) {
-  return realSetTimeout(fn, ms(delay), ...args);
+  const id = realSetTimeout(() => {
+    gameTimers.delete(id);
+    fn(...args);
+  }, ms(delay));
+  gameTimers.add(id);
+  return id;
+}
+function clearTimeout(id) {
+  gameTimers.delete(id);
+  window.clearTimeout(id);
+}
+function clearAllGameTimers() {
+  gameTimers.forEach((id) => window.clearTimeout(id));
+  gameTimers.clear();
 }
 
 function applyGameSpeed(speed) {
@@ -1334,6 +1348,11 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'REACT': {
+      hostHandleReact(msg.from, msg.to, msg.r);
+      break;
+    }
+
     case 'SEND_TILES': {
       hostHandleSendTiles(msg.from, msg.targetId);
       break;
@@ -1467,6 +1486,11 @@ function handleClientMessage(msg) {
 
     case 'KNIGHT_STOMP': {
       handleKnightStomp(msg);
+      break;
+    }
+
+    case 'REACTION': {
+      handleReactionEvent(msg);
       break;
     }
 
@@ -1944,6 +1968,97 @@ function runKnightHopSequence(remainingSteps, totalSteps = remainingSteps) {
   turnMoveTimer = setTimeout(() => {
     runKnightHopSequence(remainingSteps - 1, totalSteps);
   }, hopInterval);
+}
+
+// ==================== REACCIONES ENTRE JUGADORES ====================
+// Toca el numero de otro jugador en la barra de arriba y mandale una cara
+const REACTIONS = ['😂', '😠', '😭', '👏'];
+const lastReactAt = new Map();
+
+function hostHandleReact(fromId, toId, r) {
+  const room = appState.room;
+  if (!room || !REACTIONS.includes(r)) return;
+  const from = room.players.find((p) => p.id === fromId);
+  const to = room.players.find((p) => p.id === toId);
+  if (!from || !to || from.id === to.id) return;
+  const now = Date.now();
+  if (now - (lastReactAt.get(fromId) || 0) < 1200) return;
+  lastReactAt.set(fromId, now);
+  const msg = { type: 'REACTION', from: fromId, to: toId, r };
+  network.broadcast(msg);
+  handleReactionEvent(msg);
+}
+
+function sendReaction(toId, r) {
+  sound.unlock();
+  if (appState.isHost) hostHandleReact(myClientId, toId, r);
+  else network.sendToHost({ type: 'REACT', to: toId, r });
+}
+
+function handleReactionEvent(msg) {
+  const room = appState.room;
+  const from = room?.players.find((p) => p.id === msg.from);
+  if (!from || !REACTIONS.includes(msg.r)) return;
+  // Burbuja pequena sobre el numero de quien la recibe (la ve toda la mesa)
+  const target = els.tableRadar.querySelector(`.radar-medallion[data-player-id="${CSS.escape(msg.to)}"]`);
+  if (target) {
+    const r = target.getBoundingClientRect();
+    const bubble = document.createElement('span');
+    bubble.className = 'react-bubble';
+    bubble.textContent = msg.r;
+    bubble.style.left = `${r.left + r.width / 2}px`;
+    bubble.style.top = `${r.bottom}px`;
+    document.body.appendChild(bubble);
+    realSetTimeout(() => bubble.remove(), 1600);
+  }
+  if (msg.to !== myClientId) return;
+  // A quien va dirigida: cara grande en el centro con el nombre de quien la manda
+  const c = getPlayerColor(from);
+  const big = document.createElement('div');
+  big.className = 'react-big';
+  big.innerHTML = `<span class="react-face">${msg.r}</span><span class="react-from" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}"></span>`;
+  big.querySelector('.react-from').textContent = from.name;
+  document.body.appendChild(big);
+  sound.playClick();
+  sound.vibrate(30);
+  realSetTimeout(() => big.remove(), 2200);
+}
+
+let reactMenu = null;
+function closeReactMenu() {
+  reactMenu?.remove();
+  reactMenu = null;
+}
+
+function openReactMenu(node) {
+  const toId = node.dataset.playerId;
+  closeReactMenu();
+  if (!toId || toId === myClientId) return;
+  const player = appState.room?.players.find((p) => p.id === toId);
+  if (!player) return;
+  const r = node.getBoundingClientRect();
+  reactMenu = document.createElement('div');
+  reactMenu.className = 'react-menu';
+  reactMenu.style.left = `${Math.min(window.innerWidth - 110, Math.max(110, r.left + r.width / 2))}px`;
+  reactMenu.style.top = `${r.bottom + 8}px`;
+  const title = document.createElement('div');
+  title.className = 'react-menu-title';
+  title.textContent = `Para ${player.name}`;
+  const row = document.createElement('div');
+  row.className = 'react-menu-row';
+  REACTIONS.forEach((face) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = face;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sendReaction(toId, face);
+      closeReactMenu();
+    });
+    row.appendChild(b);
+  });
+  reactMenu.append(title, row);
+  document.body.appendChild(reactMenu);
 }
 
 function playerStats(id) {
@@ -2502,7 +2617,11 @@ function setSoundMuted(muted) {
 function debugFinishGame(winnerIndex) {
   const room = appState.room;
   if (!room || room.phase !== 'playing') return;
+  // Corta todo lo pendiente del turno (pasos del caballo, pisotones, ruleta...) para que no siga la partida
+  clearAllGameTimers();
   clearTimeout(turnMoveTimer);
+  clearTimeout(rollAnimTimer);
+  clearTimeout(hostLoopTimer);
   const players = room.players.filter((p) => !p.spectator);
   const winner = players[Math.min(winnerIndex, players.length - 1)];
   if (!winner) return;
@@ -3519,6 +3638,18 @@ function bindEvents() {
     } else {
       network.sendToHost({ type: 'ROLL_DICE' });
     }
+  });
+
+  els.tableRadar.addEventListener('click', (e) => {
+    const node = e.target.closest('.radar-medallion');
+    if (!node) return;
+    e.stopPropagation();
+    if (reactMenu && reactMenu.dataset.for === node.dataset.playerId) return closeReactMenu();
+    openReactMenu(node);
+    if (reactMenu) reactMenu.dataset.for = node.dataset.playerId;
+  });
+  document.addEventListener('click', (e) => {
+    if (reactMenu && !reactMenu.contains(e.target)) closeReactMenu();
   });
 
   els.btnPlayAgain.addEventListener('click', () => {

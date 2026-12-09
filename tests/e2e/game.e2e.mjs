@@ -91,3 +91,35 @@ test('conexion: recargar vuelve al sitio y quien llega tarde mira', { skip, time
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('reacciones: una cara llega a quien va dirigida y no se puede spamear', { skip, timeout: 60000 }, async () => {
+  const { ctx, pages, errors } = await createTable(browser, srv.base, 3);
+  await pages[0].click('#btn-start-game');
+  await pages[1].waitForSelector('.radar-medallion');
+  const anaId = (await room(pages[0])).players[0].id;
+  await pages[1].click(`.radar-medallion[data-player-id="${anaId}"]`);
+  await pages[1].click('.react-menu-row button');
+  await pages[0].waitForSelector('.react-big', { timeout: 5000 });
+  const text = await pages[0].evaluate(() => document.querySelector('.react-big').textContent);
+  assert.match(text, /Bea/);
+  await pages[1].click(`.radar-medallion[data-player-id="${anaId}"]`);
+  await pages[1].click('.react-menu-row button:nth-child(2)');
+  await pages[0].waitForTimeout(400);
+  assert.equal(await pages[0].evaluate(() => document.querySelectorAll('.react-big').length), 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('debug: ganar partida termina al momento aunque haya un turno en marcha', { skip, timeout: 90000 }, async () => {
+  const { ctx, pages, errors } = await createTable(browser, srv.base, 3, { speed: 1 });
+  await pages[0].click('#btn-start-game');
+  await autoplay(pages, { secs: 8 });
+  await pages[0].evaluate(() => window.postMessage({ source: 'ec-sim-parent', type: 'debug-win', winnerIndex: 1 }, '*'));
+  await pages[0].waitForTimeout(6000);
+  const r = await room(pages[0]);
+  assert.equal(r.turnState, 'finished');
+  assert.equal(r.winnerId, r.players[1].id);
+  for (const p of pages) assert.equal(await p.evaluate(() => document.getElementById('game-over').hidden), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
