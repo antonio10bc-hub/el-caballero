@@ -12,6 +12,7 @@ export const ANIMALS = [
   { id: 'penguin', label: 'Pingüino' },
   { id: 'cat', label: 'Gato' },
   { id: 'crab', label: 'Cangrejo' },
+  { id: 'capybara', label: 'Capibara' },
 ];
 
 export function getAnimalLabel(id) {
@@ -238,6 +239,28 @@ function getModelTriangles(animalId) {
     tris.push(...makeBox(0.48, -0.44, 0.08, 0.22, 0.14, 0.12, [196, 68, 48]));
     tris.push(...makeBox(-0.46, -0.44, -0.16, 0.22, 0.14, 0.12, [196, 68, 48]));
     tris.push(...makeBox(0.46, -0.44, -0.16, 0.22, 0.14, 0.12, [196, 68, 48]));
+  } else if (animalId === 'capybara') {
+    // Capibara tranquila: cuerpo de barril marron, cabeza cuadrada con hocico ancho y una mandarina encima
+    const fur = [176, 124, 82];
+    const furDark = [142, 98, 62];
+    const muzzle = [122, 84, 56];
+    tris.push(...makeBox(0, -0.2, -0.02, 0.6, 0.46, 0.86, fur));
+    tris.push(...makeBox(0, 0.04, -0.06, 0.52, 0.08, 0.7, furDark));
+    tris.push(...makeBox(0, 0.1, 0.46, 0.44, 0.4, 0.42, fur));
+    tris.push(...makeBox(0, 0.02, 0.72, 0.4, 0.28, 0.16, muzzle));
+    tris.push(...makeBox(-0.09, 0.1, 0.8, 0.06, 0.05, 0.03, [48, 32, 22]));
+    tris.push(...makeBox(0.09, 0.1, 0.8, 0.06, 0.05, 0.03, [48, 32, 22]));
+    tris.push(...makeBox(-0.15, 0.22, 0.68, 0.07, 0.06, 0.04, [36, 24, 18]));
+    tris.push(...makeBox(0.15, 0.22, 0.68, 0.07, 0.06, 0.04, [36, 24, 18]));
+    tris.push(...makeBox(-0.17, 0.33, 0.34, 0.1, 0.08, 0.08, furDark));
+    tris.push(...makeBox(0.17, 0.33, 0.34, 0.1, 0.08, 0.08, furDark));
+    // Mandarina en la cabeza
+    tris.push(...makeBox(0, 0.37, 0.46, 0.17, 0.14, 0.17, [250, 152, 42]));
+    tris.push(...makeBox(0.04, 0.46, 0.46, 0.08, 0.04, 0.06, [92, 172, 82]));
+    tris.push(...makeBox(-0.18, -0.48, 0.26, 0.14, 0.18, 0.14, furDark));
+    tris.push(...makeBox(0.18, -0.48, 0.26, 0.14, 0.18, 0.14, furDark));
+    tris.push(...makeBox(-0.18, -0.48, -0.3, 0.14, 0.18, 0.14, furDark));
+    tris.push(...makeBox(0.18, -0.48, -0.3, 0.14, 0.18, 0.14, furDark));
   } else {
     // Caballo crema luminoso con crin coral calida y montura dorada
     tris.push(...makeBox(0, -0.2, 0, 0.56, 0.44, 0.86, [255, 246, 228]));
