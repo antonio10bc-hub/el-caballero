@@ -3006,7 +3006,8 @@ img.mini-heart-lost { filter: grayscale(1); opacity: 0.35; }
 .radar-hit .ui-icon { width: 13px; height: 13px; }
 img.hb-half { display: block; }
 .arrow-down-flip { transform: rotate(180deg); }
-.reorder-btn .ui-icon { width: 14px; height: 14px; }
+.reorder-btn { padding: 0; }
+.reorder-btn .ui-icon { width: 14px; height: 14px; display: block; }
 
 /* Movimiento reducido: fuera todos los bucles decorativos infinitos (las animaciones de jugada se quedan) */
 @media (prefers-reduced-motion: reduce) {
