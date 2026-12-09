@@ -2185,6 +2185,7 @@ function stompThen(landed, apply) {
 function handleKnightStomp(msg) {
   if (msg.playerId !== myClientId || !boardPeanaCanvas) return;
   startPeanaStomp();
+  sound.playStompUp();
   sound.vibrate(20);
 }
 
@@ -2474,20 +2475,20 @@ function handleKnightImpactEvent(impactMsg) {
       appState.room.direction = impactMsg.direction;
       els.tilesStage.classList.toggle('tiles-stage-reverse', impactMsg.direction === -1);
     }
-    sound.playTileBuild();
+    sound.playSpecial('reverse');
     flash('tile-fx-reverse');
     showToast('¡Cambio de sentido! El caballo da la vuelta');
   } else if (effect === 'shield') {
-    sound.playTileBuild();
     if (isMine) sound.vibrate([40, 30, 40]);
+    sound.playSpecial('shield');
     flash('tile-fx-shield');
     showToast(`¡Escudo! ${impactMsg.victimName} no pierde vida y el escudo se rompe`);
   } else if (effect === 'heal') {
-    sound.playTileBuild();
     if (isMine) {
       sound.vibrate(50);
       flashScreenEdges('green');
     }
+    sound.playSpecial('heal');
     flash('tile-fx-heal');
     showToast(
       impactMsg.healed > 0
@@ -2495,12 +2496,12 @@ function handleKnightImpactEvent(impactMsg) {
         : `¡Curación! ${impactMsg.victimName} ya tenía todas sus vidas`
     );
   } else if (effect === 'ice') {
-    sound.playTileBuild();
+    sound.playSpecial('ice');
     flash('tile-fx-ice');
     showToast('¡Hielo! El caballo resbala una casilla más');
   } else if (effect === 'spring') {
-    sound.playTileBuild();
     if (isMine) sound.vibrate([30, 20, 60]);
+    sound.playSpecial('spring');
     flash('tile-fx-spring');
     showToast('¡Muelle! El caballo salta al jugador siguiente');
   } else {
