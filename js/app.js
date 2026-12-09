@@ -164,12 +164,12 @@ function addTileToPlayer(player, side = 'right', kind = 'normal', fromId = null)
   return Boolean(res);
 }
 
-function cycleRoomOption(key) {
+function setRoomOption(key, value) {
   const opt = ROOM_OPTIONS[key];
-  if (!opt || !appState.isHost || appState.room.phase !== 'lobby') return;
+  if (!opt || !opt.values.includes(value) || !appState.isHost || appState.room.phase !== 'lobby') return;
   const settings = roomSettings();
-  const i = opt.values.indexOf(settings[key]);
-  settings[key] = opt.values[(i + 1) % opt.values.length];
+  if (settings[key] === value) return;
+  settings[key] = value;
   appState.room.settings = settings;
   appState.room.players.forEach((p) => {
     p.lives = settings.lives;
@@ -185,10 +185,48 @@ function renderLobbyOptions() {
     .map(([key, opt]) => {
       const text = opt.label(settings[key]);
       return host
-        ? `<button type="button" class="lobby-option" data-option="${key}" title="Cambiar">${text}</button>`
+        ? `<button type="button" class="lobby-option" data-option="${key}" aria-haspopup="listbox" title="Cambiar">${text}${EDIT_PENCIL_SVG}</button>`
         : `<span class="lobby-option lobby-option-ro">${text}</span>`;
     })
     .join('');
+}
+
+// Desplegable de una opcion de sala (solo anfitrion, en el lobby)
+let optionMenuEl = null;
+function closeOptionMenu() {
+  if (optionMenuEl) optionMenuEl.remove();
+  optionMenuEl = null;
+}
+function openOptionMenu(btn) {
+  const key = btn.dataset.option;
+  const opt = ROOM_OPTIONS[key];
+  const wasOpen = optionMenuEl && optionMenuEl.dataset.option === key;
+  closeOptionMenu();
+  if (!opt || wasOpen) return;
+  const current = roomSettings()[key];
+  const menu = document.createElement('div');
+  menu.className = 'lobby-option-menu';
+  menu.dataset.option = key;
+  menu.setAttribute('role', 'listbox');
+  menu.innerHTML = opt.values
+    .map((v) => `<button type="button" role="option" class="lobby-option-item${v === current ? ' is-current' : ''}" data-value="${v}">${opt.label(v)}</button>`)
+    .join('');
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  const w = Math.max(r.width, menu.offsetWidth);
+  menu.style.minWidth = `${r.width}px`;
+  menu.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - w - 6))}px`;
+  const below = r.bottom + 4;
+  menu.style.top = below + menu.offsetHeight > window.innerHeight - 6 ? `${Math.max(6, r.top - menu.offsetHeight - 4)}px` : `${below}px`;
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-value]');
+    if (!item) return;
+    sound.playClick();
+    const raw = item.dataset.value;
+    setRoomOption(key, opt.values.find((v) => String(v) === raw));
+    closeOptionMenu();
+  });
+  optionMenuEl = menu;
 }
 
 function renderVibrationBadge() {
@@ -607,6 +645,7 @@ function startVersionWatch() {
 }
 
 function switchView(viewName) {
+  closeOptionMenu();
   appState.view = viewName;
   if (viewName !== 'board' && reloadIfNewVersion()) return;
   isEditingMyName = false;
@@ -3509,8 +3548,12 @@ function bindEvents() {
     if (!btn || !appState.isHost) return;
     sound.unlock();
     sound.playClick();
-    cycleRoomOption(btn.dataset.option);
+    openOptionMenu(btn);
   });
+  document.addEventListener('pointerdown', (e) => {
+    if (optionMenuEl && !optionMenuEl.contains(e.target) && !e.target.closest('[data-option]')) closeOptionMenu();
+  });
+  window.addEventListener('resize', closeOptionMenu);
 
   els.btnBackLobby.addEventListener('click', () => {
     sound.playClick();

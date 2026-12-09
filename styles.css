@@ -2933,8 +2933,13 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 /* Opciones de sala en la franja del lobby (el anfitrion las cambia tocandolas) */
 .lobby-options { margin-left: auto; display: flex; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .lobby-option { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 0.74rem; line-height: 1; padding: 7px 10px; border: none; border-radius: 3px; background: #fffdf7; color: #4a2d18; box-shadow: 1px 2px 0 rgba(90,60,30,.22); white-space: nowrap; }
-button.lobby-option { cursor: pointer; }
-button.lobby-option::after { content: ' ▸'; color: #d98e16; }
+button.lobby-option { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+button.lobby-option .edit-pencil-svg { width: 11px; height: 11px; }
+.lobby-option-menu { position: fixed; z-index: 3000; display: flex; flex-direction: column; padding: 4px; gap: 2px; background: #fffdf7; border-radius: 4px; box-shadow: 2px 4px 0 rgba(90,60,30,.25), 0 0 0 1px rgba(90,60,30,.12); }
+.lobby-option-item { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 0.82rem; text-align: left; padding: 9px 12px; border: none; border-radius: 3px; background: transparent; color: #4a2d18; cursor: pointer; white-space: nowrap; }
+.lobby-option-item:active, .lobby-option-item:hover { background: #f6ead2; }
+.lobby-option-item.is-current { background: #fbe3b0; }
+.lobby-option-item.is-current::after { content: ' ✓'; color: #b87a14; }
 button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(90,60,30,.22); }
 .lobby-option-ro { opacity: 0.8; }
 
