@@ -3323,6 +3323,13 @@ function renderTurnStage() {
     const count = ensureTileColors(p, players.indexOf(p)).length;
     tiles.textContent = `${count} ${count === 1 ? 'casilla' : 'casillas'}`;
     btn.append(badge, name, tiles);
+    // Tarjeta entera del color del jugador
+    const pc = getPlayerColor(p);
+    btn.style.setProperty('--pc-bg', pc.bg);
+    btn.style.setProperty('--pc-border', pc.border);
+    btn.style.setProperty('--pc-text', pc.text);
+    btn.style.setProperty('--pc-light', pc.light);
+    btn.classList.add('target-btn-colored');
     btn.addEventListener('click', () => {
       sound.unlock();
       sound.playClick();

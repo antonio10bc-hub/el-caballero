@@ -2922,3 +2922,9 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 rgb
 @keyframes bag-info-nudge { 0%, 85%, 100% { transform: scale(1); } 92% { transform: scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .bag-hint-row .bag-info-btn { animation: none; } }
 .bag-hint-row .bag-info { top: auto; bottom: calc(100% + 2px); right: -44px; gap: 3px; padding: 6px 10px; }
+
+/* Selector de jugador: cada tarjeta entera del color de su jugador */
+.target-btn.target-btn-colored { background: var(--pc-bg) !important; box-shadow: inset 0 0 0 2px var(--pc-border), 2px 3px 0 var(--pc-border) !important; }
+.target-btn-colored .target-badge { background: rgba(255, 255, 255, 0.6) !important; color: var(--pc-text) !important; box-shadow: inset 0 0 0 2px var(--pc-border) !important; border: none !important; }
+.target-btn-colored .target-name, .target-btn-me.target-btn-colored .target-name { color: var(--pc-text) !important; }
+.target-btn-colored .target-tiles { color: var(--pc-text) !important; opacity: 0.75; }
