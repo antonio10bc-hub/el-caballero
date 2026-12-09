@@ -3750,6 +3750,17 @@ function bindEvents() {
       updateLobbyPeanaSizing();
     }, 120);
   });
+  // En móvil real el hueco de las peanas cambia sin 'resize' fiable (giro, barra del
+  // navegador, fuentes, chips de ajustes): se recalcula siempre que cambie su tamaño real
+  if ('ResizeObserver' in window) {
+    let lastW = 0, lastH = 0;
+    new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (Math.abs(width - lastW) < 1 && Math.abs(height - lastH) < 1) return;
+      lastW = width; lastH = height;
+      updateLobbyPeanaSizing();
+    }).observe(els.lobbyPeanaGrid);
+  }
 
   window.addEventListener('beforeunload', () => {
     network.disconnect();
