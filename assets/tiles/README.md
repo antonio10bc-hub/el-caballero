@@ -7,16 +7,16 @@ Esta carpeta tiene **un icono por tipo de ficha**. El juego los usa en todas par
 | Archivo | Ficha | Qué hace en el juego | Color de referencia |
 |---|---|---|---|
 | `normal.svg` | Casilla | Si el caballo cae, su dueño pierde 1 vida | tierra/naranja suave |
-| `bomb.svg` | Bomba | Pierde 2 vidas | oscuro con mecha naranja |
-| `reverse.svg` | Cambio de sentido | El caballo da la vuelta (solo 1 por partida) | azul |
-| `shield.svg` | Escudo | Para un golpe y se rompe | azul claro |
-| `heal.svg` | Curación | Gana 1 vida | verde |
-| `ice.svg` | Hielo | El caballo resbala 1 casilla más | celeste |
-| `spring.svg` | Muelle | Salta a la primera casilla del jugador siguiente | dorado/marrón |
+| `bomb.png` | Bomba | Pierde 2 vidas | oscuro con mecha naranja |
+| `reverse.png` | Cambio de sentido | El caballo da la vuelta (solo 1 por partida) | azul |
+| `shield.png` | Escudo | Para un golpe y se rompe | azul claro y borde dorado |
+| `heal.png` | Curación | Gana 1 vida | verde |
+| `ice.png` | Hielo | El caballo resbala 1 casilla más | celeste |
+| `spring.png` | Muelle | Salta a la primera casilla del jugador siguiente | dorado/marrón |
 
 ## Requisitos
 
-- **Formato:** SVG (recomendado) con `xmlns="http://www.w3.org/2000/svg"` y un `viewBox` **cuadrado** (por ejemplo `0 0 64 64`). Sin `width`/`height` fijos: el juego los escala.
+- **Formato:** `normal.svg` para la casilla base y **PNG 256×256 con fondo transparente** para las fichas especiales (estilo *Sticker Papercraft*: 2D cartoon plano con contorno marrón oscuro `#4a2d18` y borde troquelado blanco).
 - **Estilo:** todos iguales entre sí, **2D plano**, sin 3D, sin degradados complejos ni sombras realistas. Mismo grosor de contorno en todos (contorno oscuro de unos 2/24 del tamaño) y esquinas redondeadas, a juego con el estilo papel/cartulina del juego (fondo crema `#fffdf7`, marrones `#4a2d18`).
 - **Fondo transparente.** No dibujes la casilla de fondo: el juego ya pone la ficha debajo.
 - **Sin texto** dentro del icono.

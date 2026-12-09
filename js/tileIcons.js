@@ -4,13 +4,15 @@
 //
 // Para cambiar los dibujos NO hace falta tocar codigo: sustituye los archivos de assets/tiles/
 // (uno por tipo, mismo nombre). Lee assets/tiles/README.md para el estilo y las medidas.
-// Si se anade un tipo nuevo en js/rules.js (TILE_KINDS), basta con crear assets/tiles/<id>.svg.
+// La casilla base usa normal.svg; las fichas especiales usan PNG con fondo transparente.
 
 export const TILE_ICON_DIR = 'assets/tiles';
 
 // Ruta del icono de un tipo de ficha (id de TILE_KINDS: normal, bomb, reverse, shield, heal, ice, spring)
 export function tileIconUrl(kind) {
-  return `${TILE_ICON_DIR}/${kind || 'normal'}.svg`;
+  const id = kind || 'normal';
+  const ext = id === 'normal' ? 'svg' : 'png';
+  return `${TILE_ICON_DIR}/${id}.${ext}`;
 }
 
 // HTML del icono listo para insertar. Las medidas las pone el contenedor (clase .tile-icon en styles.css).
