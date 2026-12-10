@@ -714,9 +714,19 @@ function startVersionWatch() {
   });
 }
 
+// Prueba: el movil que tiene el caballo en ese momento pone el fondo salmon (clase en <html>)
+function setKnightHere(on) {
+  document.documentElement.classList.toggle('knight-here', Boolean(on) && appState.view === 'board');
+}
+
 function switchView(viewName) {
   closeOptionMenu();
-  if (viewName !== 'board') hideRouletteScreen(true);
+  if (viewName !== 'board') {
+    hideRouletteScreen(true);
+    setKnightHere(false);
+    peekMyTiles = false;
+    if (peekBackBtn) peekBackBtn.hidden = true;
+  }
   appState.view = viewName;
   if (viewName !== 'board' && reloadIfNewVersion()) return;
   isEditingMyName = false;
@@ -2485,6 +2495,27 @@ function playReceiveAnimation(kind) {
 let lastPlacedSide = null;
 let lastSpotlightKey = null;
 let overlayWasActive = false;
+// Al elegir para quien es la ficha: el ojo de la fila "Tú" oculta el selector para ver mis fichas
+let peekMyTiles = false;
+let peekBackBtn = null;
+const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5c2 0 3.7.6 5.1 1.5M22 12s-3.6 6.5-10 6.5c-2 0-3.7-.6-5.1-1.5"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/></svg>';
+
+function updatePeekBackButton(show) {
+  if (!peekBackBtn) {
+    peekBackBtn = document.createElement('button');
+    peekBackBtn.type = 'button';
+    peekBackBtn.className = 'peek-back-btn';
+    peekBackBtn.innerHTML = `${EYE_OFF_SVG}<span>Volver a elegir</span>`;
+    peekBackBtn.addEventListener('click', () => {
+      sound.playClick();
+      peekMyTiles = false;
+      renderTurnStage();
+    });
+    document.body.appendChild(peekBackBtn);
+  }
+  peekBackBtn.hidden = !show;
+}
 
 function placeReceivedTile(side) {
   if (Date.now() < receiveReadyAt) return;
@@ -2720,6 +2751,7 @@ function applyKnightLandingVisuals(stepMsg = null) {
 
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
   els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
+    setKnightHere(isOnMyPhone);
 
   const medallions = els.tableRadar.querySelectorAll('.radar-medallion');
   medallions.forEach((node) => {
@@ -3344,7 +3376,10 @@ function renderBoard() {
   }
 
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
-  if (!appState.activeKnight) els.tilesStage.classList.remove('tiles-stage-has-knight');
+  if (!appState.activeKnight) {
+    els.tilesStage.classList.remove('tiles-stage-has-knight');
+    setKnightHere(false);
+  }
   renderRollPreview();
   const spotlight = appState.room.turnState === 'knight_ready';
   els.tilesStage.classList.toggle('knight-spotlight', spotlight);
@@ -3355,6 +3390,7 @@ function renderBoard() {
   if (appState.activeKnight) {
     const isOnMyPhone = appState.activeKnight.playerId === myClientId;
     els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
+    setKnightHere(isOnMyPhone);
     if (isOnMyPhone) {
       const targetCard = els.tilesRow.querySelector(
         `.tile-card[data-tile-index="${appState.activeKnight.tileIndex}"]`
@@ -3537,6 +3573,10 @@ function renderTurnStage() {
     else if (state === 'choosing_target' || state === 'sending') mode = 'target';
     else if (state === 'waiting_roll' || state === 'rolling') mode = 'dice';
   }
+  // Mirando mis fichas con el ojo: el selector se aparta y se ve mi tablero
+  if (!(isMyTurn && state === 'choosing_target')) peekMyTiles = false;
+  if (mode === 'target' && peekMyTiles) mode = 'none';
+  updatePeekBackButton(peekMyTiles && appState.view === 'board');
 
   const active = mode !== 'none';
   els.turnStage.hidden = !active;
@@ -3641,7 +3681,21 @@ function renderTurnStage() {
     return btns;
   };
   const candidates = getTargetCandidates();
-  const meRow = candidates.some((p) => p.id === myClientId) ? makeRow('target-row-me', 'Tú') : null;
+  // La fila "Tú" siempre esta, aunque no puedas quedartela: lleva el ojo para ver tus fichas
+  const meRow = makeRow('target-row-me', 'Tú');
+  const eye = document.createElement('button');
+  eye.type = 'button';
+  eye.className = 'target-eye-btn';
+  eye.setAttribute('aria-label', 'Ver mis fichas');
+  eye.title = 'Ver mis fichas';
+  eye.innerHTML = EYE_SVG;
+  eye.addEventListener('click', () => {
+    sound.unlock();
+    sound.playClick();
+    peekMyTiles = true;
+    renderTurnStage();
+  });
+  meRow.parentElement.insertBefore(eye, meRow.parentElement.firstChild);
   const othersRow = candidates.some((p) => p.id !== myClientId) ? makeRow('target-row-others', 'Los demás') : null;
   candidates.forEach((p) => {
     const btn = document.createElement('button');
