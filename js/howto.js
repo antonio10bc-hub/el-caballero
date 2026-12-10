@@ -51,7 +51,7 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
       title: 'Fichas especiales',
       html: `<div class="howto-specials">
         ${special('bomb', `<b class="howto-dmg">−2</b>${HEART_MINI()}${HEART_MINI()}`, 'Pierdes 2 vidas.')}
-        ${special('reverse', `<b class="howto-rev">⇄</b>${HEART_MINI(true)}`, 'El caballo da la vuelta. Nadie pierde vida. Solo sale una por partida.')}
+        ${special('reverse', `<b class="howto-rev">⇄</b><b class="howto-dmg">−1</b>${HEART_MINI()}`, 'El caballo da la vuelta. Si cae justo aquí, pierdes 1 vida. Solo sale una por partida.')}
         ${special('shield', `<b class="howto-rev">0</b>${HEART_MINI(true)}`, 'Para un golpe y se rompe.')}
         ${special('heal', `<b class="howto-heal">+1</b>${HEART_MINI()}`, 'Ganas 1 vida en vez de perderla.')}
         ${special('ice', `<b class="howto-rev">+1 ➜</b>`, 'Resbala y avanza 1 casilla más.')}
@@ -108,7 +108,7 @@ export function renderBagInfo(els, { onBoard, drawn = {}, tileKindIcon }) {
   const effect = {
     normal: `<b>−1</b>${HEART_MINI()}`,
     bomb: `<b>−2</b>${HEART_MINI()}${HEART_MINI()}`,
-    reverse: `<b class="bag-info-rev">⇄</b>${HEART_MINI(true)}`,
+    reverse: `<b class="bag-info-rev">⇄</b><b>−1</b>${HEART_MINI()}`,
     shield: `<b class="bag-info-rev">0</b>${HEART_MINI(true)}`,
     heal: `<b class="bag-info-heal">+1</b>${HEART_MINI()}`,
     ice: `<b class="bag-info-rev">+1 ➜</b>`,

@@ -715,6 +715,7 @@ function startVersionWatch() {
 
 function switchView(viewName) {
   closeOptionMenu();
+  if (viewName !== 'board') hideRouletteScreen(true);
   appState.view = viewName;
   if (viewName !== 'board' && reloadIfNewVersion()) return;
   isEditingMyName = false;
@@ -1072,6 +1073,9 @@ const MIGRATION_STEP_MS = 2500;
 const lastSeen = new Map();
 let lastHostMsgAt = 0;
 let hostDroppedAt = 0;
+let lastPresenceTickAt = 0;
+// Sitio en la lista de quien sale del lobby por estar fuera mucho rato: si vuelve, recupera su puesto
+const lobbySeatMemory = new Map();
 
 function currentHostId() {
   return appState.room?.players?.find((p) => p.isHost)?.id || null;
@@ -1118,7 +1122,7 @@ function presenceTick() {
 function hostPresenceTick() {
   const room = appState.room;
   const now = Date.now();
-  network.broadcast({ type: 'HOST_BEAT', epoch: room.hostEpoch || 0 });
+  network.broadcast({ type: 'HOST_BEAT', epoch: room.hostEpoch || 0, rev: room.rev || 0 });
 
   room.players.forEach((p) => {
     if (p.id === myClientId) return;
@@ -1130,6 +1134,7 @@ function hostPresenceTick() {
   if (room.phase === 'lobby') {
     const gone = room.players.filter((p) => p.connected === false && !p.isHost && now - (p.offSince || now) > LOBBY_REMOVE_AFTER_MS);
     if (gone.length) {
+      gone.forEach((p) => lobbySeatMemory.set(p.id, room.players.indexOf(p)));
       room.players = room.players.filter((p) => !gone.includes(p));
       gone.forEach((p) => {
         if (room.animalVotes) delete room.animalVotes[p.id];
@@ -1166,6 +1171,16 @@ function hostPresenceTick() {
 function clientPresenceTick() {
   if (!appState.joinedConfirmed) return;
   const now = Date.now();
+  // El movil estaba dormido o en otra app (los temporizadores se paran): no es que el anfitrion
+  // se haya ido, es que no hemos escuchado. Si tomara el relevo con su copia vieja de la sala,
+  // la mesa se quedaria con datos antiguos (p. ej. el orden del lobby de antes). Primero escucha.
+  const sinceLastTick = now - (lastPresenceTickAt || now);
+  lastPresenceTickAt = now;
+  if (sinceLastTick > PRESENCE_TICK_MS * 2.5) {
+    lastHostMsgAt = now;
+    hostDroppedAt = 0;
+    return;
+  }
   const silence = hostDroppedAt
     ? Math.max(now - lastHostMsgAt, now - hostDroppedAt + (HOST_SILENCE_MS - HOST_DROPPED_GRACE_MS))
     : now - lastHostMsgAt;
@@ -1180,7 +1195,12 @@ function clientPresenceTick() {
 }
 
 // Dos anfitriones a la vez: cede el de relevo mas antiguo (o, empatados, el de id mayor)
+// salvo que el otro tenga una copia mas vieja de la sala (rev menor): gana siempre el estado mas reciente,
+// para que un movil que despierta con datos antiguos no pise lo que ha cambiado mientras tanto.
 function shouldYieldHostTo(msg) {
+  const theirRev = msg.type === 'STATE' ? msg.room?.rev || 0 : msg.rev || 0;
+  const myRev = appState.room.rev || 0;
+  if (theirRev !== myRev) return theirRev > myRev;
   const theirEpoch = msg.type === 'STATE' ? msg.room?.hostEpoch || 0 : msg.epoch || 0;
   const myEpoch = appState.room.hostEpoch || 0;
   if (theirEpoch !== myEpoch) return theirEpoch > myEpoch;
@@ -1228,7 +1248,12 @@ function becomeHost({ resumed = false } = {}) {
   });
   // Un relevo sube la "epoca"; el anfitrion que vuelve tras recargar conserva la suya, asi que
   // si mientras tanto otro tomo el relevo (epoca mayor), es el que vuelve quien cede.
-  if (!resumed) room.hostEpoch = (room.hostEpoch || 0) + 1;
+  if (!resumed) {
+    room.hostEpoch = (room.hostEpoch || 0) + 1;
+    // El relevo no es un cambio de la sala: se anuncia con la misma version que tenia, asi si el
+    // anfitrion de verdad sigue vivo y ha cambiado algo despues (version mayor), gana el suyo
+    room.rev = Math.max(0, (room.rev || 0) - 1);
+  }
 
   recoverTurnState();
   saveSession();
@@ -1342,6 +1367,12 @@ function handleHostMessage(msg) {
           rec.outAnnounced = true;
           appState.room.players.push(rec);
           showToast(`${rec.name} mira la partida (juega en la próxima)`);
+        } else if (lobbySeatMemory.has(rec.id)) {
+          // Vuelve alguien que salio del lobby: a su puesto de antes, no al final
+          const at = Math.min(lobbySeatMemory.get(rec.id), appState.room.players.length);
+          lobbySeatMemory.delete(rec.id);
+          appState.room.players.splice(at, 0, rec);
+          showToast(`${msg.name || 'Un jugador'} ha vuelto`);
         } else {
           appState.room.players.push(rec);
           showToast(`${msg.name || 'Un jugador'} se ha unido`);
@@ -1596,6 +1627,8 @@ function handleClientMessage(msg) {
 // ==================== LÓGICA DEL ANFITRIÓN Y TURNOS ====================
 function broadcastState() {
   if (!appState.isHost) return;
+  // Version de la sala: sube con cada cambio del anfitrion
+  appState.room.rev = (appState.room.rev || 0) + 1;
   network.broadcast({
     type: 'STATE',
     room: appState.room,
@@ -1695,12 +1728,12 @@ function startNewRoundAsHost(resolveVotes = false) {
 }
 
 // ==================== APERTURA: RULETA, PEANA, VUELTA Y "¡EMPEZAMOS!" ====================
-// 1) ruleta de bordes amarillos por todos los moviles que frena en uno al azar
-// 2) aparece la peana en su ficha  3) da una vuelta a la mesa  4) cartel  5) turno 1 de ese jugador
+// 1) ruleta: la pantalla del movil al que le toca se pone amarilla entera con "Empieza..." y va
+//    pasando de movil en movil hasta frenar en uno al azar, que se queda amarillo con su nombre
+// 2) la peana cae en su ficha y se queda ahi  3) cartel  4) turno 1 de ese jugador
 const OPENING_FIRST_MS = 900;
-const PEANA_APPEAR_PAUSE_MS = 700;
-const OPENING_LAP_PAUSE_MS = 1200;
-const OPENING_HOP_MS = 950;
+const ROULETTE_NAME_MS = 1900;
+const OPENING_START_PAUSE_MS = 1200;
 const BANNER_MS = 1700;
 
 function runOpeningSequence() {
@@ -1709,7 +1742,7 @@ function runOpeningSequence() {
   runRoulette(players, 'opening', OPENING_FIRST_MS, (chosen) => openingShowPeana(players.indexOf(chosen)));
 }
 
-// Ruleta de bordes amarillos por los candidatos (en orden de mesa) que frena en uno al azar.
+// Ruleta de pantallas amarillas por los candidatos (en orden de mesa) que frena en uno al azar.
 // Solo sigue mientras la partida este en el estado indicado.
 function runRoulette(candidates, state, firstDelay, onDone) {
   const n = candidates.length;
@@ -1722,7 +1755,8 @@ function runRoulette(candidates, state, firstDelay, onDone) {
   const nextTick = () => {
     if (appState.room.phase !== 'playing' || appState.room.turnState !== state) return;
     const final = tick === totalTicks - 1;
-    const msg = { type: 'ROULETTE_TICK', playerId: candidates[tick % n].id, final, executeAt: Date.now() + LEAD_TIME_MS };
+    const p = candidates[tick % n];
+    const msg = { type: 'ROULETTE_TICK', playerId: p.id, name: p.name, kind: state, final, executeAt: Date.now() + LEAD_TIME_MS };
     network.broadcast(msg);
     scheduleRouletteTick(msg);
     tick += 1;
@@ -1730,7 +1764,7 @@ function runRoulette(candidates, state, firstDelay, onDone) {
       turnMoveTimer = setTimeout(() => {
         if (appState.room.phase !== 'playing' || appState.room.turnState !== state) return;
         onDone(candidates[winner]);
-      }, PEANA_APPEAR_PAUSE_MS + 500);
+      }, ROULETTE_NAME_MS + LEAD_TIME_MS);
       return;
     }
     // Frena poco a poco: rapido al principio, lento al final
@@ -1746,29 +1780,19 @@ function openingShowPeana(winner) {
   const track = buildTrack(players);
   const slot = track.find((t) => t.playerId === players[winner].id);
   if (!slot) return;
+  // La peana cae en su ficha y se queda ahi (sin vuelta a la mesa)
   triggerHostStep(slot.globalIndex, { appear: true });
-  // Vuelta completa a la mesa (una ficha por jugador al empezar) hasta volver a su sitio
-  let hops = track.length;
-  const hop = () => {
+  turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing' || appState.room.turnState !== 'opening') return;
-    if (hops <= 0) {
-      turnMoveTimer = setTimeout(() => {
-        const banner = { type: 'BANNER', text: '¡Empezamos!' };
-        network.broadcast(banner);
-        showBanner(banner.text);
-        turnMoveTimer = setTimeout(() => {
-          if (appState.room.phase !== 'playing') return;
-          beginTurn(winner);
-          hostSync();
-        }, BANNER_MS);
-      }, 500);
-      return;
-    }
-    hops -= 1;
-    triggerHostStep();
-    turnMoveTimer = setTimeout(hop, OPENING_HOP_MS);
-  };
-  turnMoveTimer = setTimeout(hop, OPENING_LAP_PAUSE_MS);
+    const banner = { type: 'BANNER', text: '¡Empezamos!' };
+    network.broadcast(banner);
+    showBanner(banner.text);
+    turnMoveTimer = setTimeout(() => {
+      if (appState.room.phase !== 'playing') return;
+      beginTurn(winner);
+      hostSync();
+    }, BANNER_MS);
+  }, OPENING_START_PAUSE_MS);
 }
 
 function scheduleRouletteTick(msg) {
@@ -1778,8 +1802,11 @@ function scheduleRouletteTick(msg) {
     pendingStepTimers.delete(timer);
     if (appState.view !== 'board') return;
     highlightRadar(msg.playerId);
-    if (msg.playerId !== myClientId) return;
-    pulseEdges('yellow', msg.final);
+    if (msg.playerId !== myClientId) {
+      hideRouletteScreen();
+      return;
+    }
+    showRouletteScreen(msg);
     if (msg.final) {
       sound.playTileBuild();
       sound.vibrate([40, 40, 80]);
@@ -1788,6 +1815,50 @@ function scheduleRouletteTick(msg) {
     }
   }, delay);
   pendingStepTimers.add(timer);
+}
+
+// Pantalla entera amarilla en el movil al que le toca la ruleta: "Empieza..." mientras gira
+// y, cuando frena, el nombre de quien empieza (o donde aparece la peana) en grande
+let rouletteEl = null;
+let rouletteHideTimer = null;
+function showRouletteScreen(msg) {
+  clearTimeout(rouletteHideTimer);
+  if (!rouletteEl || !rouletteEl.isConnected) {
+    rouletteEl = document.createElement('div');
+    rouletteEl.className = 'roulette-screen';
+    rouletteEl.innerHTML = '<span class="roulette-kicker"></span><span class="roulette-text"></span>';
+    document.body.appendChild(rouletteEl);
+  }
+  const opening = msg.kind !== 'roulette';
+  const kicker = rouletteEl.querySelector('.roulette-kicker');
+  const text = rouletteEl.querySelector('.roulette-text');
+  rouletteEl.classList.toggle('roulette-final', Boolean(msg.final));
+  rouletteEl.classList.remove('roulette-out');
+  if (msg.final) {
+    kicker.textContent = opening ? 'Empieza' : 'La peana aparece en';
+    text.textContent = msg.name || '';
+    // Se va justo antes de que caiga la peana en su ficha
+    rouletteHideTimer = realSetTimeout(() => hideRouletteScreen(), ms(ROULETTE_NAME_MS) - 150);
+  } else {
+    kicker.textContent = '';
+    text.textContent = opening ? 'Empieza...' : 'Aparece...';
+  }
+  rouletteEl.classList.add('roulette-on');
+  // Reinicia el golpe de entrada en cada paso de la ruleta
+  text.style.animation = 'none';
+  void text.offsetWidth;
+  text.style.animation = '';
+}
+
+function hideRouletteScreen(now = false) {
+  clearTimeout(rouletteHideTimer);
+  if (!rouletteEl || !rouletteEl.classList.contains('roulette-on')) return;
+  if (now) {
+    rouletteEl.classList.remove('roulette-on', 'roulette-final', 'roulette-out');
+    return;
+  }
+  rouletteEl.classList.add('roulette-out');
+  rouletteHideTimer = realSetTimeout(() => rouletteEl?.classList.remove('roulette-on', 'roulette-final', 'roulette-out'), 260);
 }
 
 function highlightRadar(playerId) {
@@ -2045,7 +2116,8 @@ function hostHandleReact(fromId, toId, r) {
   const now = Date.now();
   if (now - (lastReactAt.get(fromId) || 0) < 1200) return;
   lastReactAt.set(fromId, now);
-  const msg = { type: 'REACTION', from: fromId, to: toId, r };
+  // Quien la manda va en "by": la red pone en "from" a quien publica, y aqui publica el anfitrion
+  const msg = { type: 'REACTION', by: fromId, to: toId, r };
   network.broadcast(msg);
   handleReactionEvent(msg);
 }
@@ -2058,19 +2130,38 @@ function sendReaction(toId, r) {
 
 function handleReactionEvent(msg) {
   const room = appState.room;
-  const from = room?.players.find((p) => p.id === msg.from);
+  const fromId = msg.by || msg.from;
+  const from = room?.players.find((p) => p.id === fromId);
   if (!from || !REACTION_IDS.includes(msg.r)) return;
-  // Burbuja pequena sobre el numero de quien la recibe (la ve toda la mesa)
-  const target = els.tableRadar.querySelector(`.radar-medallion[data-player-id="${CSS.escape(msg.to)}"]`);
+  // Burbuja pequena que sale del numero de quien la manda y vuela al de quien la recibe (la ve toda la mesa)
+  const medallion = (id) => els.tableRadar.querySelector(`.radar-medallion[data-player-id="${CSS.escape(id)}"]`);
+  const target = medallion(msg.to);
+  const source = medallion(fromId);
   if (target) {
     const r = target.getBoundingClientRect();
     const bubble = document.createElement('span');
     bubble.className = 'react-bubble';
-    bubble.innerHTML = reactionIconHtml(msg.r);
+    bubble.innerHTML = reactionIconHtml(msg.r) + miniBadge(room.players.indexOf(from) + 1, from.color);
     bubble.style.left = `${r.left + r.width / 2}px`;
     bubble.style.top = `${r.bottom}px`;
     document.body.appendChild(bubble);
-    realSetTimeout(() => bubble.remove(), 1600);
+    if (source && source !== target && bubble.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const s = source.getBoundingClientRect();
+      const dx = s.left + s.width / 2 - (r.left + r.width / 2);
+      const dy = s.bottom - r.bottom;
+      bubble.style.animation = 'none';
+      bubble.animate(
+        [
+          { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(.5)` },
+          { opacity: 1, transform: `translate(${dx}px, ${dy + 6}px) scale(1.1)`, offset: 0.15 },
+          { opacity: 1, transform: 'translate(0, 6px) scale(1.15)', offset: 0.5, easing: 'ease-out' },
+          { opacity: 1, transform: 'translate(0, 10px) scale(1)', offset: 0.85 },
+          { opacity: 0, transform: 'translate(0, 20px) scale(.9)' },
+        ],
+        { duration: 1900, easing: 'ease-in-out', fill: 'both' }
+      );
+    }
+    realSetTimeout(() => bubble.remove(), 1950);
   }
   if (msg.to !== myClientId) return;
   // A quien va dirigida: cara grande en el centro con el nombre de quien la manda
@@ -2182,8 +2273,9 @@ function resolveKnightLanding(chain = 0) {
     // Siempre hay pison: la peana salta, se queda en el aire y cae; al caer se aplica la casilla
     const apply = () => {
       if (landed.kind === 'reverse') {
+        // Si el caballo cae justo aqui (pison), da la vuelta y ademas su dueno pierde 1 vida
         appState.room.direction *= -1;
-        applyTileDamage(landed, 0, 'reverse');
+        applyTileDamage(landed, 1, 'reverse');
       } else if (landed.kind === 'bomb') {
         applyTileDamage(landed, 2, 'bomb');
       } else if (landed.kind === 'shield') {
@@ -2521,7 +2613,24 @@ function handleKnightImpactEvent(impactMsg) {
     }
     sound.playSpecial('reverse');
     flash('tile-fx-reverse');
-    showToast('¡Cambio de sentido! El caballo da la vuelta');
+    if (impactMsg.damage > 0) {
+      // Pison en el cambio de sentido: tambien hace dano
+      sound.playHit();
+      if (isMine) {
+        sound.vibrate(90);
+        flashScreenEdges('red');
+        damagedTile = { playerId: impactMsg.victimId, tileIndex: impactMsg.tileIndex, until: Date.now() + ms(LANDING_PAUSE_MS) };
+        if (card) card.classList.add('tile-damage');
+        setTimeout(() => playHeartBreak(impactMsg.damage), 120);
+      }
+      showToast(
+        impactMsg.remainingLives > 0
+          ? `¡Cambio de sentido! ${impactMsg.victimName} pierde 1 vida y el caballo da la vuelta`
+          : `¡Cambio de sentido! ${impactMsg.victimName} se queda sin vidas`
+      );
+    } else {
+      showToast('¡Cambio de sentido! El caballo da la vuelta');
+    }
   } else if (effect === 'shield') {
     if (isMine) sound.vibrate([40, 30, 40]);
     sound.playSpecial('shield');
@@ -3144,7 +3253,12 @@ function renderBoard() {
     sub.className = 'radar-tile-dots';
     sub.textContent = `${pColors.length}c`;
 
-    node.append(num, sub);
+    // Icono pequeno del caballo: se ve en el medallon de quien lo tiene (clase radar-medallion-active)
+    const knightMark = document.createElement('span');
+    knightMark.className = 'radar-knight';
+    knightMark.setAttribute('aria-hidden', 'true');
+    knightMark.innerHTML = DIE_ANIMAL_SVG;
+    node.append(num, sub, knightMark);
     // Vidas perdidas de los demas: "-1" con corazon saliendo de su medallon
     const prev = seenLives.has(p.id) ? seenLives.get(p.id) : p.lives;
     if (p.id !== myClientId && p.lives < prev) {
@@ -3316,9 +3430,19 @@ function renderTurnDock() {
   const mine = turnPlayer && turnPlayer.id === myClientId;
   els.turnStatusPill.hidden = true;
   els.btnNewRound.hidden = true;
+  els.turnStatusPill.classList.remove('turn-pill-player');
   const say = (text) => {
     els.turnStatusPill.hidden = false;
     els.turnStatusText.textContent = text;
+  };
+  // Esperando a otro: pildora flotante con el color de quien juega y "Es el turno de ..."
+  const sayTurnOf = (player) => {
+    say(`Es el turno de ${player.name}`);
+    const c = getPlayerColor(player);
+    els.turnStatusPill.classList.add('turn-pill-player');
+    els.turnStatusPill.style.setProperty('--pc-bg', c.bg);
+    els.turnStatusPill.style.setProperty('--pc-border', c.border);
+    els.turnStatusPill.style.setProperty('--pc-text', c.text);
   };
 
   if (state === 'finished') {
@@ -3354,12 +3478,9 @@ function renderTurnDock() {
     return;
   }
   if (mine) return;
-  if (state === 'waiting_draw') say(`Turno de ${turnPlayer.name}: saca una ficha`);
-  else if (state === 'drawing') say(`${turnPlayer.name} saca: ${tileKind(drawn?.kind).label}`);
-  else if (state === 'choosing_target' || state === 'sending')
-    say(`${turnPlayer.name} decide para quién es ${tileKind(drawn?.kind).article}`);
+  if (state === 'waiting_draw' || state === 'drawing' || state === 'choosing_target' || state === 'sending') sayTurnOf(turnPlayer);
   else if (state === 'waiting_roll' || state === 'rolling') {
-    say(`${turnPlayer.name} tira el dado`);
+    sayTurnOf(turnPlayer);
     const mySteps = getRollReach()
       .filter((r) => r.slot.playerId === myClientId)
       .map((r) => r.k);

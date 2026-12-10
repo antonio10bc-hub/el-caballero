@@ -26,7 +26,7 @@ export const TILE_KINDS = {
   reverse: {
     label: 'Cambio de sentido',
     article: 'el cambio de sentido',
-    desc: 'El caballo da la vuelta y nadie pierde vida.',
+    desc: 'El caballo da la vuelta. Si cae justo aquí, su dueño pierde 1 vida.',
     weight: 12,
     max: 1,
     // Solo puede salir uno en toda la partida

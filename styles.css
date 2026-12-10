@@ -2995,6 +2995,9 @@ body:has(.game-over:not([hidden])) .toast { visibility: hidden; }
 .react-menu-row button .reaction-icon { width: 30px; height: 30px; font-size: 26px; }
 .react-face .reaction-icon { width: 1em; height: 1em; }
 .react-bubble .reaction-icon { width: 30px; height: 30px; font-size: 26px; }
+/* Numero de quien manda la reaccion, pegado a la cara */
+.react-bubble { display: flex; align-items: flex-end; }
+.react-bubble .elim-badge { margin-left: -6px; transform: scale(.8); transform-origin: left bottom; }
 
 /* Iconos de interfaz con imagen propia (assets/ui/*.png): mismo tamano que el dibujo al que sustituyen */
 .ui-icon { display: inline-block; object-fit: contain; vertical-align: middle; pointer-events: none; user-select: none; }
@@ -3041,3 +3044,50 @@ img.hb-half { display: block; }
 .howto-special-txt > b { font-size: 0.92rem; }
 .howto-special-txt p { font-size: 0.74rem; }
 .howto-nav .btn { min-width: 104px; }
+
+/* ==================== RULETA: PANTALLA ENTERA AMARILLA ==================== */
+/* El movil al que le toca la ruleta se pone amarillo solido con "Empieza..." en grande;
+   al frenar, se queda amarillo solo el elegido con su nombre en el centro. */
+.roulette-screen {
+  position: fixed; inset: 0; z-index: 1150; display: none; place-items: center; align-content: center; gap: 2px;
+  background: #ffd84a; color: #3d2b1f; pointer-events: none; text-align: center; padding: 16px;
+}
+.roulette-screen.roulette-on { display: grid; animation: roulette-in 0.12s ease-out both; }
+.roulette-screen.roulette-out { animation: roulette-out 0.26s ease-in both; }
+.roulette-kicker {
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: clamp(1.1rem, 6vmin, 1.8rem);
+  opacity: 0.75; min-height: 0;
+}
+.roulette-kicker:empty { display: none; }
+.roulette-text {
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; line-height: 1;
+  font-size: clamp(3rem, 20vmin, 7.5rem); max-width: 92vw; overflow-wrap: anywhere;
+  animation: roulette-pop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.roulette-final .roulette-text { font-size: clamp(3.4rem, 26vmin, 9.5rem); animation: roulette-name 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes roulette-in { from { opacity: 0.4; } to { opacity: 1; } }
+@keyframes roulette-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes roulette-pop { 0% { transform: scale(0.86); } 100% { transform: scale(1); } }
+@keyframes roulette-name { 0% { transform: scale(0.4) rotate(-6deg); opacity: 0; } 60% { transform: scale(1.08) rotate(2deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .roulette-screen, .roulette-text { animation: none !important; } }
+
+/* Quien tiene el caballo: icono pequeno en la esquina de su medallon de la barra de arriba */
+.radar-knight {
+  position: absolute; bottom: -9px; right: -11px; width: 24px; height: 24px; border-radius: 50%; z-index: 2;
+  display: none; place-items: center; background: #fff; color: #3d2b1f;
+  box-shadow: 0 0 0 2px #f5b632, 1px 2px 0 2px rgba(90, 60, 30, 0.25); pointer-events: none;
+}
+.radar-medallion-active .radar-knight { display: grid; animation: radar-knight-in 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.radar-knight svg, .radar-knight img, .radar-knight .ui-icon { width: 19px !important; height: 19px !important; display: block; }
+@keyframes radar-knight-in { from { transform: scale(0.2); } to { transform: scale(1); } }
+
+/* Pildora de espera: flota abajo con el color del jugador al que le toca */
+.turn-status-pill.turn-pill-player {
+  background: var(--pc-bg) !important; color: var(--pc-text) !important; border-color: var(--pc-border) !important;
+  border-radius: 999px !important; padding: 7px 18px !important;
+  box-shadow: 0 0 0 3px var(--pc-border), 2px 5px 0 3px rgba(90, 60, 30, 0.2), 0 10px 18px rgba(90, 60, 30, 0.18) !important;
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700;
+  animation: turn-pill-float 2.6s ease-in-out infinite;
+}
+@keyframes turn-pill-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .turn-status-pill.turn-pill-player { animation: none; } }

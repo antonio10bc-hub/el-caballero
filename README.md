@@ -13,7 +13,7 @@ Juego de mesa multipantalla en HTML/CSS/JS puro: varios móviles colocados en c�
 | --- | --- |
 | Casilla | Pierdes 1 vida |
 | Bomba | Pierdes 2 vidas |
-| Cambio de sentido | El caballo da la vuelta (también si solo pasa por encima) |
+| Cambio de sentido | El caballo da la vuelta (también si solo pasa por encima); si cae justo ahí, pierdes 1 vida |
 | Escudo | Para un golpe: no pierdes vida y el escudo se rompe |
 | Curación | Ganas 1 vida en vez de perderla (sin pasar del máximo) |
 | Hielo | El caballo resbala y avanza una casilla más |
