@@ -358,6 +358,7 @@ const els = {
   lobbyWaitHost: $('lobby-wait-host'),
   boardSeatPill: $('board-seat-pill'),
   boardPlayerName: $('board-player-name'),
+  boardIdentity: $('board-identity'),
   boardLives: $('board-lives'),
   tableRadar: $('table-radar'),
   btnSettings: $('btn-settings'),
@@ -3207,6 +3208,15 @@ function renderBoard() {
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   applyPlayerColor(els.boardSeatPill, me.color);
   els.boardPlayerName.textContent = me.name;
+  // Tarjeta de mi color (como en el lobby) con numero, nombre y vidas
+  const myPc = me.color ? getPlayerColor(me) : null;
+  els.boardIdentity.classList.toggle('board-identity-colored', Boolean(myPc));
+  if (myPc) {
+    els.boardIdentity.style.setProperty('--pc-light', myPc.light);
+    els.boardIdentity.style.setProperty('--pc-bg', myPc.bg);
+    els.boardIdentity.style.setProperty('--pc-border', myPc.border);
+    els.boardIdentity.style.setProperty('--pc-text', myPc.text);
+  }
 
   els.boardLives.innerHTML = '';
   const currentLives = typeof me.lives === 'number' ? me.lives : maxLives();

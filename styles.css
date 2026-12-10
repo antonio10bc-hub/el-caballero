@@ -3091,3 +3091,15 @@ img.hb-half { display: block; }
 }
 @keyframes turn-pill-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .turn-status-pill.turn-pill-player { animation: none; } }
+
+/* Mi tarjeta en la barra de arriba: grande y de mi color (como en el lobby), con las vidas dentro, sin salirse de la barra */
+.board-identity.board-identity-colored {
+  justify-self: start; max-width: 100%; min-width: min(190px, 100%); align-self: stretch;
+  padding: 4px 18px 4px 5px; gap: 9px; border-radius: 4px;
+  background: var(--pc-bg); color: var(--pc-text);
+  box-shadow: inset 0 0 0 2px var(--pc-border), 2px 3px 0 rgba(90, 60, 30, 0.22);
+}
+.board-identity-colored .player-name-pill { color: var(--pc-text); font-family: 'Fredoka', system-ui, sans-serif; font-size: 0.95rem; line-height: 1.1; }
+.board-identity-colored .seat-badge-hex.player-colored { background: #fffaf0 !important; color: var(--pc-text) !important; box-shadow: 0 0 0 2px var(--pc-border) !important; }
+.board-identity-colored .shield-svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.55)); }
+.board-identity-colored .shield-lost { opacity: 0.35; }
