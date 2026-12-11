@@ -3131,12 +3131,30 @@ function bindSimBridge(resumed = false) {
   // Gancho para pruebas automaticas del simulador
   window.__ec = { appState, TILE_KINDS, buildTrack, sound };
   if (URL_PARAMS.get('mute') === '1') setSoundMuted(true);
+  if (URL_PARAMS.has('music')) sound.setMusic(URL_PARAMS.get('music') !== '0');
+  if (URL_PARAMS.has('sfx')) sound.setSfx(URL_PARAMS.get('sfx') !== '0');
+  renderAudioBadges();
+
+  // Si se toca en cualquier movil del simulador, avisamos al padre para desbloquear el audio del anfitrion
+  const notifyGesture = () => postToSim({ type: 'gesture' });
+  window.addEventListener('pointerdown', notifyGesture, { passive: true, capture: true });
+
   window.addEventListener('message', (e) => {
     const msg = e.data;
     if (!msg || msg.source !== 'ec-sim-parent') return;
     if (msg.type === 'start' && appState.isHost && appState.room?.phase === 'lobby') startGameFromLobby();
     if (msg.type === 'speed' && appState.room) setGameSpeed(msg.speed);
     if (msg.type === 'mute') setSoundMuted(Boolean(msg.muted));
+    if (msg.type === 'audio') {
+      if (typeof msg.music === 'boolean') sound.setMusic(msg.music);
+      if (typeof msg.sfx === 'boolean') sound.setSfx(msg.sfx);
+      renderAudioBadges();
+      syncMusicState();
+    }
+    if (msg.type === 'unlock-audio') {
+      sound.unlock();
+      syncMusicState();
+    }
     if (msg.type === 'debug-win' && appState.isHost) debugFinishGame(msg.winnerIndex || 0);
   });
   realSetTimeout(() => {
@@ -4313,6 +4331,7 @@ function bindEvents() {
     renderAudioBadges();
     sound.playToggle(next);
     syncMusicState();
+    postToSim({ type: 'audio-state', music: sound.isMusicOn(), sfx: sound.isSfxOn() });
   });
 
   els.btnSfxToggle.addEventListener('click', () => {
@@ -4323,6 +4342,7 @@ function bindEvents() {
     sound.setSfx(next);
     renderAudioBadges();
     if (next) sound.playToggle(true);
+    postToSim({ type: 'audio-state', music: sound.isMusicOn(), sfx: sound.isSfxOn() });
   });
 
   els.btnVibrationToggle.addEventListener('click', () => {

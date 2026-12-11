@@ -76,6 +76,8 @@
         <option value="all">Todos</option>
         <option value="none">Ninguno</option>
       </select>
+      <label class="chk" title="Música de fondo en el móvil anfitrión"><input type="checkbox" id="chk-music" checked /> Música</label>
+      <label class="chk" title="Efectos de sonido (SFX)"><input type="checkbox" id="chk-sfx" checked /> SFX</label>
     </div>
 
     <label class="chk"><input type="checkbox" id="chk-autostart" checked /> Empezar sola</label>
@@ -114,6 +116,8 @@
       count: prefs.count || 4,
       speed: prefs.speed || 1,
       sound: prefs.sound || '1',
+      music: prefs.music ?? true,
+      sfx: prefs.sfx ?? true,
       autostart: prefs.autostart ?? true,
       reload: prefs.reload ?? true,
       roomCode: null,
@@ -124,8 +128,8 @@
     };
 
     function savePrefs() {
-      const { count, speed, sound, autostart, reload } = state;
-      localStorage.setItem('ec_sim_prefs', JSON.stringify({ count, speed, sound, autostart, reload }));
+      const { count, speed, sound, music, sfx, autostart, reload } = state;
+      localStorage.setItem('ec_sim_prefs', JSON.stringify({ count, speed, sound, music, sfx, autostart, reload }));
     }
 
     function isMuted(n) {
@@ -135,7 +139,15 @@
     }
 
     function phoneUrl(n, extra) {
-      const p = new URLSearchParams({ sim: n, name: NAMES[n - 1], mute: isMuted(n) ? '1' : '0', v: state.session, ...extra });
+      const p = new URLSearchParams({
+        sim: n,
+        name: NAMES[n - 1],
+        mute: isMuted(n) ? '1' : '0',
+        music: state.music ? '1' : '0',
+        sfx: state.sfx ? '1' : '0',
+        v: state.session,
+        ...extra,
+      });
       const net = new URLSearchParams(location.search).get('net');
       if (net) p.set('net', net);
       return `index.html?${p}`;
@@ -225,11 +237,39 @@
       setStatus(`Sala <strong>${state.roomCode}</strong> · ${host.players}/${state.count} jugadores · ${fase} · x${host.gameSpeed}`);
     }
 
+    function unlockUnmuted() {
+      state.phones.forEach(({ n }) => {
+        if (!isMuted(n)) send(n, { type: 'unlock-audio' });
+      });
+    }
+
+    window.addEventListener('pointerdown', unlockUnmuted, { passive: true, capture: true });
+    window.addEventListener('keydown', unlockUnmuted, { passive: true, capture: true });
+
     window.addEventListener('message', (e) => {
       const msg = e.data;
-      if (!msg || msg.source !== 'ec-sim' || msg.type !== 'status') return;
+      if (!msg || msg.source !== 'ec-sim') return;
       const phone = state.phones[msg.sim - 1];
       if (!phone || e.source !== phone.frame.contentWindow) return;
+
+      if (msg.type === 'gesture') {
+        unlockUnmuted();
+        return;
+      }
+      if (msg.type === 'audio-state') {
+        if (typeof msg.music === 'boolean') {
+          state.music = msg.music;
+          $('chk-music').checked = state.music;
+        }
+        if (typeof msg.sfx === 'boolean') {
+          state.sfx = msg.sfx;
+          $('chk-sfx').checked = state.sfx;
+        }
+        savePrefs();
+        broadcast({ type: 'audio', music: state.music, sfx: state.sfx });
+        return;
+      }
+      if (msg.type !== 'status') return;
       state.statuses[msg.sim] = msg;
       if (msg.me?.color) phone.dot.style.background = COLORS[msg.me.color] || '#555';
       phone.extra.textContent = msg.me ? `· ${'♥'.repeat(Math.max(0, msg.me.lives))}${msg.isHost ? ' · anfitrión' : ''}` : '';
@@ -317,10 +357,26 @@
       state.sound = e.target.value;
       savePrefs();
       state.phones.forEach(({ n }) => send(n, { type: 'mute', muted: isMuted(n) }));
+      unlockUnmuted();
+    });
+    $('chk-music').addEventListener('change', (e) => {
+      state.music = e.target.checked;
+      savePrefs();
+      broadcast({ type: 'audio', music: state.music, sfx: state.sfx });
+      unlockUnmuted();
+    });
+    $('chk-sfx').addEventListener('change', (e) => {
+      state.sfx = e.target.checked;
+      savePrefs();
+      broadcast({ type: 'audio', music: state.music, sfx: state.sfx });
+      unlockUnmuted();
     });
     $('chk-autostart').addEventListener('change', (e) => { state.autostart = e.target.checked; savePrefs(); });
     $('chk-reload').addEventListener('change', (e) => { state.reload = e.target.checked; savePrefs(); });
-    $('btn-start').addEventListener('click', () => send(1, { type: 'start' }));
+    $('btn-start').addEventListener('click', () => {
+      unlockUnmuted();
+      send(1, { type: 'start' });
+    });
     $('btn-restart').addEventListener('click', restart);
     // Debug: termina la partida en curso y la gana el móvil elegido
     function renderWinOptions() {
@@ -338,6 +394,8 @@
 
     $('sel-count').value = String(state.count);
     $('sel-sound').value = state.sound;
+    $('chk-music').checked = state.music;
+    $('chk-sfx').checked = state.sfx;
     $('chk-autostart').checked = state.autostart;
     $('chk-reload').checked = state.reload;
     renderSpeed();
