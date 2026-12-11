@@ -21,6 +21,7 @@ export function playHeartBreak(damage) {
   el.className = 'heart-break';
   el.innerHTML = `<div class="hb-heart">${halves}</div><span class="hb-label">−${damage}</span>`;
   document.body.appendChild(el);
+  sound.playHeartBreak();
   setTimeout(() => el.remove(), 1900);
 }
 
@@ -133,6 +134,6 @@ export function playBombExplosion(card, damage) {
   shell.classList.remove('screen-shake');
   void shell.offsetWidth;
   shell.classList.add('screen-shake');
-  setTimeout(() => sound.playHit(), 120);
+  setTimeout(() => sound.playBombDebris(), 140);
   setTimeout(() => fx.remove(), 1700);
 }

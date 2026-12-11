@@ -77,19 +77,31 @@ export function showHowToPage(els, i) {
   els.btnHowtoNext.textContent = last ? '¡A jugar!' : 'Siguiente ›';
 }
 
-export function bindHowTo(els, sound) {
+export function bindHowTo(els, sound, { onClose } = {}) {
   els.btnHowtoPrev.addEventListener('click', () => {
-    sound.playClick();
-    showHowToPage(els, howtoPage - 1);
+    if (howtoPage > 0) {
+      sound.playPageFlip();
+      showHowToPage(els, howtoPage - 1);
+    }
   });
   els.btnHowtoNext.addEventListener('click', () => {
-    sound.playClick();
-    if (howtoPage >= HOWTO_PAGES.length - 1) els.howto.hidden = true;
-    else showHowToPage(els, howtoPage + 1);
+    if (howtoPage >= HOWTO_PAGES.length - 1) {
+      sound.playConfirm();
+      els.howto.hidden = true;
+      onClose?.();
+    } else {
+      sound.playPageFlip();
+      showHowToPage(els, howtoPage + 1);
+    }
   });
   els.howtoDots.addEventListener('click', (e) => {
     const d = e.target.closest('[data-page]');
-    if (d) showHowToPage(els, Number(d.dataset.page));
+    if (!d) return;
+    const next = Number(d.dataset.page);
+    if (next !== howtoPage) {
+      sound.playPageFlip();
+      showHowToPage(els, next);
+    }
   });
   // Deslizar para cambiar de pagina
   let howtoTouchX = null;
@@ -98,7 +110,13 @@ export function bindHowTo(els, sound) {
     if (howtoTouchX === null) return;
     const dx = e.changedTouches[0].clientX - howtoTouchX;
     howtoTouchX = null;
-    if (Math.abs(dx) > 40) showHowToPage(els, howtoPage + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 40) {
+      const next = Math.max(0, Math.min(HOWTO_PAGES.length - 1, howtoPage + (dx < 0 ? 1 : -1)));
+      if (next !== howtoPage) {
+        sound.playPageFlip();
+        showHowToPage(els, next);
+      }
+    }
   }, { passive: true });
 }
 

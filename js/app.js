@@ -238,7 +238,7 @@ function openOptionMenu(btn) {
   menu.addEventListener('click', (e) => {
     const item = e.target.closest('[data-value]');
     if (!item) return;
-    sound.playClick();
+    sound.playOptionSelect();
     const raw = item.dataset.value;
     setRoomOption(key, opt.values.find((v) => String(v) === raw));
     closeOptionMenu();
@@ -246,10 +246,64 @@ function openOptionMenu(btn) {
   optionMenuEl = menu;
 }
 
-function renderVibrationBadge() {
-  const on = sound.vibrationOn;
-  els.vibrationStatusBadge.textContent = on ? 'ON' : 'OFF';
-  els.vibrationStatusBadge.className = `settings-badge ${on ? 'settings-badge-on' : 'settings-badge-off'}`;
+function setBadgeState(el, on) {
+  if (!el) return;
+  el.textContent = on ? 'ON' : 'OFF';
+  el.className = `settings-badge ${on ? 'settings-badge-on' : 'settings-badge-off'}`;
+}
+
+function renderAudioBadges() {
+  const muted = sound.masterMuted;
+  setBadgeState(els.musicStatusBadge, !muted && sound.isMusicOn());
+  setBadgeState(els.sfxStatusBadge, !muted && sound.isSfxOn());
+  setBadgeState(els.vibrationStatusBadge, sound.vibrationOn);
+}
+
+// Amortigua la musica ("detras de una puerta") cuando hay una ventana de ajustes o ayuda encima
+function syncMusicMuffled() {
+  const installEl = document.getElementById('install-prompt');
+  const modalOpen = Boolean(
+    !els.settingsMenu.hidden ||
+      !els.howto.hidden ||
+      !els.bagInfo.hidden ||
+      (installEl && !installEl.hidden)
+  );
+  sound.setMusicMuffled(modalOpen);
+}
+
+// Regla de mesa multipantalla:
+// - En Inicio suena en cada movil.
+// - Dentro de sala (Lobby, Briefing, Partida, Final) suena solo en el movil del anfitrion.
+function syncMusicState() {
+  const view = appState.view;
+  if (view === 'home') {
+    sound.setMusicTrack('home');
+    syncMusicMuffled();
+    return;
+  }
+  if (!appState.isHost) {
+    sound.setMusicTrack(null);
+    return;
+  }
+  if (view === 'lobby') {
+    sound.setMusicTrack('lobby');
+  } else if (view === 'board') {
+    const room = appState.room;
+    if (room.turnState === 'briefing') {
+      sound.setMusicTrack('briefing');
+    } else if (room.turnState === 'finished') {
+      sound.setMusicTrack('gameover');
+    } else {
+      const active = (room.players || []).filter((p) => !p.spectator);
+      const alive = active.filter((p) => p.lives > 0 && !p.out);
+      const inTension =
+        active.length >= 2 && (alive.length <= 2 || alive.some((p) => p.lives === 1));
+      sound.setMusicTrack(inTension ? 'board_tension' : 'board');
+    }
+  } else {
+    sound.setMusicTrack(null);
+  }
+  syncMusicMuffled();
 }
 
 // Fichas extra en cadena (hielo / muelle) como mucho por tirada
@@ -361,13 +415,18 @@ const els = {
   boardLives: $('board-lives'),
   tableRadar: $('table-radar'),
   btnSettings: $('btn-settings'),
+  btnSettingsHome: $('btn-settings-home'),
+  btnSettingsLobby: $('btn-settings-lobby'),
   settingsMenu: $('settings-menu'),
-  btnSoundToggle: $('btn-sound-toggle'),
-  soundStatusBadge: $('sound-status-badge'),
+  btnMusicToggle: $('btn-music-toggle'),
+  musicStatusBadge: $('music-status-badge'),
+  btnSfxToggle: $('btn-sfx-toggle'),
+  sfxStatusBadge: $('sfx-status-badge'),
   btnVibrationToggle: $('btn-vibration-toggle'),
   vibrationStatusBadge: $('vibration-status-badge'),
   lobbyOptions: $('lobby-options'),
   btnSettingsClose: $('btn-settings-close'),
+  lobbyExitBlock: $('lobby-exit-block'),
   btnBackLobby: $('btn-back-lobby'),
   btnBackLobbyLabel: $('btn-back-lobby-label'),
   lobbyConfirmBox: $('lobby-confirm-box'),
@@ -477,7 +536,9 @@ function ensureLobbyPeanaGridBuilt() {
 
     btn.addEventListener('click', () => {
       sound.unlock();
-      sound.playClick();
+      const unvoting = appState.room.animalVotes?.[myClientId] === item.id;
+      if (unvoting) sound.playBack();
+      else sound.playAnimalVote(item.id);
       wakeLock.enable();
       const entry = lobbyPeanaSlots.get(item.id);
       if (entry) {
@@ -689,6 +750,7 @@ function setHomeError(msg) {
   } else {
     els.homeError.hidden = false;
     els.homeError.textContent = msg;
+    sound.playError();
   }
 }
 
@@ -738,12 +800,38 @@ function switchView(viewName) {
   } else if (viewName === 'lobby') {
     requestAnimationFrame(updateLobbyPeanaSizing);
   }
+  syncMusicState();
 }
 
-function closeSettingsMenu() {
+function setSettingsExpanded(open) {
+  const val = String(Boolean(open));
+  els.btnSettings?.setAttribute('aria-expanded', val);
+  els.btnSettingsHome?.setAttribute('aria-expanded', val);
+  els.btnSettingsLobby?.setAttribute('aria-expanded', val);
+}
+
+function openSettingsMenu() {
+  sound.unlock();
+  if (!els.settingsMenu.hidden) {
+    closeSettingsMenu(true);
+    return;
+  }
+  renderAudioBadges();
+  if (els.lobbyExitBlock) els.lobbyExitBlock.hidden = appState.view !== 'board';
+  els.lobbyConfirmBox.hidden = true;
+  els.settingsMenu.hidden = false;
+  setSettingsExpanded(true);
+  sound.playModalOpen();
+  syncMusicMuffled();
+}
+
+function closeSettingsMenu(withSound = false) {
+  const wasOpen = !els.settingsMenu.hidden;
   els.settingsMenu.hidden = true;
   els.lobbyConfirmBox.hidden = true;
-  els.btnSettings.setAttribute('aria-expanded', 'false');
+  setSettingsExpanded(false);
+  if (wasOpen && withSound) sound.playModalClose();
+  syncMusicMuffled();
 }
 
 // ==================== DADOS 3D ====================
@@ -888,7 +976,7 @@ function makePlayerRecord(id, name, isHost, seatIdx, color = PLAYER_COLORS[0].id
 
 function createRoom() {
   sound.unlock();
-  sound.playClick();
+  sound.playConfirm();
   tryLockLandscape();
   setHomeError('');
 
@@ -932,7 +1020,6 @@ function createRoom() {
 
 function joinRoom() {
   sound.unlock();
-  sound.playClick();
   tryLockLandscape();
   setHomeError('');
 
@@ -942,6 +1029,7 @@ function joinRoom() {
     return;
   }
 
+  sound.playConfirm();
   enterRoomAsClient(code, resolvePlayerName());
   saveSession();
 }
@@ -1010,6 +1098,7 @@ function connectNetwork() {
     onStatus: (status) => {
       appState.connected = status === 'connected';
       if (status === 'error') {
+        sound.playError();
         showToast('Error de conexión, reintentando...');
       }
       if (status === 'connected') {
@@ -1048,6 +1137,7 @@ function startJoinHandshake() {
   clearTimeout(joinTimeoutTimer);
   joinTimeoutTimer = realSetTimeout(() => {
     if (!appState.joinedConfirmed && appState.view !== 'home') {
+      sound.playError();
       showToast('Aún sin respuesta del anfitrión. Revisa el código.');
     }
   }, 6500);
@@ -1093,6 +1183,7 @@ function currentHostId() {
 
 function noticeAll(text) {
   network.broadcast({ type: 'NOTICE', text });
+  sound.playToast();
   showToast(text);
 }
 
@@ -1102,6 +1193,7 @@ function markPlayerSeen(id) {
   if (p && p.connected === false) {
     p.connected = true;
     p.offSince = null;
+    sound.playPlayerJoin();
     noticeAll(`${p.name} ha vuelto a la mesa`);
     broadcastState();
     renderCurrentView();
@@ -1113,6 +1205,7 @@ function markPlayerOffline(id) {
   if (!p || p.id === myClientId || p.connected === false) return;
   p.connected = false;
   p.offSince = Date.now();
+  sound.playPlayerLeave();
   noticeAll(`${p.name} se ha desconectado`);
   broadcastState();
   renderCurrentView();
@@ -1389,9 +1482,11 @@ function handleHostMessage(msg) {
           const at = Math.min(lobbySeatMemory.get(rec.id), appState.room.players.length);
           lobbySeatMemory.delete(rec.id);
           appState.room.players.splice(at, 0, rec);
+          sound.playPlayerJoin();
           showToast(`${msg.name || 'Un jugador'} ha vuelto`);
         } else {
           appState.room.players.push(rec);
+          sound.playPlayerJoin();
           showToast(`${msg.name || 'Un jugador'} se ha unido`);
         }
       }
@@ -1488,6 +1583,7 @@ function handleHostMessage(msg) {
         appState.room.players.splice(idx, 1);
         if (appState.room.animalVotes) delete appState.room.animalVotes[msg.from];
         normalizeBoardIndices();
+        sound.playPlayerLeave();
         showToast(`${leftName} ha salido de la mesa`);
         broadcastState();
         renderCurrentView();
@@ -1556,6 +1652,7 @@ function handleClientMessage(msg) {
         appState.joinedConfirmed = true;
         clearInterval(joinRetryTimer);
         clearTimeout(joinTimeoutTimer);
+        sound.playPlayerJoin();
         showToast(`Conectado a la sala ${appState.roomCode}`);
       } else if (!amInRoom) {
         network.sendToHost({ type: 'JOIN', name: appState.myName });
@@ -1594,6 +1691,7 @@ function handleClientMessage(msg) {
 
     case 'ANIMAL_CHOSEN': {
       const label = getAnimalLabel(msg.animal);
+      sound.playPeanaChosen(msg.animal);
       showToast(msg.wasTie ? `Empate sorteado: se juega con ${label}` : `Peana elegida: ${label}`);
       break;
     }
@@ -1669,7 +1767,10 @@ function handleClientMessage(msg) {
     }
 
     case 'NOTICE': {
-      if (msg.text) showToast(msg.text);
+      if (msg.text) {
+        sound.playToast();
+        showToast(msg.text);
+      }
       break;
     }
   }
@@ -1773,6 +1874,7 @@ function startNewRoundAsHost(resolveVotes = false, { briefing = false } = {}) {
     const chosen = appState.room.animal;
     network.broadcast({ type: 'ANIMAL_CHOSEN', animal: chosen, wasTie });
     const label = getAnimalLabel(chosen);
+    sound.playPeanaChosen(chosen);
     showToast(wasTie ? `Empate sorteado: se juega con ${label}` : `Peana elegida: ${label}`);
   }
   switchView('board');
@@ -1848,6 +1950,8 @@ function openingShowPeana(winner) {
   }, OPENING_START_PAUSE_MS);
 }
 
+let rouletteStepSeq = 0;
+
 function scheduleRouletteTick(msg) {
   const localExecuteAt = msg.executeAt - appState.clockOffsetMs;
   const delay = Math.max(0, Math.min(800, localExecuteAt - Date.now()));
@@ -1855,16 +1959,20 @@ function scheduleRouletteTick(msg) {
     pendingStepTimers.delete(timer);
     if (appState.view !== 'board') return;
     highlightRadar(msg.playerId);
-    if (msg.playerId !== myClientId) {
+    const isMine = msg.playerId === myClientId;
+    rouletteStepSeq += 1;
+    if (!isMine) {
       hideRouletteScreen();
+      if (msg.final) sound.playRouletteLock();
+      else sound.playRouletteTick(rouletteStepSeq, false);
       return;
     }
     showRouletteScreen(msg);
     if (msg.final) {
-      sound.playTileBuild();
+      sound.playRouletteLock();
       sound.vibrate([40, 40, 80]);
     } else {
-      sound.playClick();
+      sound.playRouletteTick(rouletteStepSeq, true);
     }
   }, delay);
   pendingStepTimers.add(timer);
@@ -1926,14 +2034,14 @@ function showBanner(text) {
   el.className = 'game-banner';
   el.innerHTML = `<span>${text}</span>`;
   document.body.appendChild(el);
-  sound.playTileBuild();
+  sound.playBanner();
   setTimeout(() => el.remove(), BANNER_MS);
 }
 
 function startGameFromLobby() {
   if (!appState.isHost) return;
   sound.unlock();
-  sound.playClick();
+  sound.playGameStart();
   tryLockLandscape();
   wakeLock.enable();
   startNewRoundAsHost(true, { briefing: true });
@@ -1946,6 +2054,8 @@ const BRIEFING_GO_DELAY_MS = 900;
 let briefingEl = null;
 let briefingGoTimer = null;
 let briefingTapped = false;
+let briefingWasOn = false;
+let briefingPrevReadyCount = 0;
 
 function hostMarkReady(id) {
   const room = appState.room;
@@ -1978,9 +2088,12 @@ function onBriefingTap() {
   if (room.phase !== 'playing' || room.turnState !== 'briefing') return;
   if (room.readyIds?.includes(myClientId)) return;
   sound.unlock();
-  sound.playClick();
-  navigator.vibrate?.(12);
+  const total = room.players.filter((p) => !p.spectator && p.connected !== false).length;
+  const nextCount = (room.readyIds?.length || 0) + 1;
+  sound.playReadyTick(nextCount, total, true);
+  sound.vibrate(14);
   briefingTapped = true;
+  briefingPrevReadyCount = Math.max(briefingPrevReadyCount, nextCount);
   if (appState.isHost) {
     hostMarkReady(myClientId);
     return;
@@ -2012,6 +2125,8 @@ function renderBriefing() {
   if (!on) {
     if (briefingEl) briefingEl.hidden = true;
     briefingTapped = false;
+    briefingWasOn = false;
+    briefingPrevReadyCount = 0;
     return;
   }
   if (!briefingEl || !briefingEl.isConnected) {
@@ -2023,11 +2138,20 @@ function renderBriefing() {
   }
   briefingEl.hidden = false;
   const ready = room.readyIds || [];
+  const players = room.players.filter((p) => !p.spectator);
+  if (!briefingWasOn) {
+    briefingWasOn = true;
+    briefingPrevReadyCount = ready.length;
+    sound.playBriefingOpen();
+  } else if (ready.length > briefingPrevReadyCount) {
+    const need = players.filter((p) => p.connected !== false).length;
+    sound.playReadyTick(ready.length, need, false);
+    briefingPrevReadyCount = ready.length;
+  }
   const amReady = ready.includes(myClientId);
   briefingEl.classList.toggle('briefing-me-ready', amReady);
   briefingEl.querySelector('.briefing-cta').textContent = amReady ? '¡Listo! Esperando a los demás…' : 'Haz tap cuando estés listo';
   const list = briefingEl.querySelector('.briefing-players');
-  const players = room.players.filter((p) => !p.spectator);
   const html = players
     .map((p) => {
       const c = getPlayerColor(p);
@@ -2072,7 +2196,7 @@ function reorderPlayer(index, delta) {
   if (target < 0 || target >= appState.room.players.length) return;
   const list = appState.room.players;
   [list[index], list[target]] = [list[target], list[index]];
-  sound.playClick();
+  sound.playReorder();
   broadcastState();
   renderLobby();
 }
@@ -2283,6 +2407,7 @@ function hostHandleReact(fromId, toId, r) {
 
 function sendReaction(toId, r) {
   sound.unlock();
+  sound.playReactionSend();
   if (appState.isHost) hostHandleReact(myClientId, toId, r);
   else network.sendToHost({ type: 'REACT', to: toId, r });
 }
@@ -2330,7 +2455,7 @@ function handleReactionEvent(msg) {
   big.innerHTML = `<span class="react-face">${reactionIconHtml(msg.r)}</span><span class="react-from" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}"></span>`;
   big.querySelector('.react-from').textContent = from.name;
   document.body.appendChild(big);
-  sound.playClick();
+  sound.playReaction(msg.r);
   sound.vibrate(30);
   realSetTimeout(() => big.remove(), 2200);
 }
@@ -2347,6 +2472,8 @@ function openReactMenu(node) {
   if (!toId || toId === myClientId) return;
   const player = appState.room?.players.find((p) => p.id === toId);
   if (!player) return;
+  sound.unlock();
+  sound.playModalOpen();
   const r = node.getBoundingClientRect();
   reactMenu = document.createElement('div');
   reactMenu.className = 'react-menu';
@@ -2544,6 +2671,7 @@ function handleTileDrawnEvent(msg) {
   if (msg.playerId === myClientId) {
     playBagRevealAnimation(msg.kind);
   } else {
+    sound.playToast();
     showToast(`${msg.playerName} saca: ${tileKind(msg.kind).label}`);
   }
 }
@@ -2570,9 +2698,9 @@ function playBagRevealAnimation(kind) {
   els.bagTap.classList.remove('bag-shake');
   void els.bagTap.offsetWidth;
   els.bagTap.classList.add('bag-shake');
-  sound.playDiceRoll();
+  sound.playBagShake();
   setTimeout(() => {
-    sound.playTileBuild();
+    sound.playTileReveal(kind);
     sound.vibrate(40);
     if (appState.view === 'board') renderTurnStage();
   }, 760);
@@ -2582,7 +2710,7 @@ function playBagRevealAnimation(kind) {
 function playThrowAnimation(targetBtn, kind) {
   const stage = els.turnStage.getBoundingClientRect();
   const to = targetBtn.getBoundingClientRect();
-  sound.playDiceRoll();
+  sound.playTileThrow();
   flyTiles(1, { x: stage.left + stage.width / 2, y: stage.top + 50 }, to, {
     duration: 700,
     arc: -70,
@@ -2590,7 +2718,7 @@ function playThrowAnimation(targetBtn, kind) {
     icon: tileKindIcon(kind),
     onEach: () => {
       bounce(targetBtn);
-      sound.playTileBuild();
+      sound.playTileLand();
       sound.vibrate(30);
     },
   });
@@ -2618,7 +2746,7 @@ function playReceiveAnimation(kind) {
   burst.style.top = `${cy}px`;
   document.body.appendChild(burst);
   sound.vibrate(80);
-  sound.playDiceRoll();
+  sound.playTileIncoming(kind);
 
   setTimeout(() => {
     burst.classList.add('receive-burst-out');
@@ -2630,7 +2758,7 @@ function playReceiveAnimation(kind) {
       icon: tileKindIcon(kind),
       onEach: () => {
         bounce(els.incomingPile);
-        sound.playTileBuild();
+        sound.playTileLand();
         sound.vibrate(25);
         els.incomingPile.classList.remove('incoming-pile-hot');
         els.btnPlaceLeft.disabled = false;
@@ -2656,7 +2784,7 @@ function updatePeekBackButton(show) {
     peekBackBtn.className = 'peek-back-btn';
     peekBackBtn.innerHTML = `${EYE_OFF_SVG}<span>Volver a elegir</span>`;
     peekBackBtn.addEventListener('click', () => {
-      sound.playClick();
+      sound.playPeek(false);
       peekMyTiles = false;
       renderTurnStage();
     });
@@ -2668,7 +2796,7 @@ function updatePeekBackButton(show) {
 function placeReceivedTile(side) {
   if (Date.now() < receiveReadyAt) return;
   sound.unlock();
-  sound.playTileBuild();
+  sound.playTilePlace(side);
   lastPlacedSide = side;
   els.btnPlaceLeft.disabled = true;
   els.btnPlaceRight.disabled = true;
@@ -2738,7 +2866,7 @@ function playDiceRollAnimation(rollEvent) {
     if (appState.view === 'board') renderBoard();
     const n = rollEvent.numberValue;
     diceResultText = `¡${getAnimalLabel(appState.room.animal)} avanza ${n}!`;
-    sound.playClick();
+    sound.playDiceResult(n);
     if (appState.view === 'board') renderTurnStage();
   }, 1350);
 }
@@ -2756,6 +2884,7 @@ function showEliminationCard(msg) {
   };
   const dead = (msg.deadIds || []).map((id) => players.find((p) => p.id === id)).filter(Boolean);
   if (dead.length === 0) return;
+  sound.playEliminated();
   const el = document.createElement('div');
   el.className = 'elim-card';
   el.innerHTML = `
@@ -2838,7 +2967,8 @@ function handleKnightImpactEvent(impactMsg) {
     flash('tile-fx-spring');
     showToast('¡Muelle! El caballo salta al jugador siguiente');
   } else {
-    sound.playHit();
+    if (effect === 'bomb') sound.playBomb();
+    else sound.playHit();
     if (isMine) sound.vibrate(effect === 'bomb' ? [120, 60, 160] : 90);
     if (isMine && impactMsg.damage > 0) {
       flashScreenEdges('red');
@@ -2923,7 +3053,7 @@ function applyKnightLandingVisuals(stepMsg = null) {
         void card.offsetWidth;
         card.classList.add('tile-appear');
         playKnightBurst(card);
-        sound.playTileBuild();
+        sound.playPeanaAppear(appState.room.animal);
       }
     } else {
       card.classList.remove('tile-active');
@@ -2931,7 +3061,7 @@ function applyKnightLandingVisuals(stepMsg = null) {
   });
 
   if (isOnMyPhone) {
-    sound.playHoof(knight.seq);
+    if (!stepMsg?.appear) sound.playHoof(knight.seq, appState.room.animal);
     sound.vibrate(24);
     pulseKnightStepEdges();
   }
@@ -2942,6 +3072,7 @@ function renderCurrentView() {
   if (appState.view === 'lobby') renderLobby();
   if (appState.view === 'board') renderBoard();
   renderBriefing();
+  syncMusicState();
   scheduleSpeedSync();
   reportToSim();
 }
@@ -2962,9 +3093,8 @@ function reportToSim() {
 }
 
 function setSoundMuted(muted) {
-  sound.setMuted(muted);
-  els.soundStatusBadge.textContent = muted ? 'OFF' : 'ON';
-  els.soundStatusBadge.className = `settings-badge ${muted ? 'settings-badge-off' : 'settings-badge-on'}`;
+  sound.setMasterMuted(muted);
+  renderAudioBadges();
 }
 
 // Solo simulador: termina la partida al momento para ver la pantalla final
@@ -2999,7 +3129,7 @@ function debugFinishGame(winnerIndex) {
 function bindSimBridge(resumed = false) {
   if (!SIM_SLOT) return;
   // Gancho para pruebas automaticas del simulador
-  window.__ec = { appState, TILE_KINDS, buildTrack };
+  window.__ec = { appState, TILE_KINDS, buildTrack, sound };
   if (URL_PARAMS.get('mute') === '1') setSoundMuted(true);
   window.addEventListener('message', (e) => {
     const msg = e.data;
@@ -3041,6 +3171,7 @@ function submitMyRename(rawName) {
     network.sendToHost({ type: 'RENAME', name: clean });
     renderLobby();
   }
+  sound.playConfirm();
   showToast('Nombre actualizado');
 }
 
@@ -3222,11 +3353,11 @@ function renderLobby() {
           form.addEventListener('click', (ev) => ev.stopPropagation());
           form.addEventListener('submit', (ev) => {
             ev.preventDefault();
-            sound.playClick();
             submitMyRename(input.value);
           });
           input.addEventListener('keydown', (ev) => {
             if (ev.key === 'Escape') {
+              sound.playBack();
               isEditingMyName = false;
               renderLobby();
             }
@@ -3314,8 +3445,8 @@ function startLobbyDrag() {
   d.li.classList.remove('player-row-pressing');
   d.li.classList.add('player-row-dragging');
   els.lobbyPlayerList.classList.add('player-list-dragging');
-  sound.playClick();
-  navigator.vibrate?.(15);
+  sound.playDragPick();
+  sound.vibrate(15);
   layoutLobbyDrag(0);
   d.raf = requestAnimationFrame(lobbyDragAutoScroll);
 }
@@ -3349,6 +3480,7 @@ function layoutLobbyDrag(dy) {
   const center = d.ownMid + dy;
   let to = 0;
   d.mids.forEach((m, k) => { if (k !== d.from && m < center) to++; });
+  if (to !== d.to) sound.playDragTick();
   d.to = to;
   d.rows.forEach((row, k) => {
     let seat = k;
@@ -3390,8 +3522,10 @@ function onLobbyDragEnd(e) {
   if (from >= 0 && to !== from) {
     const [moved] = list.splice(from, 1);
     list.splice(to, 0, moved);
-    sound.playClick();
+    sound.playDragDrop();
     broadcastState();
+  } else {
+    sound.playBack();
   }
   renderLobby(); // las filas se asientan con la animacion FLIP desde donde se soltaron
 }
@@ -3470,11 +3604,10 @@ function openHowTo() {
   closeSettingsMenu();
   showHowToPage(els, 0);
   els.howto.hidden = false;
+  syncMusicMuffled();
 }
 
-
-
-
+let lastGameOverAudioKey = '';
 
 function renderGameOver() {
   const room = appState.room;
@@ -3496,11 +3629,17 @@ function renderGameOver() {
   els.views.board.classList.toggle('is-over', show);
   els.gameOver.classList.toggle('is-eliminated', showOut);
   if (!show) {
+    lastGameOverAudioKey = '';
     stopConfetti();
     return;
   }
   if (showOut) {
     stopConfetti();
+    const outKey = `out|${room.startedAt || 0}|${me.spectator ? 'spec' : 'dead'}`;
+    if (lastGameOverAudioKey !== outKey) {
+      lastGameOverAudioKey = outKey;
+      if (!me.spectator) sound.playDefeat();
+    }
     els.gameOverTitle.textContent = me.spectator ? 'Mirando' : '¡Eliminado!';
     els.gameOverTitle.classList.toggle('lost', !me.spectator);
     els.gameOverLabel.textContent = me.spectator ? 'La partida ya había empezado: juegas en la próxima' : 'Te has quedado sin vidas';
@@ -3517,6 +3656,12 @@ function renderGameOver() {
   }
   const winner = room.players.find((p) => p.id === room.winnerId);
   const iWon = winner && winner.id === myClientId;
+  const endKey = `over|${room.startedAt || 0}|${room.winnerId || ''}`;
+  if (lastGameOverAudioKey !== endKey) {
+    lastGameOverAudioKey = endKey;
+    if (iWon) sound.playVictory();
+    else sound.playGameOver();
+  }
   els.gameOverTitle.textContent = iWon ? '¡Has ganado!' : winner ? 'Has perdido' : 'Fin de la partida';
   els.gameOverTitle.classList.toggle('lost', !iWon);
   els.gameOverLabel.textContent = winner && !iWon ? `Gana ${winner.name}` : '';
@@ -3532,7 +3677,6 @@ function renderGameOver() {
   // Confeti solo para quien gana
   if (iWon && !confettiTimer) {
     confettiTimer = setInterval(spawnConfetti, 180);
-    sound.playTileBuild();
   } else if (!iWon) {
     stopConfetti();
   }
@@ -3721,6 +3865,7 @@ function renderBoard() {
         }
         mountPeanaOnCard(targetCard, playSpotlightHop);
         if (playSpotlightHop) {
+          sound.playKnightReady();
           sound.vibrate(40);
           playKnightBurst(targetCard);
         }
@@ -3871,6 +4016,7 @@ function renderTurnStage() {
     diceResultText = '';
     bagRevealKind = null;
     if (isMyTurn) {
+      sound.playTurnIntro();
       sound.vibrate(40);
       clearTimeout(introTimer);
       introTimer = setTimeout(() => {
@@ -4005,7 +4151,7 @@ function renderTurnStage() {
   eye.innerHTML = EYE_SVG;
   eye.addEventListener('click', () => {
     sound.unlock();
-    sound.playClick();
+    sound.playPeek(true);
     peekMyTiles = true;
     renderTurnStage();
   });
@@ -4036,7 +4182,6 @@ function renderTurnStage() {
     btn.classList.add('target-btn-colored');
     btn.addEventListener('click', () => {
       sound.unlock();
-      sound.playClick();
       els.targetList.querySelectorAll('.target-btn').forEach((b) => (b.disabled = true));
       els.targetTitle.textContent = p.id === myClientId ? '¡Te la quedas!' : `¡Lanzando a ${p.name}!`;
       btn.classList.add('target-btn-chosen');
@@ -4055,102 +4200,152 @@ function renderTurnStage() {
 function bindEvents() {
   els.btnForceLandscape.addEventListener('click', () => {
     sound.unlock();
-    sound.playClick();
+    sound.playConfirm();
     tryLockLandscape();
     document.body.classList.add('rotate-bypassed');
     requestAnimationFrame(updateTileSizing);
   });
 
+  // Tocar la peana de Inicio da un toque amistoso con su voz amortiguada
+  els.homeCanvas.addEventListener('click', () => {
+    sound.unlock();
+    sound.playAnimalVote(appState.preferredAnimal);
+  });
+
   els.btnCreate.addEventListener('click', createRoom);
   els.btnJoin.addEventListener('click', joinRoom);
+  let lastCodeVal = '';
   els.inputCode.addEventListener('input', () => {
-    els.inputCode.value = els.inputCode.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    const clean = els.inputCode.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    els.inputCode.value = clean;
+    if (clean !== lastCodeVal) {
+      sound.unlock();
+      sound.playKeyTick();
+      lastCodeVal = clean;
+    }
     setHomeError('');
   });
   els.inputCode.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') joinRoom();
   });
 
-  els.btnLobbyLeave.addEventListener('click', () => leaveRoom());
+  els.btnLobbyLeave.addEventListener('click', () => {
+    sound.playBack();
+    leaveRoom();
+  });
 
   // Como se juega (inicio y ajustes) e info de la bolsa
   els.btnHowtoHome.addEventListener('click', () => {
     sound.unlock();
-    sound.playClick();
+    sound.playModalOpen();
     openHowTo();
   });
-  els.btnHowtoClose.addEventListener('click', () => {
-    sound.playClick();
+  const closeHowTo = () => {
+    if (els.howto.hidden) return;
+    sound.playModalClose();
     els.howto.hidden = true;
-  });
+    syncMusicMuffled();
+  };
+  els.btnHowtoClose.addEventListener('click', closeHowTo);
   els.howto.addEventListener('click', (e) => {
-    if (e.target === els.howto) els.howto.hidden = true;
+    if (e.target === els.howto) closeHowTo();
   });
-  bindHowTo(els, sound);
+  bindHowTo(els, sound, { onClose: syncMusicMuffled });
+
   els.btnBagInfo.addEventListener('click', (e) => {
     e.stopPropagation();
-    sound.playClick();
-    if (els.bagInfo.hidden) renderBagInfo(els, { onBoard: countTileKindsOnBoard(), drawn: appState.room.drawnCount || {}, tileKindIcon });
-    els.bagInfo.hidden = !els.bagInfo.hidden;
+    sound.unlock();
+    const opening = els.bagInfo.hidden;
+    if (opening) {
+      renderBagInfo(els, { onBoard: countTileKindsOnBoard(), drawn: appState.room.drawnCount || {}, tileKindIcon });
+      sound.playModalOpen();
+    } else {
+      sound.playModalClose();
+    }
+    els.bagInfo.hidden = !opening;
+    syncMusicMuffled();
   });
   document.addEventListener('click', (e) => {
-    if (!els.bagInfo.hidden && !els.bagInfo.contains(e.target)) els.bagInfo.hidden = true;
+    if (!els.bagInfo.hidden && !els.bagInfo.contains(e.target)) {
+      els.bagInfo.hidden = true;
+      sound.playModalClose();
+      syncMusicMuffled();
+    }
   });
   els.btnStartGame.addEventListener('click', startGameFromLobby);
 
-  // Ajustes
-  els.btnSettings.addEventListener('click', (e) => {
+  // Ajustes (disponibles en Inicio, Lobby y Tablero)
+  const onGearClick = (e) => {
     e.stopPropagation();
-    sound.unlock();
-    sound.playClick();
-    const willOpen = els.settingsMenu.hidden;
-    els.settingsMenu.hidden = !willOpen;
-    els.lobbyConfirmBox.hidden = true;
-    els.btnSettings.setAttribute('aria-expanded', String(willOpen));
-  });
+    openSettingsMenu();
+  };
+  els.btnSettings.addEventListener('click', onGearClick);
+  els.btnSettingsHome?.addEventListener('click', onGearClick);
+  els.btnSettingsLobby?.addEventListener('click', onGearClick);
 
   els.settingsMenu.addEventListener('click', (e) => {
     e.stopPropagation();
     // Tocar el fondo oscuro cierra los ajustes
-    if (e.target === els.settingsMenu) closeSettingsMenu();
+    if (e.target === els.settingsMenu) closeSettingsMenu(true);
   });
 
   els.btnSettingsClose.addEventListener('click', () => {
-    sound.playClick();
-    closeSettingsMenu();
+    closeSettingsMenu(true);
   });
 
   document.addEventListener('click', () => {
-    if (!els.settingsMenu.hidden) closeSettingsMenu();
+    if (!els.settingsMenu.hidden) closeSettingsMenu(true);
   });
 
-  els.btnSoundToggle.addEventListener('click', () => {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!els.settingsMenu.hidden) closeSettingsMenu(true);
+    else if (!els.howto.hidden) closeHowTo();
+  });
+
+  renderAudioBadges();
+
+  els.btnMusicToggle.addEventListener('click', () => {
     sound.unlock();
-    const nextMuted = !sound.isMuted();
-    sound.setMuted(nextMuted);
-    els.soundStatusBadge.textContent = nextMuted ? 'OFF' : 'ON';
-    els.soundStatusBadge.className = `settings-badge ${nextMuted ? 'settings-badge-off' : 'settings-badge-on'}`;
-    if (!nextMuted) sound.playClick();
+    if (sound.masterMuted) sound.setMasterMuted(false);
+    const next = !sound.isMusicOn();
+    sound.setMusic(next);
+    renderAudioBadges();
+    sound.playToggle(next);
+    syncMusicState();
   });
 
-  renderVibrationBadge();
+  els.btnSfxToggle.addEventListener('click', () => {
+    sound.unlock();
+    if (sound.masterMuted) sound.setMasterMuted(false);
+    const next = !sound.isSfxOn();
+    if (!next) sound.playToggle(false);
+    sound.setSfx(next);
+    renderAudioBadges();
+    if (next) sound.playToggle(true);
+  });
+
   els.btnVibrationToggle.addEventListener('click', () => {
     sound.unlock();
-    sound.playClick();
-    sound.setVibration(!sound.vibrationOn);
-    renderVibrationBadge();
-    sound.vibrate(60);
+    const next = !sound.vibrationOn;
+    sound.setVibration(next);
+    renderAudioBadges();
+    sound.playToggle(next);
+    if (next) sound.vibrate(60);
   });
 
   els.lobbyOptions.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-option]');
     if (!btn || !appState.isHost) return;
     sound.unlock();
-    sound.playClick();
+    sound.playModalOpen();
     openOptionMenu(btn);
   });
   document.addEventListener('pointerdown', (e) => {
-    if (optionMenuEl && !optionMenuEl.contains(e.target) && !e.target.closest('[data-option]')) closeOptionMenu();
+    if (optionMenuEl && !optionMenuEl.contains(e.target) && !e.target.closest('[data-option]')) {
+      sound.playModalClose();
+      closeOptionMenu();
+    }
   });
   window.addEventListener('resize', closeOptionMenu);
 
@@ -4160,12 +4355,12 @@ function bindEvents() {
   });
 
   els.btnConfirmCancel.addEventListener('click', () => {
-    sound.playClick();
+    sound.playBack();
     els.lobbyConfirmBox.hidden = true;
   });
 
   els.btnConfirmYes.addEventListener('click', () => {
-    sound.playClick();
+    sound.playBack();
     returnToLobby();
   });
 
@@ -4186,7 +4381,7 @@ function bindEvents() {
 
   els.btnDrawnOk.addEventListener('click', () => {
     if (els.btnDrawnOk.disabled) return;
-    sound.playClick();
+    sound.playConfirm();
     els.btnDrawnOk.disabled = true;
     if (appState.isHost) hostHandleDrawnOk(myClientId);
     else network.sendToHost({ type: 'DRAWN_OK' });
@@ -4207,35 +4402,41 @@ function bindEvents() {
     const node = e.target.closest('.radar-medallion');
     if (!node) return;
     e.stopPropagation();
-    if (reactMenu && reactMenu.dataset.for === node.dataset.playerId) return closeReactMenu();
+    if (reactMenu && reactMenu.dataset.for === node.dataset.playerId) {
+      sound.playModalClose();
+      return closeReactMenu();
+    }
     openReactMenu(node);
     if (reactMenu) reactMenu.dataset.for = node.dataset.playerId;
   });
   document.addEventListener('click', (e) => {
-    if (reactMenu && !reactMenu.contains(e.target)) closeReactMenu();
+    if (reactMenu && !reactMenu.contains(e.target)) {
+      sound.playModalClose();
+      closeReactMenu();
+    }
   });
 
   els.btnPlayAgain.addEventListener('click', () => {
     sound.unlock();
-    sound.playClick();
+    sound.playGameStart();
     if (appState.isHost) startNewRoundAsHost(false);
     else network.sendToHost({ type: 'REMATCH' });
   });
 
   els.btnKeepWatching.addEventListener('click', () => {
-    sound.playClick();
+    sound.playBack();
     eliminatedDismissed = true;
     renderBoard();
   });
 
   els.btnGameOverLeave.addEventListener('click', () => {
-    sound.playClick();
+    sound.playBack();
     leaveRoom(appState.isHost ? '' : 'Has salido de la sala');
   });
 
   els.btnNewRound.addEventListener('click', () => {
     sound.unlock();
-    sound.playClick();
+    sound.playGameStart();
     startNewRoundAsHost(false);
   });
 
@@ -4280,8 +4481,9 @@ function init() {
   start3DLoop();
   const resumed = resumeSavedSession();
   bindSimBridge(resumed);
+  syncMusicState();
   startVersionWatch();
-  setupInstallable({ isSim: Boolean(SIM_SLOT), getView: () => appState.view, sound });
+  setupInstallable({ isSim: Boolean(SIM_SLOT), getView: () => appState.view, sound, onModalChange: syncMusicMuffled });
   // La red se descarga cuando el movil esta libre, para que Crear/Entrar no esperen
   const idle = window.requestIdleCallback || ((fn) => realSetTimeout(fn, 1500));
   idle(() => loadMqtt().catch(() => {}), { timeout: 4000 });

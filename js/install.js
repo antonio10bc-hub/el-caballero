@@ -2,7 +2,7 @@
 const INSTALL_ASKED_KEY = 'ec_install_asked';
 let deferredInstall = null;
 
-export function setupInstallable({ isSim, getView, sound }) {
+export function setupInstallable({ isSim, getView, sound, onModalChange }) {
   if (isSim) return;
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -18,6 +18,8 @@ export function setupInstallable({ isSim, getView, sound }) {
     document.getElementById('btn-install-yes').hidden = ios;
     document.getElementById('btn-install-no').textContent = ios ? 'Entendido' : 'Ahora no';
     prompt.hidden = false;
+    sound.playModalOpen();
+    onModalChange?.();
   };
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -26,8 +28,9 @@ export function setupInstallable({ isSim, getView, sound }) {
   });
   if (isIOS) window.setTimeout(() => show(true), 1500);
   document.getElementById('btn-install-yes').addEventListener('click', async () => {
-    sound.playClick();
+    sound.playConfirm();
     prompt.hidden = true;
+    onModalChange?.();
     if (!deferredInstall) return;
     deferredInstall.prompt();
     try {
@@ -38,10 +41,15 @@ export function setupInstallable({ isSim, getView, sound }) {
     deferredInstall = null;
   });
   document.getElementById('btn-install-no').addEventListener('click', () => {
-    sound.playClick();
+    sound.playModalClose();
     prompt.hidden = true;
+    onModalChange?.();
   });
   prompt.addEventListener('click', (e) => {
-    if (e.target === prompt) prompt.hidden = true;
+    if (e.target === prompt) {
+      sound.playModalClose();
+      prompt.hidden = true;
+      onModalChange?.();
+    }
   });
 }
