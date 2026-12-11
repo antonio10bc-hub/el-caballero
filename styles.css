@@ -3186,3 +3186,5 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 .briefing-player-me .briefing-name { text-decoration: underline 2px; text-underline-offset: 3px; }
 @keyframes briefing-ready-pop { 0% { transform: scale(0.8); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .briefing-screen, .briefing-cta, .briefing-player-ready .briefing-badge { animation: none !important; } }
+/* Texto y jugadores de "¿listos?" un poco mas abajo, separados de las vinetas */
+.briefing-cta, .briefing-players { position: relative; top: clamp(8px, 6vh, 26px); }
