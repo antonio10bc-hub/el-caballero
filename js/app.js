@@ -3147,9 +3147,17 @@ function lobbyRowPointerDown(e, li) {
 function startLobbyDrag() {
   const d = lobbyDrag;
   if (!d || !d.li.isConnected) { stopLobbyDrag(); return; }
-  const rows = [...els.lobbyPlayerList.children];
+  const listEl = els.lobbyPlayerList;
+  const rows = [...listEl.children];
   rows.forEach((r) => r.getAnimations().forEach((a) => a.finish()));
-  const rects = rows.map((r) => r.getBoundingClientRect());
+  // Coordenadas de contenido (sumando el scroll) para que la lista pueda desplazarse durante el arrastre
+  d.scroll0 = listEl.scrollTop;
+  const rects = rows.map((r) => {
+    const b = r.getBoundingClientRect();
+    return { top: b.top + d.scroll0, bottom: b.bottom + d.scroll0, height: b.height };
+  });
+  d.startY += d.scroll0;
+  d.lastClientY = d.startY - d.scroll0;
   d.rows = rows;
   d.mids = rects.map((r) => r.top + r.height / 2);
   d.from = rows.indexOf(d.li);
@@ -3167,6 +3175,31 @@ function startLobbyDrag() {
   sound.playClick();
   navigator.vibrate?.(15);
   layoutLobbyDrag(0);
+  d.raf = requestAnimationFrame(lobbyDragAutoScroll);
+}
+
+function lobbyDragDy() {
+  const d = lobbyDrag;
+  const y = d.lastClientY + els.lobbyPlayerList.scrollTop;
+  return Math.max(d.minDy, Math.min(d.maxDy, y - d.startY));
+}
+
+// Cerca del borde de arriba o de abajo, la lista se desplaza sola
+function lobbyDragAutoScroll() {
+  const d = lobbyDrag;
+  if (!d?.active) return;
+  const listEl = els.lobbyPlayerList;
+  const box = listEl.getBoundingClientRect();
+  const zone = Math.min(48, box.height / 4);
+  let v = 0;
+  if (d.lastClientY < box.top + zone) v = -Math.ceil(((box.top + zone - d.lastClientY) / zone) * 9);
+  else if (d.lastClientY > box.bottom - zone) v = Math.ceil(((d.lastClientY - (box.bottom - zone)) / zone) * 9);
+  if (v) {
+    const before = listEl.scrollTop;
+    listEl.scrollTop = before + v;
+    if (listEl.scrollTop !== before) layoutLobbyDrag(lobbyDragDy());
+  }
+  d.raf = requestAnimationFrame(lobbyDragAutoScroll);
 }
 
 function layoutLobbyDrag(dy) {
@@ -3199,8 +3232,8 @@ function onLobbyDragMove(e) {
     return;
   }
   e.preventDefault();
-  const dy = Math.max(d.minDy, Math.min(d.maxDy, e.clientY - d.startY));
-  layoutLobbyDrag(dy);
+  d.lastClientY = e.clientY;
+  layoutLobbyDrag(lobbyDragDy());
 }
 
 function onLobbyDragEnd(e) {
@@ -3228,6 +3261,7 @@ function stopLobbyDrag() {
   const d = lobbyDrag;
   if (!d) return;
   clearTimeout(d.timer);
+  cancelAnimationFrame(d.raf);
   d.li.classList.remove('player-row-pressing', 'player-row-dragging');
   els.lobbyPlayerList.classList.remove('player-list-dragging');
   window.removeEventListener('pointermove', onLobbyDragMove);

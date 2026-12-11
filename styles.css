@@ -2673,10 +2673,6 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 *::-webkit-scrollbar-thumb { background: #dcc6a0; border-radius: 3px; }
 .howto-rev { color: #5c8bcf; }
 .elim-card { top: 58px; }
-/* Mesa con 5+ jugadores: filas mas compactas para no necesitar scroll */
-.player-list:has(> li:nth-child(5)) { gap: 4px; }
-.player-list:has(> li:nth-child(5)) .player-row { padding-block: 3px; }
-.player-list:has(> li:nth-child(5)) .player-tags { display: none; }
 .elim-q { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #ffd23f; color: #3d2b1f; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; box-shadow: 1px 2px 0 rgba(90,60,30,.35); }
 /* Numero del aviso "Tu turno" en el color del jugador */
 .turn-intro-badge.player-colored { background: var(--pc-bg) !important; color: var(--pc-text) !important; }
