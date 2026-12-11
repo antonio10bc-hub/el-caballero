@@ -1228,6 +1228,9 @@ function stepDownAsHost() {
   hostDroppedAt = 0;
   startClockSync();
   saveSession();
+  // Mi copia de la sala es la del anfitrion que cede: pido la buena enseguida
+  requestStateSync(true);
+  renderCurrentView();
 }
 
 function becomeHost({ resumed = false } = {}) {
@@ -1489,6 +1492,12 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'SYNC': {
+      // Un movil se ha quedado con una copia vieja de la sala: se le manda la actual solo a el
+      if (msg.from) network.sendToClient(msg.from, { type: 'STATE', room: appState.room });
+      break;
+    }
+
     case 'PING': {
       if (msg.from) {
         network.sendToClient(msg.from, {
@@ -1502,8 +1511,24 @@ function handleHostMessage(msg) {
   }
 }
 
+// Pide al anfitrion la sala entera (con limite para no saturar la red)
+let lastSyncRequestAt = 0;
+function requestStateSync(force = false) {
+  const now = Date.now();
+  if (!force && now - lastSyncRequestAt < 2500) return;
+  lastSyncRequestAt = now;
+  network.sendToHost({ type: 'SYNC' });
+}
+
 function handleClientMessage(msg) {
   switch (msg.type) {
+    case 'HOST_BEAT': {
+      // El latido lleva la version de la sala: si la mia es mas vieja, se perdio algun estado
+      // (la red no garantiza la entrega) y sin el la mesa puede quedarse esperando para siempre
+      if ((msg.rev || 0) > (appState.room?.rev || 0)) requestStateSync();
+      break;
+    }
+
     case 'STATE': {
       if (!msg.room) return;
       appState.room = msg.room;
