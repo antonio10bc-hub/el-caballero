@@ -1,0 +1,81 @@
+/* ==================== OVERRIDES: color de jugador y movimiento reducido ====================
+   Esta capa va la ultima: manda sobre componentes y vistas sin necesitar !important. */
+
+/* Color de jugador (pastel): chapas, medallones y numeros toman el color de su jugador */
+.player-colored {
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  border: none;
+  box-shadow: var(--shadow-chip);
+}
+
+/* Mi chapa dentro de mi tarjeta de color: chapa clara con borde de mi color */
+.board-identity-colored .seat-badge-hex.player-colored { background: var(--c-paper-cream); color: var(--pc-text); box-shadow: 0 0 0 2px var(--pc-border); }
+
+/* Selector de jugador: la chapa de numero va clara dentro de la tarjeta de color */
+.target-btn-colored .target-badge { background: rgba(255, 255, 255, 0.6); color: var(--pc-text); box-shadow: inset 0 0 0 2px var(--pc-border); border: none; }
+
+/* Cartel final tenido con el color del ganador */
+.game-over-winner.player-colored { font-size: clamp(1.6rem, 6vmin, 2.3rem); padding: 6px 28px; background: var(--pc-bg); border: 3px solid var(--pc-border); color: var(--pc-text); box-shadow: 3px 4px 0 var(--pc-border); transform: rotate(-2deg); }
+
+/* Ruleta de apertura: el medallon que va tocando brilla en amarillo */
+.radar-medallion-roulette { outline: 3px solid var(--c-yellow-soft); box-shadow: 0 0 14px 4px rgba(255, 228, 140, 0.95); outline-offset: 2px; transform: scale(1.14); }
+
+/* ==================== MOVILES MUY BAJITOS EN HORIZONTAL (iPhone SE: ~270-320px de alto) ====================
+   Barras, huecos y ventanas mas compactos para que nada se corte. */
+@media (max-height: 340px) {
+  :root { --pad-view-y: 6px; --pad-view-x: 10px; }
+  .view-board { gap: 5px; }
+
+  /* Inicio */
+  #view-home { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .home-landscape-card { padding: 10px 28px 10px 14px; }
+  .home-col-form { gap: 8px; }
+  .home-col-form .btn-lg { padding-top: 10px; padding-bottom: 10px; }
+  .home-col-form .join-row .retro-input, .home-col-form .join-row .btn { padding-top: 7px; padding-bottom: 7px; }
+
+  /* Antesala */
+  .top-bar { padding: 4px 8px; margin-bottom: 6px; }
+  #view-lobby .top-bar { min-height: 44px; }
+  .lobby-start-center .btn-start-hero { padding: 6px 14px; font-size: 0.88rem; gap: 5px; }
+  .lobby-wait-hint { padding: 5px 12px; font-size: 0.85rem; }
+  .lobby-code-inline strong { font-size: 1.2rem; }
+  .lobby-col-left { gap: 6px; }
+  #lobby-seat-banner { padding: 4px 10px; }
+  .players-section { padding: 8px 10px; }
+  .section-head { margin-bottom: 6px; }
+  .player-row { padding: 5px 8px; }
+
+  /* Tablero */
+  .board-topbar { padding: 3px 8px; }
+  .turn-dock { min-height: 42px; }
+  .turn-status-pill, .turn-status-pill.turn-pill-player { padding-top: 5px; padding-bottom: 5px; }
+  .drawn-card { max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); padding: 8px 18px 14px; }
+  .drawn-card .drawn-ok { margin-top: 4px; padding: 6px 20px; }
+
+  /* Ventanas */
+  .howto { padding: 8px 14px; }
+  .howto-card { height: 100%; padding: 8px 12px 10px; gap: 6px; }
+  .settings-overlay { padding: 8px 14px; }
+  .settings-card { max-height: 100%; padding: 10px 14px; gap: 8px; }
+  .settings-card .settings-item { min-height: 36px; padding: 6px 12px; }
+  .install-card { padding: 12px 16px; gap: 12px; }
+
+  /* Fin de partida */
+  .game-over-card { max-height: calc(100% - 12px); padding: 10px 18px 12px; gap: 6px; }
+  .go-big-btn { min-height: 44px; font-size: 1.05rem; padding: 8px 14px; }
+  .go-v2 .go-side { gap: 8px; }
+  .game-over-actions { gap: 8px; }
+}
+
+/* Movimiento reducido: fuera todos los bucles decorativos infinitos (las animaciones de jugada se quedan) */
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone-svg, .peana-slot-leading .peana-vfx-aura, .peana-slot-leading .peana-vfx-rays,
+  .vd1, .vd2, .vd3, .vd4, .dice-idle .die3d, .receive-burst-rays,
+  .knight-spotlight .tile-active, .bag-idle, .track-lane-arrows, .reach-dice-tile, .reach-border-on > i,
+  #btn-start-game, .go-winner-me::after, .bag-hint-row .bag-info-btn, .place-ghost,
+  .react-big, .react-bubble, .roulette-screen, .roulette-text, .turn-status-pill.turn-pill-player,
+  .briefing-screen, .briefing-cta, .briefing-player-ready .briefing-badge {
+    animation: none;
+  }
+}

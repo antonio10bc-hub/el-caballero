@@ -1,0 +1,480 @@
+/* ==================== ANTESALA (LOBBY) EN HORIZONTAL ==================== */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+#view-lobby .top-bar { position: relative; min-height: 52px; }
+
+/* Derecha de la barra: codigo de sala y tuerca */
+.lobby-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Codigo de sala: etiqueta de papel algo torcida, bien legible */
+.lobby-code-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 12px;
+  border: none;
+  border-radius: var(--radius-paper);
+  background: var(--c-paper);
+  box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.3);
+  transform: rotate(-1.5deg);
+}
+
+.lobby-code-inline strong {
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--c-ink-dark);
+}
+
+/* Empezar partida / esperando al anfitrion: centrado en la barra superior */
+.lobby-start-center {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center;
+  /* Deja libre el hueco de "Salir" (izquierda) y de sala + tuerca (derecha) */
+  width: max-content; max-width: calc(100% - 2 * var(--lobby-side, 176px));
+}
+
+.btn-start-hero {
+  min-width: 280px;
+  padding: 14px 32px;
+  font-size: 1.12rem;
+  letter-spacing: 0.03em;
+}
+
+.lobby-start-center .btn-start-hero { min-width: 0; padding: 8px 26px; font-size: 1.05rem; transform: rotate(-1deg); }
+
+/* Empezar partida: llamada a la accion suave */
+#btn-start-game:not([disabled]) { animation: start-cta 2.4s ease-in-out infinite; }
+@keyframes start-cta {
+  0%, 70%, 90%, 100% { scale: 1; }
+  80% { scale: 1.045; }
+}
+
+/* Post-it "Esperando a que el anfitrion empiece..." */
+.lobby-wait-hint {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #5a4030;
+  padding: 8px 16px;
+  background: var(--c-note);
+  border: none;
+  border-radius: var(--radius-paper);
+  box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.25);
+  transform: rotate(1deg);
+  /* En moviles estrechos se parte en dos lineas como mucho (con ... si aun no cabe) */
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.15;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.lobby-landscape-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.28fr 0.72fr;
+  gap: 12px;
+}
+
+.lobby-col-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Franja fina con tu color (puesto, rol y opciones de sala) */
+.seat-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  background: var(--c-paper);
+  border: none;
+  border-radius: var(--radius-paper);
+  box-shadow: var(--shadow-card);
+  flex-shrink: 0;
+}
+
+.seat-banner-clean {
+  justify-content: flex-start;
+}
+
+.seat-role-title {
+  font-family: var(--font-title);
+  font-size: 1.28rem;
+  font-weight: 700;
+  color: var(--c-ink-soft);
+  letter-spacing: 0.01em;
+}
+
+#lobby-seat-banner { padding: 6px 12px; gap: 10px; min-height: 0; }
+#lobby-seat-banner.seat-banner-colored { background: var(--pc-light); box-shadow: var(--shadow-paper-soft); }
+#lobby-seat-banner .seat-badge-hero { min-width: 26px; height: 26px; padding: 0 5px; font-size: 0.9rem; }
+#lobby-seat-banner .seat-role-title { font-size: 0.95rem; }
+
+/* Opciones de sala en la franja (el anfitrion las cambia tocandolas) */
+.lobby-options { margin-left: auto; display: flex; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.lobby-option { font-weight: 600; font-size: 0.74rem; line-height: 1; padding: 7px 10px; border: none; border-radius: 3px; background: var(--c-paper); color: var(--c-ink-soft); box-shadow: 1px 2px 0 var(--shadow-ink-soft); white-space: nowrap; }
+.lobby-option-ro { font-family: var(--font-title); opacity: 0.8; }
+button.lobby-option { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+button.lobby-option .edit-pencil-svg { width: 11px; height: 11px; }
+button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--shadow-ink-soft); }
+.lobby-option-menu { position: fixed; z-index: var(--z-menu); display: flex; flex-direction: column; padding: 4px; gap: 2px; background: var(--c-paper); border-radius: 4px; box-shadow: 2px 4px 0 rgba(90,60,30,.25), 0 0 0 1px rgba(90,60,30,.12); }
+.lobby-option-item { font-weight: 600; font-size: 0.82rem; text-align: left; padding: 9px 12px; border: none; border-radius: 3px; background: transparent; color: var(--c-ink-soft); cursor: pointer; white-space: nowrap; }
+.lobby-option-item:active, .lobby-option-item:hover { background: #f6ead2; }
+.lobby-option-item.is-current { background: #fbe3b0; }
+.lobby-option-item.is-current::after { content: ' ✓'; color: #b87a14; }
+
+/* ===== Votacion de peana ===== */
+.peana-picker-card {
+  padding: 10px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  /* El celo amarillo asoma entero por arriba: recorta la rejilla, no la tarjeta */
+  overflow: visible;
+  transform: rotate(0.7deg);
+}
+
+.peana-vote-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.peana-vote-title {
+  margin: 0;
+  width: 100%;
+  font-family: var(--font-title);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--c-ink-soft);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+/* Reparto en filas centradas que maximiza el tamano (el JS calcula --peana-cell-w/h) */
+.peana-vote-grid {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+}
+
+.peana-vote-grid > .peana-vote-slot { flex: 0 0 calc(var(--peana-cell-w, 33%) - 6px); width: calc(var(--peana-cell-w, 33%) - 6px); height: calc(var(--peana-cell-h, 33%) - 6px); margin: 3px; }
+
+.peana-vote-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-paper);
+  box-shadow: var(--shadow-paper-soft);
+  outline: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease;
+}
+
+.peana-vote-slot:active {
+  transform: scale(0.95);
+}
+
+.peana-vote-canvas-wrap {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+  flex-shrink: 0;
+}
+
+.peana-vote-canvas {
+  /* El modelo ocupa la franja 30-92% del lienzo: se agranda y sube el lienzo
+     para que la peana quede centrada en su hueco sin recortarse */
+  position: absolute;
+  z-index: 3;
+  width: 125%;
+  height: 125%;
+  left: -12.5%;
+  top: -26.5%;
+  display: block;
+  pointer-events: none;
+}
+
+.peana-vote-name {
+  position: relative;
+  z-index: 4;
+  margin-top: -8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #7a5c42;
+  line-height: 1.1;
+  transition: color 0.15s ease;
+}
+
+.peana-slot-mine .peana-vote-name {
+  color: #b86a0c;
+  font-weight: 800;
+}
+
+/* Contador de votos de la peana: chapa de papel como los numeros de jugador */
+.peana-vote-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 8;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--c-gold);
+  color: var(--c-ink);
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  rotate: -6deg;
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-chip);
+  pointer-events: none;
+  animation: vote-pop 0.24s cubic-bezier(0.22, 1.5, 0.36, 1) both;
+}
+
+@keyframes vote-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* VFX especial para la peana ganadora */
+.peana-slot-leading .peana-vote-canvas-wrap {
+  transform: scale(1.12);
+}
+
+.peana-slot-leading .peana-vote-name {
+  color: var(--c-ink-soft);
+  font-weight: 900;
+}
+
+/* ===== Mesa: lista de jugadores ===== */
+.players-section {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  transform: rotate(-0.8deg);
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--c-ink-soft);
+}
+
+/* Sin scroll horizontal nunca: margen interior para que la fila levantada (un poco mas grande) quepa sin desbordar */
+.player-list {
+  list-style: none;
+  margin: 0 -6px;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden auto;
+  flex: 1;
+}
+
+.player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: var(--radius-paper);
+  background: var(--c-paper-cream);
+  box-shadow: var(--shadow-paper-soft);
+}
+
+.player-row-me {
+  background: #fff6dc;
+  cursor: pointer;
+}
+
+.player-row-me:hover {
+  background: #ffefc2;
+}
+
+/* Tarjeta de la mesa entera con el color del jugador */
+.player-row.player-row-colored {
+  background: var(--pc-light);
+}
+
+.player-row-me.player-row-colored:hover {
+  background: var(--pc-light);
+  filter: brightness(0.98);
+}
+
+.inline-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.inline-name-input {
+  width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border: 2px solid #e5a428;
+  border-radius: 4px;
+  padding: 4px 7px;
+  color: #3d281a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  outline: none;
+  box-shadow: inset 1px 1px 0 rgba(188, 152, 108, 0.2);
+}
+
+.edit-pencil-svg {
+  width: 13px;
+  height: 13px;
+  color: #b87a14;
+  flex-shrink: 0;
+}
+
+.player-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-seat-num {
+  width: 24px;
+  height: 24px;
+  background: var(--c-gold);
+  border: none;
+  border-radius: 50%;
+  color: #3d210a;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 0.76rem;
+  letter-spacing: 0.01em;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-chip);
+}
+
+.player-name {
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: #3d281a;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.host-crown-svg {
+  width: 15px;
+  height: 15px;
+  color: #d99216;
+  flex-shrink: 0;
+}
+
+.player-tags {
+  font-size: 0.68rem;
+  color: #8c6e52;
+}
+
+.player-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.reorder-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1.5px solid #cfa97d;
+  background: #fffdf8;
+  color: #543622;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.reorder-btn:disabled {
+  opacity: 0.35;
+}
+
+.reorder-btn .ui-icon { width: 14px; height: 14px; display: block; }
+
+/* Jugador desconectado: atenuado (su sitio se guarda) */
+.player-row-offline { opacity: 0.55; }
+.player-row-offline .player-tags { color: var(--c-red); }
+
+/* El anfitrion reordena la mesa manteniendo pulsada una fila y arrastrandola */
+#lobby-player-list > .player-row { position: relative; }
+.player-list-host > .player-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.player-list-host > .player-row.player-row-pressing { transform: scale(0.98); transition: transform 0.3s ease; }
+.player-list-dragging > .player-row { transition: transform 0.18s cubic-bezier(.2,.8,.2,1); }
+.player-list-dragging > .player-row.player-row-dragging {
+  transition: none; z-index: 5; cursor: grabbing;
+  box-shadow: 4px 10px 18px rgba(90,60,30,.35);
+}

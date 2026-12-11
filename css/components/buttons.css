@@ -1,0 +1,100 @@
+/* ==================== BOTONES DE CARTULINA ==================== */
+.btn {
+  border: none;
+  border-radius: var(--radius-btn);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 9px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-shadow: var(--shadow-paper);
+  transition: transform 0.08s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-lg {
+  width: 100%;
+  padding: 10px 14px;
+}
+
+.btn-xs {
+  padding: 6px 10px;
+  font-size: 0.76rem;
+}
+
+.btn-gold {
+  background: var(--c-gold);
+  color: var(--c-ink);
+  transform: rotate(-1deg);
+}
+
+.btn-olive {
+  background: #9fd38f;
+  color: #213d1c;
+}
+
+.btn-warm {
+  background: #fff;
+  color: var(--c-ink);
+}
+
+.btn-crimson {
+  background: #d9483a;
+  color: #fff;
+}
+
+/* Botoncito blanco (Salir, Cerrar, Cancelar...) */
+.retro-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: #fff;
+  color: var(--c-ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-paper);
+}
+
+.retro-chip-btn:active {
+  transform: translateY(1px);
+}
+
+/* Tuerca de ajustes */
+.gear-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: #fff;
+  color: var(--c-ink);
+  box-shadow: var(--shadow-paper);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.gear-btn:active {
+  transform: translateY(1px);
+}
+
+.gear-svg {
+  width: 20px;
+  height: 20px;
+}

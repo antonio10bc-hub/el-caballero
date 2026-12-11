@@ -1,0 +1,73 @@
+/* ==================== INICIO (apaisado): peana 3D a la izquierda, crear/unirse a la derecha ==================== */
+#view-home { position: relative; padding: max(8vh, 18px, env(safe-area-inset-top)) max(6vw, 22px, env(safe-area-inset-right)) max(8vh, 18px, env(safe-area-inset-bottom)) max(6vw, 22px, env(safe-area-inset-left)); }
+
+.home-landscape-card {
+  margin: auto;
+  width: 100%;
+  max-width: 680px;
+  max-height: 100%;
+  padding: 14px 40px 14px 18px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: center;
+  transform: rotate(-0.8deg);
+}
+
+.home-col-brand {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.home-peana-wrap {
+  position: relative;
+  width: min(100%, 64vh, 380px);
+  aspect-ratio: 1;
+}
+
+.home-peana-canvas {
+  /* Igual que en la votacion: el modelo ocupa la franja 30-92% del lienzo,
+     asi que se agranda y sube para que la peana quede centrada */
+  position: absolute;
+  width: 125%;
+  height: 125%;
+  left: -12.5%;
+  top: -26.5%;
+  display: block;
+  pointer-events: none;
+  cursor: pointer;
+}
+
+/* Tuerca de ajustes en la esquina del inicio */
+.home-settings-btn {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 20;
+}
+
+.home-col-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 11px;
+}
+
+.home-col-form .btn-lg {
+  padding-top: 13px;
+  padding-bottom: 13px;
+  font-size: 1.02rem;
+}
+
+.home-col-form .join-row .retro-input,
+.home-col-form .join-row .btn {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.join-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}

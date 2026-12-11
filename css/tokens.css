@@ -1,0 +1,72 @@
+/* ==================== TOKENS: letras, colores, sombras, capas y medidas ==================== */
+:root {
+  /* Letras (las tres se sirven desde fonts/) */
+  --font-body: 'Nunito', system-ui, sans-serif;
+  --font-title: 'Fredoka', system-ui, sans-serif;
+  --font-hand: 'Gochi Hand', system-ui, sans-serif;
+  /* Numeros grandes de dado/turno: letra del sistema (asi se han visto siempre) */
+  --font-system: system-ui, sans-serif;
+
+  /* Tinta y papel */
+  --c-ink: #3d2b1f;          /* texto principal del tema de papel */
+  --c-ink-soft: #4a2d18;     /* marron de titulos y numeros */
+  --c-ink-dark: #2a1c12;     /* codigo de sala */
+  --c-paper: #fffdf7;        /* cartulina */
+  --c-paper-warm: #fbf3e2;   /* filas y chapas de papel */
+  --c-paper-cream: #fffaf0;
+  --c-notebook: #fbf6ea;     /* hoja del cuaderno */
+  --c-card-edge-1: #ece0c8;  /* capas de cartulina bajo las tarjetas */
+  --c-card-edge-2: #dcc6a0;
+
+  /* Acentos */
+  --c-gold: #ffcf6e;         /* chapas, botones dorados */
+  --c-note: #fff3c4;         /* post-it amarillo */
+  --c-yellow: #ffd84a;       /* pantallas amarillas (ruleta, listos) */
+  --c-yellow-soft: #ffe48f;
+  --c-amber: #d98e16;
+  --c-amber-dark: #8a5a14;
+  --c-hand-red: #c2512f;     /* letra a mano */
+  --c-red: #c8281f;
+  --c-tile-sand: #fff3d6;
+  --c-tile-terracotta: #ffd6c4;
+
+  /* Sombras secas de papel */
+  --shadow-ink: rgba(90, 60, 30, 0.35);
+  --shadow-ink-soft: rgba(90, 60, 30, 0.22);
+  --shadow-chip: 1px 2px 0 var(--shadow-ink);
+  --shadow-paper: 2px 3px 0 var(--shadow-ink);
+  --shadow-paper-soft: 2px 3px 0 var(--shadow-ink-soft);
+  --shadow-card: 3px 4px 0 var(--c-card-edge-1), 6px 8px 0 var(--c-card-edge-2), 9px 13px 16px rgba(110, 80, 40, 0.22);
+
+  /* Medidas */
+  --radius-paper: 3px;
+  --radius-btn: 4px;
+  --tile-size: 118px;
+  --pad-view-y: 10px;
+  --pad-view-x: 14px;
+
+  /* Capas (z-index), de abajo arriba */
+  --z-topbar: 40;
+  --z-peek: 60;
+  --z-fly: 900;
+  --z-game-over: 900;
+  --z-knight-burst: 930;
+  --z-reach: 930;
+  --z-edge-flash: 940;
+  --z-receive: 950;
+  --z-boom: 960;
+  --z-briefing: 1140;
+  --z-roulette: 1150;
+  --z-elim: 1150;
+  --z-heart-break: 1180;
+  --z-toast: 1200;
+  --z-banner: 1200;
+  --z-settings: 1300;
+  --z-react-bubble: 1400;
+  --z-react-menu: 1500;
+  --z-react-big: 1600;
+  --z-rotate: 2000;
+  --z-howto: 3000;
+  --z-menu: 3000;
+  --z-install: 3200;
+}

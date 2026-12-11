@@ -1,65 +1,108 @@
 // Service worker de El Caballero: la app abre aunque no haya conexion.
 // Red primero (siempre la version nueva si hay internet); si falla, la copia guardada.
-const CACHE = 'ec-v13';
+// El nombre de la copia lo pone el build con el commit desplegado (tools/build.mjs): cada despliegue
+// guarda una copia nueva y borra la anterior. En local se queda en 'ec-dev'.
+const CACHE = 'ec-dev';
+// Lista generada desde el disco: node tools/precache.mjs --write (un test avisa si no coincide)
 const CORE = [
+  // PRECACHE:BEGIN
   './',
   'index.html',
   'styles.css',
   'manifest.json',
-  'favicon.png',
   'apple-touch-icon.png',
+  'favicon.png',
+  'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
+  'css/base.css',
+  'css/components/badges.css',
+  'css/components/buttons.css',
+  'css/components/dialogs.css',
+  'css/components/effects.css',
+  'css/components/peana.css',
+  'css/components/surfaces.css',
+  'css/overrides.css',
+  'css/tokens.css',
+  'css/views/board.css',
+  'css/views/briefing.css',
+  'css/views/gameover.css',
+  'css/views/home.css',
+  'css/views/lobby.css',
   'js/app.js',
-  'js/rules.js',
-  'js/effects.js',
-  'js/version.js',
   'js/audio.js',
+  'js/effects.js',
+  'js/gameOverView.js',
+  'js/howto.js',
+  'js/install.js',
   'js/lowpoly3d.js',
   'js/network.js',
-  'js/wakeLock.js',
-  'js/howto.js',
-  'js/gameOverView.js',
   'js/peanaMotion.js',
-  'js/session.js',
-  'js/install.js',
-  'js/ui/icons.js',
-  'js/ui/colors.js',
-  'js/tileIcons.js',
   'js/reactionIcons.js',
+  'js/rules.js',
+  'js/session.js',
+  'js/tileIcons.js',
+  'js/ui/colors.js',
+  'js/ui/html.js',
+  'js/ui/icons.js',
+  'js/version.js',
+  'js/wakeLock.js',
   'assets/bag.png',
-  'assets/tiles/normal.svg',
+  'assets/reactions/angry.png',
+  'assets/reactions/clap.png',
+  'assets/reactions/cry.png',
+  'assets/reactions/laugh.png',
   'assets/tiles/bomb.png',
-  'assets/tiles/reverse.png',
-  'assets/tiles/shield.png',
   'assets/tiles/heal.png',
   'assets/tiles/ice.png',
+  'assets/tiles/normal.svg',
+  'assets/tiles/reverse.png',
+  'assets/tiles/shield.png',
   'assets/tiles/spring.png',
+  'assets/ui/arrow-btn.png',
+  'assets/ui/arrow-down.png',
+  'assets/ui/crown.png',
+  'assets/ui/gear.png',
+  'assets/ui/heart.png',
+  'assets/ui/horse.png',
+  'assets/ui/pencil.png',
+  'assets/ui/rotate-phone.png',
+  'assets/ui/trophy.png',
   'vendor/mqtt-5.10.1.min.js',
   'fonts/fredoka-latin-500-normal.woff2',
   'fonts/fredoka-latin-600-normal.woff2',
   'fonts/fredoka-latin-700-normal.woff2',
+  'fonts/gochi-hand-latin-400-normal.woff2',
   'fonts/nunito-latin-600-normal.woff2',
   'fonts/nunito-latin-700-normal.woff2',
   'fonts/nunito-latin-800-normal.woff2',
   'fonts/nunito-latin-900-normal.woff2',
-  'fonts/gochi-hand-latin-400-normal.woff2',
+  // PRECACHE:END
 ];
-// Con mala cobertura no se espera a la red mas de esto: se abre la copia guardada
+// Sin esto la app no arranca: si falla alguno, no se instala esta version (se queda la anterior)
+const CRITICAL = /^(\.\/|index\.html|styles\.css|manifest\.json|css\/.*|js\/.*)$/;
+// Con mala cobertura no se espera a la red mas de esto para abrir la pagina: se abre la copia guardada
 // (la descarga sigue y actualiza la copia para la proxima vez)
 const NET_TIMEOUT_MS = 3000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) => c.addAll(CORE))
-      .catch(() => {})
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then(async (c) => {
+      // Archivo a archivo (un PNG que falle no tira la copia entera) y sin la cache HTTP del
+      // navegador, que podria dar una imagen de hace un dia
+      const results = await Promise.allSettled(CORE.map((url) => c.add(new Request(url, { cache: 'reload' }))));
+      const criticalFailed = results.some((r, i) => r.status === 'rejected' && CRITICAL.test(CORE[i]));
+      if (criticalFailed) {
+        await caches.delete(CACHE);
+        throw new Error('Copia sin conexion incompleta: se mantiene la version anterior');
+      }
+      await self.skipWaiting();
+    })
   );
 });
 
 self.addEventListener('activate', (e) => {
+  // Solo llega aqui si la copia nueva esta completa: ya se pueden borrar las viejas
   e.waitUntil(
     caches
       .keys()
@@ -80,9 +123,17 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetchAndStore(req)));
     return;
   }
-  const net = fetchAndStore(req);
-  const fallback = () =>
-    caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : null));
+  const navigate = req.mode === 'navigate';
+  // Todas las visitas a la pagina (?join=, ?sala=...) se guardan como index.html: la copia no crece
+  const key = navigate ? 'index.html' : req;
+  const fallback = () => caches.match(key, { ignoreSearch: navigate });
+  const net = fetchAndStore(req, key);
+  // Modulos y estilos: se espera a la red aunque tarde. Con un tiempo limite por archivo, unos
+  // llegarian nuevos y otros de la copia, y mezclar versiones de los modulos rompe el arranque.
+  if (!navigate) {
+    e.respondWith(net.catch(() => fallback().then((hit) => hit || Response.error())));
+    return;
+  }
   e.respondWith(
     new Promise((resolve) => {
       let done = false;
@@ -108,11 +159,11 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-function fetchAndStore(req) {
+function fetchAndStore(req, key = req) {
   return fetch(req).then((res) => {
     if (res && res.ok) {
       const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+      caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
     }
     return res;
   });

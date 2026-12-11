@@ -1,0 +1,167 @@
+/* ==================== FIN DE PARTIDA: titulo arriba, clasificacion a la izquierda, botones a la derecha ==================== */
+.view-board.is-over > :not(.game-over) {
+  visibility: hidden;
+}
+
+.game-over {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-game-over);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(120, 160, 200, 0.2) 27px 28px), var(--c-notebook);
+}
+
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti {
+  position: absolute;
+  top: 0;
+  border-radius: 2px;
+}
+
+/* Tarjeta de papel (retro-panel) algo torcida, con celo azul */
+.game-over-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: min(860px, 94vw);
+  max-width: 90vw;
+  max-height: calc(100% - 22px);
+  padding: 14px 22px 16px;
+  overflow: visible;
+  text-align: center;
+  transform: rotate(-0.4deg);
+  animation: game-over-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes game-over-pop {
+  0% { transform: scale(0.3) rotate(-6deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.go-v2 .go-head { display: flex; flex-direction: column; align-items: center; gap: 0; }
+
+.game-over-title {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: clamp(2rem, 8.5vmin, 3.1rem);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--c-ink);
+  -webkit-text-stroke: 0;
+  paint-order: stroke fill;
+  text-shadow: 2px 3px 0 rgba(61, 43, 31, 0.14);
+  transform: none;
+}
+
+.go-won .game-over-title { color: var(--c-amber); text-shadow: 2px 3px 0 var(--c-amber-dark); }
+.game-over.is-eliminated .game-over-title { transform: rotate(-3deg); }
+
+.game-over-label {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.game-over-label:empty { display: none; }
+
+.game-over-winner {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: clamp(1.4rem, 5vmin, 2rem);
+  padding: 6px 22px;
+  border-radius: 16px;
+  background: var(--pc-bg, #fff);
+  color: var(--pc-text, #4a2d18);
+  border: 3px solid var(--pc-border, #4a2d18);
+  box-shadow: 0 5px 0 var(--pc-border, #4a2d18);
+}
+
+.go-v2 .go-body { display: flex; align-items: stretch; gap: 22px; min-height: 0; flex: 1 1 auto; }
+.go-v2 .go-rank-col { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; text-align: left;
+  /* Si no cabe, scroll vertical solo aqui dentro; el relleno con margen negativo deja sitio a la cinta y al marco dorado */
+  overflow: hidden auto; padding: 4px 8px 10px 2px; margin: -4px -8px -10px -2px; }
+.go-v2 .go-side { flex: 0 0 clamp(190px, 30%, 260px); display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+
+.game-over-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0;
+}
+
+.game-over-wait {
+  font-family: var(--font-body);
+  font-weight: 800;
+  opacity: 0.7;
+}
+
+.go-big-btn { width: 100%; min-height: 56px; font-size: 1.25rem; padding: 12px 18px; }
+.go-leave-btn { background: var(--c-paper); color: var(--c-ink-soft); box-shadow: 0 0 0 2px #e3cfa9, 3px 4px 0 2px rgba(110,80,40,.2); transform: rotate(0.6deg); }
+
+/* Eliminado: solo los botones */
+.game-over.is-eliminated .go-rank-col { display: none; }
+.game-over.is-eliminated .game-over-card.go-v2 { width: min(440px, 92vw); }
+.game-over.is-eliminated .go-side { flex: 1 1 auto; }
+
+/* Marco del ganador */
+.go-winner { position: relative; display: flex; align-items: center; gap: 14px; padding: 4px 18px 4px 8px; border-radius: 6px;
+  background: linear-gradient(135deg, #fff6d6 0%, #ffe9a8 100%); box-shadow: 0 0 0 4px #f2b632, 0 0 0 7px #fff, 0 0 0 9px #e2a128, 5px 7px 0 9px rgba(110,80,40,.2); margin: 12px 9px 10px; }
+.go-winner-ribbon { position: absolute; top: -14px; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 12px 2px 6px; border-radius: 3px;
+  background: var(--c-amber); color: #fff; font-family: var(--font-title); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.1em; text-transform: uppercase; box-shadow: 2px 3px 0 var(--c-amber-dark); z-index: 6; white-space: nowrap; }
+.go-winner-ribbon .trophy-svg { width: 22px; height: 22px; }
+.go-winner-peana { position: relative; flex: 0 0 auto; width: clamp(92px, 27vh, 124px); margin: -6px 0; aspect-ratio: 1; }
+.go-winner-peana .go-peana { position: relative; z-index: 2; width: 100%; height: 100%; margin: 0; }
+.go-winner:not(.peana-slot-leading) .peana-vfx-aura { display: block; inset: 6%; border-radius: 50%; background: radial-gradient(circle, rgba(255,224,108,.55) 0%, transparent 70%); }
+.go-winner-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.go-winner-name { display: flex; align-items: center; gap: 8px; font-family: var(--font-title); color: var(--c-ink); min-width: 0; }
+.go-winner-name b { font-size: clamp(1.4rem, 5.5vmin, 2rem); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.go-winner-name small, .go-row small { font-size: 0.8rem; opacity: 0.6; font-weight: 600; }
+.go-winner-name .elim-badge { width: 30px; height: 30px; font-size: 1rem; flex: 0 0 auto; }
+/* He ganado yo: halo dorado que late. El halo va pintado una vez en una capa aparte y solo se anima
+   su opacidad (antes se animaba filter: drop-shadow, que repinta todo el marco en cada fotograma) */
+.go-winner-me::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  z-index: -1;
+  border-radius: 15px;
+  box-shadow: 0 0 14px 2px rgba(255, 200, 60, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  animation: go-winner-glow 1.8s ease-in-out infinite;
+}
+@keyframes go-winner-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+
+/* Resto de la clasificacion: hasta 4 filas visibles; con mas jugadores la lista hace scroll */
+.game-over-summary { margin: 4px 0 2px; }
+.go-v2 .game-over-summary { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; min-height: 0; max-height: calc(4 * 34px + 3 * 5px + 4px); overflow: hidden auto; overscroll-behavior: contain; padding: 2px 4px 4px 2px; margin: 0 5px 0 7px; }
+.go-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 3px 12px; border-radius: 3px; background: var(--c-paper-warm); box-shadow: 1px 2px 0 rgba(90,60,30,.15);
+  font-family: var(--font-title); color: var(--c-ink); font-size: 1.05rem; }
+.go-row.go-me { background: #ffe7a3; box-shadow: none; }
+.go-pos { width: 18px; text-align: center; font-weight: 700; color: #9a7b5c; }
+.go-row .elim-badge { width: 24px; height: 24px; font-size: 0.8rem; flex: 0 0 auto; }
+.go-name { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.go-stats { display: inline-flex; gap: 12px; font-family: var(--font-title); font-weight: 700; font-size: 0.95rem; color: var(--c-ink-soft); }
+.go-stat { display: inline-flex; align-items: center; gap: 3px; }
+.go-stat svg, .go-stat .tile-icon { width: 17px; height: 17px; }
+.go-stat .ui-icon { width: 17px; height: 17px; }
+.go-stat-kill { color: var(--c-red); }
+
+/* Destacados */
+.go-highlights { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.go-hl { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 9px; border-radius: 3px; background: var(--c-paper-warm); box-shadow: 1px 2px 0 rgba(90,60,30,.15);
+  font-family: var(--font-title); font-size: 0.85rem; color: var(--c-ink-soft); white-space: nowrap; }
+.go-hl svg, .go-hl img, .go-hl .tile-icon { width: 18px; height: 18px; flex: 0 0 auto; }

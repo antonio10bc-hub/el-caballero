@@ -1,0 +1,269 @@
+/* ==================== VENTANAS: girar el movil, ajustes, como se juega e instalar ==================== */
+
+/* ===== Pop-up de girar el movil ===== */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-rotate);
+  background: rgba(250, 242, 226, 0.95);
+  padding: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 760px) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
+
+body.rotate-bypassed .rotate-overlay {
+  display: none;
+}
+
+.rotate-card {
+  max-width: 320px;
+  width: 100%;
+  padding: 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rotate-icon-wrap {
+  width: 78px;
+  height: 78px;
+  background: #fff9ec;
+  border: 2px solid #d4ad7d;
+  box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #e6d1b0;
+  display: grid;
+  place-items: center;
+  color: #cf8a1d;
+}
+
+.rotate-phone-svg {
+  width: 48px;
+  height: 48px;
+  animation: rotate-hint 2.2s ease-in-out infinite;
+}
+
+@keyframes rotate-hint {
+  0%, 15% { transform: rotate(0deg); }
+  50%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.rotate-title {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #4a2e19;
+}
+
+.rotate-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #7c5f45;
+  line-height: 1.4;
+}
+
+/* ===== Ajustes: ventana compacta con botones normales (musica, efectos, vibracion y salir) ===== */
+.settings-overlay {
+  position: fixed; inset: 0; z-index: var(--z-settings);
+  display: grid; place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: rgba(40, 26, 14, 0.58);
+  animation: settings-fade 0.16s ease both;
+}
+.settings-card {
+  position: relative;
+  width: min(92vw, 370px);
+  max-height: 92vh;
+  overflow: hidden auto;
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 10px;
+  animation: settings-pop 0.2s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+.settings-title {
+  font-family: var(--font-title);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--c-ink-soft);
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid #e3cba8;
+}
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1.5px solid #e3cba8; padding-bottom: 7px; }
+.settings-head .settings-title { margin: 0; padding: 0; border: none; font-size: 1.1rem; }
+.settings-toggles { display: flex; flex-direction: column; gap: 7px; }
+
+.settings-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 5px;
+  border: 1.5px solid #d9bc96;
+  background: #ffffff;
+  color: #3d281a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.settings-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.settings-badge-on {
+  background: #e3f4df;
+  border: 1px solid #7bb872;
+  color: #2f632a;
+}
+
+.settings-badge-off {
+  background: #f3e6cf;
+  border: 1px solid #d4b48c;
+  color: #7c5f45;
+}
+
+.settings-item-danger {
+  color: #b53427;
+  border-color: #e89b8f;
+  background: #fff6f4;
+}
+
+.confirm-box {
+  margin-top: 6px;
+  padding: 9px;
+  border-radius: 5px;
+  background: #fdece8;
+  border: 2px solid #e06a58;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.confirm-box p {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #7d2118;
+  line-height: 1.3;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.settings-card .settings-item {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  border-radius: 5px;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.settings-card .settings-item:active { transform: translateY(1px); }
+.settings-card .settings-item .ui-svg-sm { width: 18px; height: 18px; flex-shrink: 0; }
+.settings-card .settings-badge { font-size: 0.75rem; padding: 2px 9px; min-width: 40px; text-align: center; }
+.settings-card .confirm-box { margin-top: 2px; }
+.settings-card .confirm-box p { font-size: 0.84rem; }
+.settings-card #lobby-exit-block { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1.5px solid #ecd9bc; }
+@keyframes settings-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes settings-pop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+
+/* ===== Como se juega: paginas con dibujos grandes ===== */
+.howto { position: fixed; inset: 0; z-index: var(--z-howto); display: grid; place-items: center; padding: max(9vh, 18px) max(7vw, 24px); background: rgba(61, 43, 31, 0.35); }
+.howto-card { width: min(740px, 100%); max-height: 100%; height: min(100%, 320px); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; overflow: clip; }
+.howto-head { display: flex; align-items: center; justify-content: space-between; }
+.howto-head h2 { margin: 0; font-size: 1.15rem; }
+.howto-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.howto-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 6px; border-radius: 3px; background: #fff; box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.18); }
+.howto-step:nth-child(odd) { rotate: -0.8deg; } .howto-step:nth-child(even) { rotate: 0.8deg; }
+.howto-step p { margin: 0; text-align: center; font-family: var(--font-title); font-size: 0.82rem; line-height: 1.15; color: var(--c-ink); }
+.howto-num { position: absolute; top: -7px; left: -7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--c-gold); font-family: var(--font-title); font-size: 0.72rem; box-shadow: var(--shadow-chip); }
+.howto-art { height: clamp(52px, 15vh, 74px); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.howto-ring { height: 100%; max-width: 100%; overflow: visible; }
+.howto-bag svg, .howto-bag img { height: clamp(52px, 15vh, 74px); width: auto; }
+.howto-arrow { color: var(--c-amber); font-weight: 900; }
+.howto-stack { display: flex; flex-direction: column; gap: 3px; }
+.howto-plus { font-family: var(--font-title); font-size: 1.3rem; color: #67ad60; }
+.howto-hop { position: relative; display: flex; flex-direction: column; align-items: center; }
+.howto-hop .howto-horse { position: absolute; top: -6px; left: 2px; }
+.howto-horse svg { width: 22px; height: 22px; color: var(--c-hand-red); }
+.howto-arcs { width: 92px; height: 20px; }
+.howto-tiles { display: flex; gap: 4px; }
+.howto-win { font-size: 2.2rem; }
+.howto-win .trophy-svg { width: 1em; height: 1em; display: block; }
+.howto-rev { color: #5c8bcf; }
+.bag-info-heal, .howto-heal { color: #3d8a39; }
+.howto-dmg { color: var(--c-red); font-family: var(--font-title); font-size: 1.4rem; }
+.howto-home-btn { align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+
+.howto-pages { flex: 1; min-height: 0; display: flex; }
+/* Si una pagina no cabe (moviles bajitos) hace scroll vertical; el relleno con margen negativo deja ver los numeros que asoman */
+.howto-page { flex: 1; min-height: 0; display: flex; overflow: hidden auto; padding: 8px 8px 6px; margin: -8px -8px -6px; }
+.howto-page .howto-grid { flex: 1; grid-template-columns: repeat(4, 1fr); gap: 11px; align-items: stretch; padding: 6px 4px; }
+.howto-page .howto-step { justify-content: center; gap: 8px; padding: 12px 6px 8px; }
+.howto-page .howto-step p { font-size: 0.86rem; line-height: 1.2; }
+.howto-page .howto-num { width: 22px; height: 22px; font-size: 0.8rem; }
+.howto-page .howto-art { height: clamp(56px, 24vh, 100px); gap: 8px; }
+.howto-page .howto-bag svg, .howto-page .howto-bag img { height: clamp(56px, 24vh, 100px); }
+.howto-page .mini-tile { width: 34px; height: 34px; }
+.howto-page .mini-tile svg, .howto-page .mini-tile img { width: 26px; height: 26px; }
+.howto-page .mini-tile .tile-icon { width: 26px; height: 26px; }
+.howto-page .mini-die { width: 34px; height: 34px; padding: 5px; }
+.howto-page .mini-die .pip::after { width: 6px; height: 6px; }
+.howto-page .mini-heart { width: 24px; height: 24px; }
+.howto-page .elim-badge { transform: scale(1.3); margin: 4px; }
+.howto-page .howto-arrow { font-size: 1.6rem; }
+.howto-page .howto-plus { font-size: 1.9rem; }
+.howto-page .howto-horse svg { width: 34px; height: 34px; }
+.howto-page .howto-horse .ui-icon { width: 34px; height: 34px; }
+.howto-page .howto-hop .howto-horse { top: -16px; }
+.howto-page .howto-arcs { width: 130px; height: 28px; }
+.howto-page .howto-win { font-size: 3.4rem; }
+.howto-page .howto-rev, .howto-page .howto-heal { font-family: var(--font-title); font-size: 1.05rem; }
+.howto-specials { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 10px; padding: 6px 4px; }
+.howto-special { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 3px; background: #fff; box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.18); min-width: 0; }
+.howto-special:nth-child(odd) { rotate: -0.6deg; } .howto-special:nth-child(even) { rotate: 0.6deg; }
+.howto-page .howto-special-tile { width: clamp(40px, 13vh, 54px); height: clamp(40px, 13vh, 54px); }
+.howto-page .howto-special-tile svg, .howto-page .howto-special-tile img { width: 72%; height: 72%; }
+.howto-page .howto-special-tile .tile-icon { width: 72%; height: 72%; }
+.howto-special-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-family: var(--font-title); color: var(--c-ink); }
+.howto-special-txt > b { font-size: 0.92rem; }
+.howto-special-fx { display: flex; align-items: center; gap: 3px; }
+.howto-special-fx .mini-heart { width: 18px; height: 18px; }
+.howto-special-txt p { margin: 0; font-size: 0.74rem; line-height: 1.15; color: #6a4a30; }
+.howto-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+.howto-nav .btn { min-width: 104px; }
+.howto-nav .btn:disabled { opacity: 0.35; }
+.howto-dots { display: flex; gap: 8px; }
+.howto-dot { width: 11px; height: 11px; padding: 0; border: none; border-radius: 50%; background: #e3cfa9; cursor: pointer; }
+.howto-dot.is-on { background: var(--c-amber); transform: scale(1.2); }
+
+/* ===== Aviso de instalar ===== */
+.install-prompt { position: fixed; inset: 0; z-index: var(--z-install); display: grid; place-items: center; padding: 12px; background: rgba(40, 26, 14, 0.55); }
+.install-card { width: min(560px, 100%); display: flex; align-items: center; gap: 18px; padding: 18px 22px; }
+.install-icon { width: clamp(64px, 22vh, 110px); height: auto; border-radius: 18%; box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.25); flex-shrink: 0; }
+.install-body { display: flex; flex-direction: column; gap: 8px; font-family: var(--font-title); color: var(--c-ink); }
+.install-body h2 { margin: 0; font-size: 1.25rem; }
+.install-body p { margin: 0; font-size: 0.92rem; line-height: 1.25; }
+.install-ios { background: var(--c-tile-sand); padding: 6px 9px; border-radius: 3px; }
+.install-share { width: 17px; height: 17px; vertical-align: -3px; color: #2f6fd6; }
+.install-actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }

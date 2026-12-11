@@ -1,0 +1,71 @@
+/* ==================== PEANA 3D Y SU BRILLO DE GANADORA (antesala y podio) ==================== */
+.peana-3d-canvas {
+  display: block;
+  width: 114%;
+  height: 114%;
+  transform: translateY(-10%);
+  pointer-events: none;
+}
+
+.peana-vfx-aura,
+.peana-vfx-rays,
+.peana-vfx-sparks {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+.peana-slot-leading .peana-vfx-aura {
+  display: block;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 108, 0.78) 0%, rgba(246, 182, 48, 0.3) 48%, transparent 72%);
+  z-index: 1;
+  animation: aura-pulse 1.8s ease-in-out infinite;
+}
+
+.peana-slot-leading .peana-vfx-rays {
+  display: block;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 214, 92, 0.36) 0deg 14deg,
+    transparent 14deg 36deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 22%, black 46%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 22%, black 46%, transparent 72%);
+  z-index: 1;
+  animation: rays-spin 9s linear infinite;
+}
+
+.peana-slot-leading .peana-vfx-sparks {
+  display: block;
+  inset: 0;
+  z-index: 5;
+}
+
+.vfx-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #fff9d2;
+  box-shadow: 0 0 8px #f5b632;
+  transform: rotate(45deg);
+}
+
+.vd1 { left: 14%; top: 22%; animation: spark-float 1.7s ease-in-out infinite; }
+.vd2 { right: 16%; top: 18%; animation: spark-float 2.1s ease-in-out 0.4s infinite; }
+.vd3 { left: 20%; bottom: 16%; animation: spark-float 1.9s ease-in-out 0.8s infinite; }
+.vd4 { right: 18%; bottom: 20%; animation: spark-float 2.2s ease-in-out 0.2s infinite; }
+
+@keyframes aura-pulse {
+  0%, 100% { transform: scale(0.96); opacity: 0.85; }
+  50% { transform: scale(1.09); opacity: 1; }
+}
+
+@keyframes spark-float {
+  0%, 100% { transform: translateY(0) rotate(45deg) scale(0.75); opacity: 0.45; }
+  50% { transform: translateY(-7px) rotate(90deg) scale(1.25); opacity: 1; }
+}

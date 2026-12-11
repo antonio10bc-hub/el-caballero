@@ -1,0 +1,144 @@
+/* ==================== SUPERFICIES DE PAPEL: tarjetas, barras, celo, campos y toast ==================== */
+/* Recortables de cartulina sobre el cuaderno: capas de papel con sombra seca y celo en las esquinas */
+.retro-panel,
+.retro-bar {
+  position: relative;
+  background: var(--c-paper);
+  border: none;
+  border-radius: var(--radius-paper);
+  box-shadow: var(--shadow-card);
+}
+
+/* Celo amarillo (o azul, a la derecha) asomando por arriba de las tarjetas grandes */
+.home-landscape-card::before,
+.players-section::before,
+.peana-picker-card::before,
+.game-over-card::before,
+.drawn-card::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 32px;
+  width: 86px;
+  height: 22px;
+  background: rgba(255, 226, 140, 0.8);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transform: rotate(-5deg);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.players-section::before,
+.game-over-card::before {
+  left: auto;
+  right: 30px;
+  transform: rotate(6deg);
+  background: rgba(170, 215, 240, 0.8);
+}
+
+/* ==================== CAMPOS Y ETIQUETAS ==================== */
+.micro-label {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a6a4e;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.micro-label-inline {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a6a4e;
+  font-weight: 700;
+}
+
+/* Campo de texto: renglon punteado sobre el papel */
+.retro-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 3px dashed #c9a777;
+  border-radius: 0;
+  padding: 9px 12px;
+  color: #3d281a;
+  font-size: 0.94rem;
+  font-weight: 700;
+  outline: none;
+  box-shadow: none;
+}
+
+.retro-input::placeholder {
+  color: #b09476;
+}
+
+/* Codigo de sala: lo mas importante, bien legible como etiqueta de papel */
+.retro-input-code {
+  letter-spacing: 0.18em;
+  text-align: center;
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--c-ink-dark);
+}
+
+.retro-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #9a7b5d;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.retro-divider::before,
+.retro-divider::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: rgba(186, 146, 98, 0.3);
+}
+
+.error-msg {
+  margin: 0;
+  color: #a62a1f;
+  background: #fdeae6;
+  border: 2px solid #e56d5c;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* ==================== TOAST ==================== */
+.toast {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translate(-50%, -180%);
+  background: #fffdf8;
+  color: #4a2e19;
+  border: 2px solid #e5a934;
+  border-radius: 6px;
+  padding: 7px 16px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  z-index: var(--z-toast);
+  box-shadow: 0 4px 0 #cca054, 0 10px 22px rgba(110, 74, 34, 0.22);
+  transition: transform 0.22s ease;
+  pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  white-space: normal;
+  text-align: center;
+}
+
+.toast-visible {
+  transform: translate(-50%, 0);
+}
+
+body:has(.game-over:not([hidden])) .toast { visibility: hidden; }

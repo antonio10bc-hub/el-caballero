@@ -1,17 +1,25 @@
 {
+  "id": "/",
   "name": "El Caballero",
   "short_name": "El Caballero",
   "description": "Juego de mesa circular multipantalla en horizontal",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "landscape",
-  "background_color": "#f8f0e1",
-  "theme_color": "#f8f1e3",
+  "background_color": "#fbf6ea",
+  "theme_color": "#fbf6ea",
   "icons": [
     {
       "src": "apple-touch-icon.png",
       "sizes": "180x180",
       "type": "image/png"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
