@@ -2955,8 +2955,14 @@ function renderLobby() {
   els.lobbyWaitHost.hidden = appState.isHost;
 
   // No interrumpir el input de edicion de nombre si llegan votos mientras escribes
-  if (isEditingMyName) return;
+  if (isEditingMyName || lobbyDrag?.active) return;
 
+  // FLIP: recordar donde estaba cada fila para animar el cambio de puesto
+  const prevRowTops = new Map();
+  els.lobbyPlayerList.querySelectorAll(':scope > .player-row[data-pid]').forEach((row) => {
+    prevRowTops.set(row.dataset.pid, row.getBoundingClientRect().top);
+  });
+  els.lobbyPlayerList.classList.toggle('player-list-host', appState.isHost && players.length > 1);
   els.lobbyPlayerList.innerHTML = '';
   if (players.length === 0) {
     const li = document.createElement('li');
@@ -2968,7 +2974,11 @@ function renderLobby() {
       const isMe = p.id === myClientId;
       const li = document.createElement('li');
       li.className = `player-row ${isMe ? 'player-row-me' : ''}`;
+      li.dataset.pid = p.id;
       if (isMe) li.title = 'Pulsa para cambiar tu nombre';
+      if (appState.isHost && players.length > 1) {
+        li.addEventListener('pointerdown', (e) => lobbyRowPointerDown(e, li));
+      }
 
       const left = document.createElement('div');
       left.className = 'player-left';
@@ -3044,7 +3054,7 @@ function renderLobby() {
 
       if (isMe) {
         li.addEventListener('click', () => {
-          if (isEditingMyName) return;
+          if (isEditingMyName || Date.now() < lobbyDragClickBlockUntil) return;
           isEditingMyName = true;
           sound.playClick();
 
@@ -3095,7 +3105,135 @@ function renderLobby() {
       li.append(left, right);
       els.lobbyPlayerList.appendChild(li);
     });
+    animateLobbyRowMoves(prevRowTops);
   }
+}
+
+function animateLobbyRowMoves(prevRowTops) {
+  if (!prevRowTops.size) return;
+  els.lobbyPlayerList.querySelectorAll(':scope > .player-row[data-pid]').forEach((row) => {
+    const before = prevRowTops.get(row.dataset.pid);
+    if (before === undefined) return;
+    const dy = before - row.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) return;
+    row.animate(
+      [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }],
+      { duration: 320, easing: 'cubic-bezier(.22,1.2,.36,1)' },
+    );
+  });
+}
+
+// ==================== LOBBY: ARRASTRAR FILAS (anfitrion) ====================
+// Mantener pulsada una fila la "coge"; al arrastrar, las demas se apartan para
+// mostrar donde caera; al soltar se fija el nuevo orden.
+const LOBBY_HOLD_MS = 320;
+const LOBBY_HOLD_SLOP = 10;
+let lobbyDrag = null;
+let lobbyDragClickBlockUntil = 0;
+
+function lobbyRowPointerDown(e, li) {
+  if (!appState.isHost || isEditingMyName || lobbyDrag) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.target.closest('button, input, form')) return;
+  if (els.lobbyPlayerList.children.length < 2) return;
+  lobbyDrag = { li, pid: li.dataset.pid, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false };
+  lobbyDrag.timer = setTimeout(startLobbyDrag, LOBBY_HOLD_MS);
+  li.classList.add('player-row-pressing');
+  window.addEventListener('pointermove', onLobbyDragMove, { passive: false });
+  window.addEventListener('pointerup', onLobbyDragEnd);
+  window.addEventListener('pointercancel', onLobbyDragEnd);
+}
+
+function startLobbyDrag() {
+  const d = lobbyDrag;
+  if (!d || !d.li.isConnected) { stopLobbyDrag(); return; }
+  const rows = [...els.lobbyPlayerList.children];
+  rows.forEach((r) => r.getAnimations().forEach((a) => a.finish()));
+  const rects = rows.map((r) => r.getBoundingClientRect());
+  d.rows = rows;
+  d.mids = rects.map((r) => r.top + r.height / 2);
+  d.from = rows.indexOf(d.li);
+  d.to = d.from;
+  const own = rects[d.from];
+  const gap = rows.length > 1 ? rects[1].top - rects[0].bottom : 0;
+  d.step = own.height + gap;
+  d.minDy = rects[0].top - own.top;
+  d.maxDy = rects[rects.length - 1].bottom - own.bottom;
+  d.ownMid = d.mids[d.from];
+  d.active = true;
+  d.li.classList.remove('player-row-pressing');
+  d.li.classList.add('player-row-dragging');
+  els.lobbyPlayerList.classList.add('player-list-dragging');
+  sound.playClick();
+  navigator.vibrate?.(15);
+  layoutLobbyDrag(0);
+}
+
+function layoutLobbyDrag(dy) {
+  const d = lobbyDrag;
+  const center = d.ownMid + dy;
+  let to = 0;
+  d.mids.forEach((m, k) => { if (k !== d.from && m < center) to++; });
+  d.to = to;
+  d.rows.forEach((row, k) => {
+    let seat = k;
+    if (k === d.from) {
+      row.style.transform = `translateY(${dy}px) scale(1.02)`;
+      seat = to;
+    } else {
+      let shift = 0;
+      if (d.from < k && k <= to) { shift = -d.step; seat = k - 1; }
+      else if (to <= k && k < d.from) { shift = d.step; seat = k + 1; }
+      row.style.transform = shift ? `translateY(${shift}px)` : '';
+    }
+    const num = row.querySelector('.player-seat-num');
+    if (num) num.textContent = String(seat + 1);
+  });
+}
+
+function onLobbyDragMove(e) {
+  const d = lobbyDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  if (!d.active) {
+    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > LOBBY_HOLD_SLOP) stopLobbyDrag();
+    return;
+  }
+  e.preventDefault();
+  const dy = Math.max(d.minDy, Math.min(d.maxDy, e.clientY - d.startY));
+  layoutLobbyDrag(dy);
+}
+
+function onLobbyDragEnd(e) {
+  const d = lobbyDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  if (!d.active) { stopLobbyDrag(); return; }
+  lobbyDragClickBlockUntil = Date.now() + 400;
+  const list = appState.room.players;
+  const from = list.findIndex((p) => p.id === d.pid);
+  const to = Math.min(d.to, list.length - 1);
+  stopLobbyDrag();
+  if (from >= 0 && to !== from) {
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    sound.playClick();
+    broadcastState();
+  }
+  renderLobby(); // las filas se asientan con la animacion FLIP desde donde se soltaron
+}
+
+// Con una fila cogida, el dedo no debe desplazar la lista ni la pagina
+document.addEventListener('touchmove', (e) => { if (lobbyDrag?.active) e.preventDefault(); }, { passive: false });
+
+function stopLobbyDrag() {
+  const d = lobbyDrag;
+  if (!d) return;
+  clearTimeout(d.timer);
+  d.li.classList.remove('player-row-pressing', 'player-row-dragging');
+  els.lobbyPlayerList.classList.remove('player-list-dragging');
+  window.removeEventListener('pointermove', onLobbyDragMove);
+  window.removeEventListener('pointerup', onLobbyDragEnd);
+  window.removeEventListener('pointercancel', onLobbyDragEnd);
+  lobbyDrag = null;
 }
 
 // Pantalla final: tapa tablero y UI, confeti continuo; solo el anfitrion reinicia
