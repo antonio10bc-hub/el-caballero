@@ -349,7 +349,6 @@ const els = {
   lobbyRoomCode: $('lobby-room-code'),
   lobbyMySeat: $('lobby-my-seat'),
   lobbyMyRole: $('lobby-my-role'),
-  lobbyVoteSummary: $('lobby-vote-summary'),
   lobbyPeanaGrid: $('lobby-peana-grid'),
   lobbyPlayerCount: $('lobby-player-count'),
   lobbyReorderHint: $('lobby-reorder-hint'),
@@ -3063,13 +3062,6 @@ function renderLobby() {
     els.lobbySeatBanner.style.setProperty('--pc-border', myColor.border);
   }
 
-  // Solo muestra texto bajo el titulo cuando hay empate (altura reservada fija, sin mover nada)
-  if (totalVotes > 0 && leaders.length > 1) {
-    const tiedNames = leaders.map(getAnimalLabel).join(' / ');
-    els.lobbyVoteSummary.textContent = `Empate (${tiedNames}): sorteo al empezar`;
-  } else {
-    els.lobbyVoteSummary.textContent = '';
-  }
 
   ensureLobbyPeanaGridBuilt();
   lobbyPeanaSlots.forEach((slot) => {

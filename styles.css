@@ -3188,3 +3188,6 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 @media (prefers-reduced-motion: reduce) { .briefing-screen, .briefing-cta, .briefing-player-ready .briefing-badge { animation: none !important; } }
 /* Texto y jugadores de "¿listos?" un poco mas abajo, separados de las vinetas */
 .briefing-cta, .briefing-players { position: relative; top: clamp(8px, 6vh, 26px); }
+/* Peanas del lobby: el celo amarillo de la tarjeta asoma entero por arriba (recorta la rejilla, no la tarjeta) */
+.lobby-col-left .peana-picker-card { overflow: visible; }
+.lobby-col-left .peana-vote-grid { overflow: hidden; min-height: 0; }
