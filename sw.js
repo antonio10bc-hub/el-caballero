@@ -1,6 +1,6 @@
 // Service worker de El Caballero: la app abre aunque no haya conexion.
 // Red primero (siempre la version nueva si hay internet); si falla, la copia guardada.
-const CACHE = 'ec-v12';
+const CACHE = 'ec-v13';
 const CORE = [
   './',
   'index.html',

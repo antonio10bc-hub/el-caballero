@@ -1501,6 +1501,10 @@ function handleHostMessage(msg) {
         if (!appState.room.animalVotes) appState.room.animalVotes = {};
         if (msg.animal) appState.room.animalVotes[msg.from] = msg.animal;
         else delete appState.room.animalVotes[msg.from];
+        if (msg.from !== myClientId) {
+          if (msg.animal) sound.playAnimalVote(msg.animal);
+          else sound.playBack();
+        }
         broadcastState();
         renderCurrentView();
       }
@@ -1522,6 +1526,7 @@ function handleHostMessage(msg) {
       const clean = String(msg.name || '').trim().slice(0, 16);
       if (target && clean) {
         target.name = clean;
+        if (msg.from !== myClientId) sound.playConfirm();
         broadcastState();
         renderCurrentView();
       }
@@ -1529,7 +1534,10 @@ function handleHostMessage(msg) {
     }
 
     case 'REMATCH': {
-      if (appState.room.phase === 'playing' && appState.room.turnState === 'finished') startNewRoundAsHost(false);
+      if (appState.room.phase === 'playing' && appState.room.turnState === 'finished') {
+        if (msg.from !== myClientId) sound.playGameStart();
+        startNewRoundAsHost(false);
+      }
       break;
     }
 
@@ -2261,6 +2269,7 @@ function hostHandleDrawnOk(requesterId) {
   if (!appState.isHost || appState.room.phase !== 'playing' || appState.room.turnState !== 'drawing') return;
   const player = currentTurnPlayer();
   if (!player || player.id !== requesterId) return;
+  if (requesterId !== myClientId) sound.playConfirm();
   if (getTargetCandidates().length > 0) {
     appState.room.turnState = 'choosing_target';
   } else {
@@ -2320,7 +2329,9 @@ function hostHandlePlaceReceived(requesterId, side) {
   const target = appState.room.players.find((p) => p.id === requesterId);
   if (!target) return;
 
-  const placed = addTileToPlayer(target, side === 'left' ? 'left' : 'right', pending.kind, pending.fromId);
+  const sideClean = side === 'left' ? 'left' : 'right';
+  const placed = addTileToPlayer(target, sideClean, pending.kind, pending.fromId);
+  if (placed && requesterId !== myClientId) sound.playTilePlace(sideClean);
   pending.count = placed ? pending.count - 1 : 0;
   if (pending.count <= 0) {
     appState.room.pendingTiles = null;
@@ -2447,7 +2458,10 @@ function handleReactionEvent(msg) {
     }
     realSetTimeout(() => bubble.remove(), 1950);
   }
-  if (msg.to !== myClientId) return;
+  if (msg.to !== myClientId) {
+    if (appState.isHost) setTimeout(() => sound.playReaction(msg.r), 260);
+    return;
+  }
   // A quien va dirigida: cara grande en el centro con el nombre de quien la manda
   const c = getPlayerColor(from);
   const big = document.createElement('div');
@@ -2605,9 +2619,10 @@ function stompThen(landed, apply) {
 }
 
 function handleKnightStomp(msg) {
-  if (msg.playerId !== myClientId || !boardPeanaCanvas) return;
+  const isMine = msg.playerId === myClientId;
+  if (isMine || appState.isHost) sound.playStompUp();
+  if (!isMine || !boardPeanaCanvas) return;
   startPeanaStomp();
-  sound.playStompUp();
   sound.vibrate(20);
 }
 
@@ -2671,7 +2686,12 @@ function handleTileDrawnEvent(msg) {
   if (msg.playerId === myClientId) {
     playBagRevealAnimation(msg.kind);
   } else {
-    sound.playToast();
+    if (appState.isHost) {
+      sound.playBagShake();
+      setTimeout(() => sound.playTileReveal(msg.kind), 760);
+    } else {
+      sound.playToast();
+    }
     showToast(`${msg.playerName} saca: ${tileKind(msg.kind).label}`);
   }
 }
@@ -2679,11 +2699,21 @@ function handleTileDrawnEvent(msg) {
 function handleTilesSentEvent(msg) {
   const k = tileKind(msg.kind);
   if (msg.fromId === msg.targetId) {
-    if (msg.fromId !== myClientId) showToast(`${msg.fromName} se queda ${k.article}`);
+    if (msg.fromId !== myClientId) {
+      if (appState.isHost) {
+        sound.playTileThrow();
+        setTimeout(() => sound.playTileLand(), 650);
+      }
+      showToast(`${msg.fromName} se queda ${k.article}`);
+    }
   } else if (msg.targetId === myClientId) {
     sound.vibrate(60);
     showToast(`¡${msg.fromName} te lanza ${k.article}!`);
   } else if (msg.fromId !== myClientId) {
+    if (appState.isHost) {
+      sound.playTileThrow();
+      setTimeout(() => sound.playTileLand(), 700);
+    }
     showToast(`${msg.fromName} lanza ${k.article} a ${msg.targetName}`);
   }
 }
@@ -2931,6 +2961,8 @@ function handleKnightImpactEvent(impactMsg) {
         damagedTile = { playerId: impactMsg.victimId, tileIndex: impactMsg.tileIndex, until: Date.now() + ms(LANDING_PAUSE_MS) };
         if (card) card.classList.add('tile-damage');
         setTimeout(() => playHeartBreak(impactMsg.damage), 120);
+      } else if (appState.isHost) {
+        setTimeout(() => sound.playHeartBreak(), 120);
       }
       showToast(
         impactMsg.remainingLives > 0
@@ -2976,6 +3008,9 @@ function handleKnightImpactEvent(impactMsg) {
       damagedTile = { playerId: impactMsg.victimId, tileIndex: impactMsg.tileIndex, until: Date.now() + ms(LANDING_PAUSE_MS) };
       if (card) card.classList.add('tile-damage');
       setTimeout(() => playHeartBreak(impactMsg.damage), effect === 'bomb' ? 650 : 120);
+    } else if (appState.isHost && impactMsg.damage > 0) {
+      if (effect === 'bomb') setTimeout(() => sound.playBombDebris(), 140);
+      setTimeout(() => sound.playHeartBreak(), effect === 'bomb' ? 650 : 120);
     }
     flash(effect === 'bomb' ? 'tile-fx-boom' : 'tile-hit-flash');
     if (effect === 'bomb' && isMine) playBombExplosion(card, impactMsg.damage);
@@ -3053,15 +3088,17 @@ function applyKnightLandingVisuals(stepMsg = null) {
         void card.offsetWidth;
         card.classList.add('tile-appear');
         playKnightBurst(card);
-        sound.playPeanaAppear(appState.room.animal);
       }
     } else {
       card.classList.remove('tile-active');
     }
   });
 
+  if (isOnMyPhone || appState.isHost) {
+    if (stepMsg?.appear) sound.playPeanaAppear(appState.room.animal);
+    else sound.playHoof(knight.seq, appState.room.animal);
+  }
   if (isOnMyPhone) {
-    if (!stepMsg?.appear) sound.playHoof(knight.seq, appState.room.animal);
     sound.vibrate(24);
     pulseKnightStepEdges();
   }
@@ -3867,6 +3904,9 @@ function renderBoard() {
     const isOnMyPhone = appState.activeKnight.playerId === myClientId;
     els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
     setKnightHere(isOnMyPhone);
+    if (playSpotlightHop && (isOnMyPhone || appState.isHost)) {
+      sound.playKnightReady();
+    }
     if (isOnMyPhone) {
       const targetCard = els.tilesRow.querySelector(
         `.tile-card[data-tile-index="${appState.activeKnight.tileIndex}"]`
@@ -3883,7 +3923,6 @@ function renderBoard() {
         }
         mountPeanaOnCard(targetCard, playSpotlightHop);
         if (playSpotlightHop) {
-          sound.playKnightReady();
           sound.vibrate(40);
           playKnightBurst(targetCard);
         }
@@ -4040,6 +4079,8 @@ function renderTurnStage() {
       introTimer = setTimeout(() => {
         if (appState.view === 'board') renderTurnStage();
       }, TURN_INTRO_MS + 20);
+    } else if (appState.isHost) {
+      sound.playTurnIntro();
     }
   }
 
