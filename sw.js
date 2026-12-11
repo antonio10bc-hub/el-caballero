@@ -31,6 +31,7 @@ const CORE = [
   'css/views/lobby.css',
   'js/app.js',
   'js/audio.js',
+  'js/buildVersion.js',
   'js/core/sim.js',
   'js/core/speed.js',
   'js/core/state.js',

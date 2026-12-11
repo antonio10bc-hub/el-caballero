@@ -16,6 +16,9 @@ console.log(`version.json -> ${version}`);
 // Solo en el despliegue (o con --minify): en local se trabaja con el codigo legible
 if (!process.env.VERCEL && !process.argv.includes('--minify')) process.exit(0);
 
+// El codigo sabe con que commit se publico (js/version.js lo compara con version.json)
+writeFileSync('js/buildVersion.js', `export const BUILD_VERSION = ${JSON.stringify(String(version))};\n`);
+
 const ESBUILD = 'esbuild@0.25.12';
 const esbuild = (args) => execFileSync('npx', ['--yes', ESBUILD, ...args, '--log-level=warning'], { stdio: 'inherit' });
 

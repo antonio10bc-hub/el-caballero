@@ -68,7 +68,7 @@ function debugFinishGame(winnerIndex) {
 function bindSimBridge(resumed = false) {
   if (!SIM_SLOT) return;
   // Gancho para pruebas automaticas del simulador
-  window.__ec = { appState, TILE_KINDS, buildTrack, sound, leaveRoom };
+  window.__ec = { appState, TILE_KINDS, buildTrack, sound, leaveRoom, myClientId };
   if (URL_PARAMS.get('mute') === '1') setSoundMuted(true);
   if (URL_PARAMS.has('music')) sound.setMusic(URL_PARAMS.get('music') !== '0');
   if (URL_PARAMS.has('sfx')) sound.setSfx(URL_PARAMS.get('sfx') !== '0');
