@@ -2663,15 +2663,8 @@ html, body { background: repeating-linear-gradient(0deg, transparent 0 27px, rgb
 .peana-vote-grid { display: flex !important; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 !important; }
 .peana-vote-grid > .peana-vote-slot { flex: 0 0 calc(var(--peana-cell-w, 33%) - 6px); width: calc(var(--peana-cell-w, 33%) - 6px); height: calc(var(--peana-cell-h, 33%) - 6px); margin: 3px; }
 
-/* Lista de la mesa: flecha de un puesto al siguiente */
-#lobby-player-list { gap: 13px; padding-bottom: 2px; }
+/* Lista de la mesa: filas posicionadas para poder levantarlas al arrastrar */
 #lobby-player-list > .player-row { position: relative; }
-#lobby-player-list > .player-row:not(:last-child)::after {
-  content: ''; position: absolute; left: 14px; bottom: -13px; width: 14px; height: 13px; pointer-events: none;
-  background: no-repeat center / contain url("assets/ui/arrow-down.png");
-}
-#lobby-player-list:has(> li:nth-child(5)) { gap: 11px; }
-#lobby-player-list:has(> li:nth-child(5)) > .player-row:not(:last-child)::after { bottom: -11px; height: 11px; }
 
 /* Scroll con el estilo de la web: fino, color papel */
 * { scrollbar-width: thin; scrollbar-color: #dcc6a0 transparent; }
@@ -3136,7 +3129,6 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 .player-list-host > .player-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
 .player-list-host > .player-row.player-row-pressing { transform: scale(0.98); transition: transform 0.3s ease; }
 .player-list-dragging > .player-row { transition: transform 0.18s cubic-bezier(.2,.8,.2,1); }
-.player-list-dragging > .player-row::after { opacity: 0; }
 .player-list-dragging > .player-row.player-row-dragging {
   transition: none; z-index: 5; cursor: grabbing;
   box-shadow: 4px 10px 18px rgba(90,60,30,.35) !important;
