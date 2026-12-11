@@ -12,7 +12,7 @@ import {
 import * as rules from './rules.js';
 import { watchForNewVersion } from './version.js';
 import { tileIconHtml } from './tileIcons.js';
-import { writeSession, writeRoomSnapshot, clearSavedSession, readSavedSession } from './session.js';
+import { writeSession, writeRoomSnapshot, clearSavedSession, readSavedSession, claimIdentity } from './session.js';
 import { setupInstallable } from './install.js';
 import { buildHowTo, showHowToPage, bindHowTo, renderBagInfo } from './howto.js';
 import { renderGameSummary } from './gameOverView.js';
@@ -163,29 +163,6 @@ function setGameSpeed(speed) {
 
 
 // ==================== IDENTIDAD Y UTILIDADES ====================
-function getOrCreateClientId() {
-  const key = SIM_SLOT ? `ec_client_id_sim${SIM_SLOT}` : 'ec_client_id';
-  let id = sessionStorage.getItem(key);
-  if (!id) {
-    id = 'p_' + Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem(key, id);
-  }
-  return id;
-}
-
-// Clave de este movil para los mensajes al anfitrion (ver network.js)
-function getOrCreateClientSecret() {
-  const key = SIM_SLOT ? `ec_client_secret_sim${SIM_SLOT}` : 'ec_client_secret';
-  let secret = sessionStorage.getItem(key);
-  if (!secret) {
-    const bytes = new Uint8Array(12);
-    crypto.getRandomValues(bytes);
-    secret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    sessionStorage.setItem(key, secret);
-  }
-  return secret;
-}
-
 function tryLockLandscape() {
   if (screen.orientation && typeof screen.orientation.lock === 'function') {
     screen.orientation.lock('landscape').catch(() => {});
@@ -351,8 +328,8 @@ function tileKindIcon(id) {
 
 // ==================== ESTADO DE LA APP ====================
 const network = new RoomNetwork();
-const myClientId = getOrCreateClientId();
-const myClientSecret = getOrCreateClientSecret();
+// Quien soy (id y clave): se recupera al recargar o al reabrir la app (ver session.js)
+const { id: myClientId, secret: myClientSecret } = await claimIdentity();
 
 const appState = {
   view: 'home',
@@ -638,7 +615,20 @@ function updateLobbyPeanaSizing() {
 // Fotogramas por segundo del 3D: lo justo para que se vea fluido sin quemar bateria.
 // Los movimientos rapidos (salto, pisoton, particulas) van a tope; el giro y la respiracion, a menos.
 const FPS_MOTION = LOW_END ? 30 : 60;
-const FPS_IDLE = LOW_END ? 20 : 30;
+// En reposo: la peana de inicio gira a 30 (20); en el lobby hay hasta 10 peanas girando y en el
+// tablero la peana solo "respira", asi que van a menos fotogramas
+const FPS_IDLE = { home: LOW_END ? 20 : 30, lobby: LOW_END ? 10 : 15, board: LOW_END ? 12 : 15 };
+// Mismo criterio que el aviso de girar el movil (css/components/dialogs.css)
+const PORTRAIT_MQ = window.matchMedia('(orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 760px)');
+// Nada que pintar: app oculta o tapada por el aviso de girar el movil. El bucle se para del todo.
+function scenePaused() {
+  return document.hidden || (PORTRAIT_MQ.matches && !document.body.classList.contains('rotate-bypassed'));
+}
+function resume3DLoop() {
+  if (!scenePaused()) start3DLoop();
+}
+document.addEventListener('visibilitychange', resume3DLoop);
+PORTRAIT_MQ.addEventListener?.('change', resume3DLoop);
 
 function boardPeanaBusy(now) {
   if (peanaParticles.length > 0) return true;
@@ -656,6 +646,10 @@ function start3DLoop() {
   if (rafId) return;
   let last = 0;
   const loop = (now) => {
+    if (scenePaused()) {
+      rafId = null;
+      return;
+    }
     rafId = requestAnimationFrame(loop);
     const view = appState.view;
     let busy = false;
@@ -664,9 +658,10 @@ function start3DLoop() {
         if (slot.particles.length > 0 || (slot.hopStart > 0 && now - slot.hopStart < ms(340))) { busy = true; break; }
       }
     } else if (view === 'board') {
-      busy = boardPeanaBusy(now);
+      // La peana del ganador salta sin parar en la pantalla final: a fotogramas de movimiento
+      busy = boardPeanaBusy(now) || !els.gameOver.hidden;
     }
-    const fps = busy ? FPS_MOTION : FPS_IDLE;
+    const fps = busy ? FPS_MOTION : FPS_IDLE[view] || FPS_IDLE.home;
     if (now - last < 1000 / fps - 2) return;
     // Pasos de 60 fps que tocan en este fotograma: particulas y giros van igual a cualquier fps
     const steps = last ? Math.min(4, Math.max(1, Math.round((now - last) / (1000 / 60)))) : 1;
@@ -4388,6 +4383,7 @@ function bindEvents() {
     sound.playConfirm();
     tryLockLandscape();
     document.body.classList.add('rotate-bypassed');
+    resume3DLoop();
     requestAnimationFrame(updateTileSizing);
   });
 

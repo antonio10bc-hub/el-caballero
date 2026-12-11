@@ -264,8 +264,15 @@ class SoundEngine {
           this.masterGain.gain.cancelScheduledValues(now);
           this.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
         }
+        // Tras el fundido se suspende el audio: con la app en segundo plano no gasta bateria
+        clearTimeout(this._suspendTimer);
+        this._suspendTimer = setTimeout(() => {
+          if (this.pageHidden && this.ctx?.state === 'running') this.ctx.suspend().catch(() => {});
+        }, 400);
       } else {
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        clearTimeout(this._suspendTimer);
+        // iOS deja el audio en "interrupted" tras una llamada o al volver de otra app
+        if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
         this._applyMasterGain();
         this._syncMusicPlayback();
       }

@@ -553,7 +553,14 @@ precision mediump float;
 varying vec3 vColor;
 void main() { gl_FragColor = vec4(vColor, 1.0); }`;
 
+// Si el movil pierde el contexto WebGL (memoria, cambio de app), se vuelve a probar al rato
+// con un lienzo nuevo en vez de quedarse para siempre en el dibujo 2D, que es mas caro
+let glRetryAt = 0;
 function initGL() {
+  if (glState === false && glRetryAt && performance.now() >= glRetryAt) {
+    glRetryAt = 0;
+    glState = null;
+  }
   if (glState !== null) return glState;
   glState = false;
   try {
@@ -597,7 +604,15 @@ function initGL() {
     gl.enableVertexAttribArray(glState.aPos);
     gl.enableVertexAttribArray(glState.aNormal);
     gl.enableVertexAttribArray(glState.aColor);
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glState = false; });
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      glState = false;
+      glRetryAt = performance.now() + 2000;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      glState = null;
+      glRetryAt = 0;
+    });
   } catch (err) {
     console.warn('WebGL no disponible, se usa Canvas 2D', err);
     glState = false;
