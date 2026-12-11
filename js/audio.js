@@ -1,194 +1,136 @@
 // Motor de audio y musica procedural (Web Audio API, 100% offline sin archivos MP3).
-// Estetica sonora: sorda, amortiguada y calida (madera, fieltro y filtro paso-bajo)
-// para acompanar la mesa sin competir con la conversacion.
+// Estilo "Nintendo Pop / Wii Party": limpio, brillante, elastico y ligero para acompanar
+// un party game casual sin cansar ni tapar la conversacion.
 
 const STORAGE_SFX = 'ec_sfx';
 const STORAGE_MUSIC = 'ec_music';
 const STORAGE_VIBRATION = 'ec_vibration';
 
-// Frecuencias MIDI -> Hz
 const midiHz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
-// Pistas instrumentales amortiguadas por pantalla / estado
-// Cada pista define bpm, pasos por compas (subdivision corchea) y patrones lentos y sutiles.
+// Pistas Nintendo Pop / Wii Party (16 semicorcheas por compas, 4 compases por ciclo)
 const MUSIC_TRACKS = {
-  // Inicio: vals acogedor en Fa mayor (3/4, 6 corcheas por compas)
+  // Inicio: bienvenida soleada y alegre
   home: {
-    bpm: 80,
-    stepsPerBar: 6,
-    bars: 4,
-    gain: 0.22,
-    cutoff: 760,
-    // Acordes: Fmaj7 -> Dm9 -> Bbmaj7 -> C6/9
+    bpm: 106,
+    gain: 0.16,
+    cutoff: 9200,
     chords: [
-      [53, 57, 60, 64],
-      [50, 57, 60, 64],
-      [46, 53, 57, 62],
-      [48, 55, 57, 62],
+      [60, 64, 67, 71], // Cmaj7
+      [57, 60, 64, 67], // Am7
+      [65, 69, 72],     // F
+      [62, 67, 71],     // G
     ],
-    bass: [41, 38, 34, 36],
-    // Notas esporadicas de kalimba/fieltro (paso dentro del compas -> offset en acorde o midi)
+    bass: [48, 45, 41, 43],
     melody: [
-      { bar: 0, step: 2, note: 69, dur: 0.7 },
-      { bar: 0, step: 4, note: 67, dur: 0.55 },
-      { bar: 1, step: 0, note: 65, dur: 0.85 },
-      { bar: 1, step: 4, note: 64, dur: 0.6 },
-      { bar: 2, step: 0, note: 62, dur: 0.9 },
-      { bar: 2, step: 3, note: 65, dur: 0.65 },
-      { bar: 3, step: 0, note: 64, dur: 0.8 },
-      { bar: 3, step: 4, note: 60, dur: 0.7 },
+      [0, 76], [3, 79], [6, 76], [10, 74], [12, 72],
     ],
-    pulseSteps: [0, 3],
+    mode: 'home',
   },
 
-  // Lobby: espera calida y juguetona en Do mayor (4/4, 8 corcheas)
+  // Lobby: energia ligera mientras se vota peana y se ordena la mesa
   lobby: {
-    bpm: 92,
-    stepsPerBar: 8,
-    bars: 4,
-    gain: 0.21,
-    cutoff: 840,
-    // Cmaj7 -> Am7 -> Fmaj7 -> G6
+    bpm: 112,
+    gain: 0.16,
+    cutoff: 9400,
     chords: [
-      [48, 55, 59, 64],
-      [45, 52, 55, 60],
-      [41, 48, 52, 57],
-      [43, 50, 52, 59],
+      [65, 69, 72, 76], // Fmaj7
+      [62, 65, 69, 72], // Dm7
+      [67, 70, 74],     // Gm
+      [60, 64, 67, 70], // C7
     ],
-    bass: [36, 33, 41, 43],
+    bass: [41, 38, 43, 36],
     melody: [
-      { bar: 0, step: 0, note: 67, dur: 0.35 },
-      { bar: 0, step: 3, note: 64, dur: 0.35 },
-      { bar: 0, step: 6, note: 67, dur: 0.3 },
-      { bar: 1, step: 2, note: 69, dur: 0.4 },
-      { bar: 1, step: 5, note: 64, dur: 0.35 },
-      { bar: 2, step: 0, note: 65, dur: 0.45 },
-      { bar: 2, step: 4, note: 64, dur: 0.35 },
-      { bar: 2, step: 6, note: 60, dur: 0.35 },
-      { bar: 3, step: 2, note: 62, dur: 0.5 },
-      { bar: 3, step: 6, note: 64, dur: 0.3 },
+      [0, 77], [3, 81], [6, 79], [10, 77], [14, 76],
     ],
-    brushSteps: [2, 6],
-    pulseSteps: [0, 4],
+    mode: 'lobby',
   },
 
-  // Pantalla "¿Listos?": expectacion suave y calida antes de la ruleta
+  // Pantalla "¿Listos?": pulso expectante y chispeante antes de la ruleta
   briefing: {
-    bpm: 98,
-    stepsPerBar: 8,
-    bars: 2,
-    gain: 0.19,
-    cutoff: 680,
+    bpm: 112,
+    gain: 0.14,
+    cutoff: 8400,
     chords: [
-      [50, 57, 60, 64],
-      [48, 55, 59, 62],
+      [57, 60, 64, 67], // Am7
+      [62, 66, 69, 72], // D7
+      [65, 69, 72],     // F
+      [62, 67, 71],     // G
     ],
-    bass: [38, 36],
+    bass: [45, 38, 41, 43],
     melody: [
-      { bar: 0, step: 0, note: 69, dur: 0.35 },
-      { bar: 0, step: 4, note: 67, dur: 0.35 },
-      { bar: 1, step: 0, note: 64, dur: 0.35 },
-      { bar: 1, step: 4, note: 67, dur: 0.4 },
+      [0, 76], [6, 79], [12, 74],
     ],
-    brushSteps: [2, 6],
-    pulseSteps: [0, 4],
-    pad: true,
+    mode: 'briefing',
   },
 
-  // Partida normal: groove de mesa muy discreto y hueco para dejar respirar la charla y los SFX
+  // Partida principal: groove picaro y ritmico estilo "Recta final" en timbre Nintendo Pop
   board: {
-    bpm: 98,
-    stepsPerBar: 8,
-    bars: 4,
-    gain: 0.18,
-    cutoff: 740,
-    // Gmaj7 -> Em7 -> Cmaj7 -> D6
+    bpm: 118,
+    gain: 0.15,
+    cutoff: 9000,
     chords: [
-      [43, 50, 54, 59],
-      [40, 47, 50, 55],
-      [48, 52, 55, 59],
-      [50, 54, 57, 59],
+      [64, 67, 71], // Em
+      [60, 64, 67], // C
+      [62, 65, 69], // Dm
+      [59, 64, 66], // Bsus4
     ],
-    bass: [43, 40, 36, 38],
+    bass: [40, 36, 38, 35],
     melody: [
-      { bar: 0, step: 2, note: 67, dur: 0.3 },
-      { bar: 0, step: 6, note: 66, dur: 0.28 },
-      { bar: 1, step: 3, note: 64, dur: 0.35 },
-      { bar: 2, step: 0, note: 67, dur: 0.32 },
-      { bar: 2, step: 5, note: 64, dur: 0.3 },
-      { bar: 3, step: 2, note: 62, dur: 0.4 },
+      [0, 76], [3, 74], [6, 71], [10, 72], [14, 71],
     ],
-    brushSteps: [2, 6],
-    pulseSteps: [0, 4],
+    mode: 'board',
   },
 
-  // Partida en recta final (<=2 vivos o alguien a 1 vida): tension suave y sorda
+  // Tramo final real (<=2 vivos o alguien a 1 vida): el mismo groove picaro mas vivo y chispeante
   board_tension: {
-    bpm: 108,
-    stepsPerBar: 8,
-    bars: 4,
-    gain: 0.2,
-    cutoff: 660,
-    // Em9 -> Cmaj7 -> Am9 -> B7sus4
+    bpm: 128,
+    gain: 0.165,
+    cutoff: 9800,
     chords: [
-      [40, 47, 50, 54],
-      [48, 52, 55, 59],
-      [45, 52, 55, 59],
-      [47, 52, 54, 57],
+      [64, 67, 71], // Em
+      [60, 64, 67], // C
+      [62, 66, 69], // D
+      [59, 63, 66], // B
     ],
-    bass: [40, 36, 33, 35],
+    bass: [40, 36, 38, 35],
     melody: [
-      { bar: 0, step: 0, note: 64, dur: 0.28 },
-      { bar: 0, step: 6, note: 62, dur: 0.26 },
-      { bar: 1, step: 2, note: 64, dur: 0.28 },
-      { bar: 2, step: 0, note: 67, dur: 0.3 },
-      { bar: 2, step: 4, note: 64, dur: 0.28 },
-      { bar: 3, step: 2, note: 66, dur: 0.36 },
+      [0, 76], [2, 79], [6, 76], [8, 74], [10, 72], [14, 71],
     ],
-    brushSteps: [2, 6],
-    pulseSteps: [0, 3, 4],
-    heartbeat: true,
+    mode: 'tension',
   },
 
-  // Pantalla final: cierre calido y tranquilo en Fa mayor
+  // Pantalla final: celebracion limpia y alegre
   gameover: {
-    bpm: 82,
-    stepsPerBar: 8,
-    bars: 4,
-    gain: 0.2,
-    cutoff: 780,
+    bpm: 104,
+    gain: 0.16,
+    cutoff: 9500,
     chords: [
-      [53, 57, 60, 64],
-      [48, 55, 59, 64],
-      [46, 53, 57, 60],
-      [48, 55, 57, 62],
+      [65, 69, 72, 76], // Fmaj7
+      [60, 64, 67, 71], // Cmaj7
+      [58, 62, 65, 69], // Bbmaj7
+      [60, 64, 67, 74], // Cadd9
     ],
     bass: [41, 36, 34, 36],
     melody: [
-      { bar: 0, step: 0, note: 69, dur: 0.7 },
-      { bar: 0, step: 4, note: 67, dur: 0.6 },
-      { bar: 1, step: 0, note: 64, dur: 0.8 },
-      { bar: 2, step: 0, note: 65, dur: 0.7 },
-      { bar: 2, step: 4, note: 62, dur: 0.6 },
-      { bar: 3, step: 0, note: 60, dur: 1.0 },
+      [0, 81], [4, 79], [8, 76], [12, 72],
     ],
-    pulseSteps: [0],
-    pad: true,
+    mode: 'gameover',
   },
 };
 
-// Perfil sonoro sutil por animal (para pisadas y voto de peana, siempre amortiguado)
+// Personalidad viva y juguetona para cada una de las 10 peanas
 const ANIMAL_VOICE = {
-  horse: { base: 240, step: 460, motif: [330, 392] },
-  frog: { base: 210, step: 360, motif: [196, 294] },
-  fox: { base: 310, step: 510, motif: [392, 494] },
-  chicken: { base: 340, step: 540, motif: [440, 392, 466] },
-  duck: { base: 270, step: 420, motif: [262, 233] },
-  sheep: { base: 230, step: 400, motif: [294, 277] },
-  penguin: { base: 290, step: 480, motif: [349, 440] },
-  cat: { base: 330, step: 520, motif: [392, 523] },
-  crab: { base: 260, step: 440, motif: [330, 311, 349] },
-  capybara: { base: 185, step: 330, motif: [220, 262] },
+  horse:    { step: 74, motif: [72, 76, 79] },
+  frog:     { step: 69, motif: [67, 74] },
+  fox:      { step: 77, motif: [76, 79, 83] },
+  chicken:  { step: 79, motif: [81, 77, 83] },
+  duck:     { step: 72, motif: [71, 69] },
+  sheep:    { step: 71, motif: [72, 71, 74] },
+  penguin:  { step: 76, motif: [74, 79] },
+  cat:      { step: 78, motif: [76, 84] },
+  crab:     { step: 75, motif: [74, 76, 74, 79] },
+  capybara: { step: 66, motif: [64, 67] },
 };
 
 class SoundEngine {
@@ -196,19 +138,19 @@ class SoundEngine {
     this.ctx = null;
     this.masterGain = null;
     this.compressor = null;
+    this.reverb = null;
+    this.reverbGain = null;
     this.sfxBus = null;
     this.sfxFilter = null;
     this.musicBus = null;
     this.musicFilter = null;
-    this.musicShelf = null;
 
     this.sfxOn = this._readPref(STORAGE_SFX, true);
     this.musicOn = this._readPref(STORAGE_MUSIC, true);
     this.vibrationOn = this._readPref(STORAGE_VIBRATION, true);
     this.masterMuted = false;
 
-    this.noiseBuffer = null;
-    this.softNoiseBuffer = null;
+    this.whiteBuffer = null;
 
     // Estado del reproductor de musica
     this.desiredTrack = null;
@@ -286,50 +228,82 @@ class SoundEngine {
 
     this.ctx = new AudioCtx();
 
-    // Compresor suave para mantener el volumen parejo y tranquilo
+    // Compresor transparente para mantener niveles limpios y equilibrados
     this.compressor = this.ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -16;
-    this.compressor.knee.value = 18;
-    this.compressor.ratio.value = 3;
-    this.compressor.attack.value = 0.015;
-    this.compressor.release.value = 0.18;
+    this.compressor.threshold.value = -14;
+    this.compressor.knee.value = 14;
+    this.compressor.ratio.value = 2.6;
+    this.compressor.attack.value = 0.008;
+    this.compressor.release.value = 0.14;
 
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.masterMuted || this.pageHidden ? 0.0001 : 0.92;
+    this.masterGain.gain.value = this.masterMuted || this.pageHidden ? 0.0001 : 0.9;
 
-    // Bus de SFX con filtro paso-bajo calido (nunca estridente ni metalico)
+    // Bus de SFX limpio y cristalino (sin manta oscura)
     this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = 0.78;
+    this.sfxBus.gain.value = 0.86;
     this.sfxFilter = this.ctx.createBiquadFilter();
     this.sfxFilter.type = 'lowpass';
-    this.sfxFilter.frequency.value = 2150;
-    this.sfxFilter.Q.value = 0.55;
+    this.sfxFilter.frequency.value = 12000;
+    this.sfxFilter.Q.value = 0.5;
 
-    // Bus de musica: muy amortiguado, calido y redondeado
+    // Bus de musica limpio y aireado (solo cierra el filtro al abrir Ajustes/Ayuda)
     this.musicBus = this.ctx.createGain();
     this.musicBus.gain.value = 0.0001;
     this.musicFilter = this.ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
-    this.musicFilter.frequency.value = 780;
-    this.musicFilter.Q.value = 0.65;
-
-    this.musicShelf = this.ctx.createBiquadFilter();
-    this.musicShelf.type = 'lowshelf';
-    this.musicShelf.frequency.value = 165;
-    this.musicShelf.gain.value = 2.4;
+    this.musicFilter.frequency.value = 9200;
+    this.musicFilter.Q.value = 0.55;
 
     this.sfxBus.connect(this.sfxFilter);
     this.sfxFilter.connect(this.compressor);
 
     this.musicBus.connect(this.musicFilter);
-    this.musicFilter.connect(this.musicShelf);
-    this.musicShelf.connect(this.compressor);
+    this.musicFilter.connect(this.compressor);
+
+    // Reverb corta y aireada (~0.34s) si el entorno soporta ConvolverNode
+    if (typeof this.ctx.createConvolver === 'function') {
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = this._createAiryRoomBuffer(0.34);
+      this.reverbGain = this.ctx.createGain();
+      this.reverbGain.gain.value = 0.13;
+      this.musicFilter.connect(this.reverb);
+      this.sfxFilter.connect(this.reverb);
+      this.reverb.connect(this.reverbGain);
+      this.reverbGain.connect(this.compressor);
+    }
 
     this.compressor.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
 
     this._createNoiseBuffers();
     return true;
+  }
+
+  _createAiryRoomBuffer(seconds) {
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.floor(sr * seconds));
+    const buf = this.ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * 0.45;
+      }
+    }
+    return buf;
+  }
+
+  _createNoiseBuffers() {
+    if (!this.ctx) return;
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.floor(sr * 0.7));
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.whiteBuffer = buf;
   }
 
   unlock() {
@@ -357,40 +331,10 @@ class SoundEngine {
     return true;
   }
 
-  _createNoiseBuffers() {
-    if (!this.ctx) return;
-    const sr = this.ctx.sampleRate;
-
-    // Ruido con caida rapida (golpes secos, cascos, madera)
-    const len1 = Math.floor(sr * 0.16);
-    const buf1 = this.ctx.createBuffer(1, len1, sr);
-    const d1 = buf1.getChannelData(0);
-    for (let i = 0; i < len1; i++) {
-      d1[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len1 * 0.24));
-    }
-    this.noiseBuffer = buf1;
-
-    // Ruido rosa/suave mas largo (tela de bolsa, papel, escobillas)
-    const len2 = Math.floor(sr * 0.6);
-    const buf2 = this.ctx.createBuffer(1, len2, sr);
-    const d2 = buf2.getChannelData(0);
-    let b0 = 0;
-    let b1 = 0;
-    let b2 = 0;
-    for (let i = 0; i < len2; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.95 * b2 + white * 0.048;
-      d2[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.06) * 1.4));
-    }
-    this.softNoiseBuffer = buf2;
-  }
-
   _applyMasterGain() {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
-    const target = this.masterMuted || this.pageHidden ? 0.0001 : 0.92;
+    const target = this.masterMuted || this.pageHidden ? 0.0001 : 0.9;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setTargetAtTime(target, now, 0.05);
   }
@@ -447,7 +391,7 @@ class SoundEngine {
     }
   }
 
-  // ==================== MUSICA DE FONDO AMORTIGUADA ====================
+  // ==================== MUSICA DE FONDO NINTENDO POP ====================
   setMusicTrack(trackName) {
     const next = trackName && MUSIC_TRACKS[trackName] ? trackName : null;
     if (this.desiredTrack === next) {
@@ -458,44 +402,45 @@ class SoundEngine {
     this._syncMusicPlayback();
   }
 
-  // Efecto "detras de una puerta" (al abrir Ajustes, Como se juega, Info de bolsa, etc.)
+  // Al abrir Ajustes / Como se juega / Info de bolsa la musica se aparta con suavidad
   setMusicMuffled(muffled) {
     const next = Boolean(muffled);
     if (this.musicMuffled === next) return;
     this.musicMuffled = next;
-    this._applyMusicDynamics(0.22);
+    this._applyMusicDynamics(0.18);
   }
 
-  // Baja suavemente la musica durante un evento importante (bomba, eliminacion, fanfarria)
-  duckMusic(durationMs = 950, amount = 0.36) {
+  // Ducking suave durante eventos destacados (bomba, eliminacion, fanfarria, ruleta)
+  duckMusic(durationMs = 800, amount = 0.42) {
     if (!this.ctx || !this.musicBus || !this.activeTrack) return;
     this.duckAmount = Math.min(this.duckAmount, amount);
     this.duckUntil = Math.max(this.duckUntil, performance.now() + durationMs);
-    this._applyMusicDynamics(0.06);
+    this._applyMusicDynamics(0.05);
     if (this.duckTimer) clearTimeout(this.duckTimer);
     const wait = Math.max(60, this.duckUntil - performance.now());
     this.duckTimer = setTimeout(() => {
       this.duckTimer = null;
       this.duckAmount = 1;
-      this._applyMusicDynamics(0.35);
+      this._applyMusicDynamics(0.26);
     }, wait);
   }
 
-  _applyMusicDynamics(timeConstant = 0.25) {
+  _applyMusicDynamics(timeConstant = 0.18) {
     if (!this.ctx || !this.musicBus || !this.musicFilter) return;
     const now = this.ctx.currentTime;
     const cfg = this.activeTrack ? MUSIC_TRACKS[this.activeTrack] : null;
-    const shouldPlay = Boolean(cfg && this.musicOn && !this.masterMuted && !this.pageHidden && this.ctx.state === 'running');
+    const shouldPlay = Boolean(
+      cfg && this.musicOn && !this.masterMuted && !this.pageHidden && this.ctx.state === 'running'
+    );
 
     const baseGain = shouldPlay ? cfg.gain : 0.0001;
     const modalFactor = this.musicMuffled ? 0.45 : 1;
-    const duckFactor = this.duckAmount;
-    const targetGain = Math.max(0.0001, baseGain * modalFactor * duckFactor);
+    const targetGain = Math.max(0.0001, baseGain * modalFactor * this.duckAmount);
 
-    const baseCutoff = cfg ? cfg.cutoff : 760;
+    const baseCutoff = cfg ? cfg.cutoff : 9200;
     let targetCutoff = baseCutoff;
-    if (this.musicMuffled) targetCutoff = Math.min(targetCutoff, 310);
-    else if (this.duckAmount < 0.9) targetCutoff = Math.min(targetCutoff, 460);
+    if (this.musicMuffled) targetCutoff = 950;
+    else if (this.duckAmount < 0.9) targetCutoff = Math.min(targetCutoff, 3800);
 
     this.musicBus.gain.cancelScheduledValues(now);
     this.musicBus.gain.setTargetAtTime(targetGain, now, timeConstant);
@@ -523,7 +468,7 @@ class SoundEngine {
     if (!canPlay) {
       this._stopMusicScheduler();
       this.activeTrack = null;
-      this._applyMusicDynamics(0.18);
+      this._applyMusicDynamics(0.16);
       return;
     }
 
@@ -531,15 +476,15 @@ class SoundEngine {
     if (switched) {
       this.activeTrack = this.desiredTrack;
       this.stepCounter = 0;
-      this.nextStepTime = this.ctx.currentTime + 0.06;
-      this._applyMusicDynamics(0.32);
+      this.nextStepTime = this.ctx.currentTime + 0.05;
+      this._applyMusicDynamics(0.24);
     } else {
-      this._applyMusicDynamics(0.22);
+      this._applyMusicDynamics(0.18);
     }
 
     if (!this.musicTimer) {
-      this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.06);
-      this.musicTimer = setInterval(() => this._scheduleMusicWindow(), 100);
+      this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.05);
+      this.musicTimer = setInterval(() => this._scheduleMusicWindow(), 80);
       this._scheduleMusicWindow();
     } else if (switched) {
       this._scheduleMusicWindow();
@@ -550,165 +495,207 @@ class SoundEngine {
     if (!this.ctx || !this.activeTrack || this.ctx.state !== 'running') return;
     const cfg = MUSIC_TRACKS[this.activeTrack];
     if (!cfg) return;
-    const stepDur = 60 / cfg.bpm / 2; // corchea
-    const horizon = this.ctx.currentTime + 0.24;
+    const dur16 = 60 / cfg.bpm / 4;
+    const horizon = this.ctx.currentTime + 0.22;
     let guard = 0;
-    while (this.nextStepTime < horizon && guard < 8) {
-      this._playMusicStep(cfg, this.stepCounter, this.nextStepTime, stepDur);
-      this.nextStepTime += stepDur;
+    while (this.nextStepTime < horizon && guard < 12) {
+      this._playMusicStep(cfg, this.stepCounter, this.nextStepTime, dur16);
+      this.nextStepTime += dur16;
       this.stepCounter += 1;
       guard += 1;
     }
   }
 
-  _playMusicStep(cfg, totalStep, at, stepDur) {
-    const totalStepsInLoop = cfg.bars * cfg.stepsPerBar;
-    const loopStep = totalStep % totalStepsInLoop;
-    const bar = Math.floor(loopStep / cfg.stepsPerBar);
-    const step = loopStep % cfg.stepsPerBar;
-    const chord = cfg.chords[bar % cfg.chords.length];
-    const bassMidi = cfg.bass[bar % cfg.bass.length];
+  _playMusicStep(cfg, idx, t, d16) {
+    const s = idx % 16;
+    const bar = Math.floor(idx / 16) % cfg.chords.length;
+    const cyc = Math.floor(idx / (16 * cfg.chords.length));
+    const chord = cfg.chords[bar];
+    const bass = cfg.bass[bar];
+    const mode = cfg.mode;
 
-    // Acorde de piano de fieltro muy suave al inicio del compas
-    if (step === 0) {
-      const chordDur = stepDur * (cfg.stepsPerBar - 0.35);
-      chord.forEach((m, idx) => {
-        this._musicFeltNote(midiHz(m), at + idx * 0.018, chordDur, cfg.pad ? 0.13 : 0.11, cfg.pad ? 0.18 : 0.035);
+    // Bajo elastico y limpio
+    if (mode === 'board' || mode === 'tension') {
+      // Bajo picaro con rebote sincronizado
+      if (s === 0 || s === 6 || s === 8 || (mode === 'tension' && s === 14)) {
+        const off = s === 6 ? 7 : s === 14 ? 5 : 0;
+        this._bouncyBass(bass + off, t, d16 * 2.4, s === 0 ? 0.25 : 0.19, 1.15);
+      }
+    } else if (mode === 'briefing') {
+      if (s === 0 || s === 8) this._bouncyBass(bass, t, d16 * 4.5, 0.2, 0.9);
+    } else {
+      if (s === 0 || s === 6 || s === 8) {
+        this._bouncyBass(bass + (s === 6 ? 7 : 0), t, d16 * 2.6, 0.23, 1.05);
+      }
+    }
+
+    // Percusion ligera y limpia (sin agobiar)
+    if (mode !== 'briefing') {
+      if (s === 0 || s === 8) this._kick(t, mode === 'tension' ? 0.15 : 0.12);
+      if (s === 4 || s === 12) this._clap(t, mode === 'gameover' ? 0.055 : 0.075, this.musicBus);
+    }
+    if (mode === 'tension') {
+      if (s % 2 === 0) this._hihat(t, s % 4 === 2 ? 0.06 : 0.032, 0.038, 8000);
+    } else if (mode === 'briefing') {
+      if (s % 4 === 0) this._hihat(t, 0.035, 0.03, 7200);
+    } else {
+      if (s % 2 === 0) this._hihat(t, s % 4 === 2 ? 0.05 : 0.022, 0.036, 7800);
+    }
+
+    // Marimba / ukulele alegre en contratiempos
+    const marimbaSteps = mode === 'briefing' ? [0, 8] : [2, 6, 10, 14];
+    if (marimbaSteps.includes(s)) {
+      const vol = mode === 'board' ? 0.075 : mode === 'tension' ? 0.088 : 0.095;
+      chord.forEach((m, i) => {
+        this._marimba(m, t + i * 0.009, d16 * 2.1, vol, this.musicBus, 1.15);
       });
-      // Contrabajo calido en el primer tiempo
-      this._musicBass(midiHz(bassMidi), at, stepDur * 3.4, 0.24);
     }
 
-    // Re-apoyo sutil del bajo a mitad de compas (solo en compases de 8 pasos)
-    if (cfg.stepsPerBar === 8 && step === 4) {
-      this._musicBass(midiHz(bassMidi + 7), at, stepDur * 2.2, 0.14);
-    }
-
-    // Pulso de fieltro suave / latido en tension
-    if (cfg.pulseSteps && cfg.pulseSteps.includes(step)) {
-      const accent = step === 0 ? 0.17 : 0.1;
-      this._musicFeltKick(at, cfg.heartbeat ? accent * 1.25 : accent, cfg.heartbeat ? 58 : 66);
-    }
-
-    // Escobilla sorda muy sutil en tiempos debiles
-    if (cfg.brushSteps && cfg.brushSteps.includes(step)) {
-      this._musicSoftBrush(at, 0.055);
-    }
-
-    // Melodia dispersa de marimba/kalimba amortiguada (respira entre frases)
-    if (cfg.melody) {
-      const cycle = Math.floor(totalStep / totalStepsInLoop);
-      // En tablero normal dejamos compases mas aireados en ciclos alternos para que no canse
-      const sparseSkip = this.activeTrack === 'board' && cycle % 2 === 1 && bar % 2 === 1;
-      if (!sparseSkip) {
-        for (let i = 0; i < cfg.melody.length; i++) {
-          const ev = cfg.melody[i];
-          if (ev.bar === bar && ev.step === step) {
-            // Pequena variacion de octava/velocidad muy sutil para que suene organico
-            const vel = 0.15 + ((bar + step) % 3) * 0.015;
-            this._musicWoodPluck(midiHz(ev.note), at, ev.dur, vel);
-          }
+    // Destellos ligeros de glockenspiel con compases de respiro para no cansar
+    const restBar = (mode === 'board' || mode === 'home') && (bar + cyc) % 2 === 1;
+    if (!restBar && cfg.melody) {
+      const mVol = mode === 'board' ? 0.055 : mode === 'tension' ? 0.075 : 0.07;
+      for (let i = 0; i < cfg.melody.length; i++) {
+        const [ms, mn] = cfg.melody[i];
+        if (s === ms) {
+          const lift = mode === 'home' && bar === 2 ? 2 : 0;
+          this._glock(mn + lift, t, d16 * 3.1, mVol, this.musicBus);
         }
       }
     }
   }
 
-  _musicFeltNote(freq, at, dur, vol, attack = 0.035) {
-    const osc = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+  // ==================== INSTRUMENTOS LIMPIOS NINTENDO POP ====================
+  _marimba(midi, at, dur, vol, dest = this.sfxBus, bright = 1.2) {
+    const f = midiHz(midi);
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const g2 = this.ctx.createGain();
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, at);
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(freq * 2, at);
+    o1.type = 'sine';
+    o1.frequency.setValueAtTime(f, at);
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(f * 4.0, at);
+    g2.gain.setValueAtTime(0.22 * bright, at);
+    g2.gain.exponentialRampToValueAtTime(0.001, at + Math.min(0.065, dur * 0.5));
 
-    const h2Gain = this.ctx.createGain();
-    h2Gain.gain.value = 0.14;
+    g.gain.setValueAtTime(0.0005, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
 
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(vol, at + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0008, at + dur);
-
-    osc.connect(gain);
-    osc2.connect(h2Gain);
-    h2Gain.connect(gain);
-    gain.connect(this.musicBus);
-
-    osc.start(at);
-    osc2.start(at);
-    osc.stop(at + dur + 0.04);
-    osc2.stop(at + dur + 0.04);
+    o1.connect(g);
+    o2.connect(g2);
+    g2.connect(g);
+    g.connect(dest);
+    o1.start(at);
+    o2.start(at);
+    o1.stop(at + dur + 0.02);
+    o2.stop(at + 0.08);
   }
 
-  _musicBass(freq, at, dur, vol) {
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq * 1.015, at);
-    osc.frequency.exponentialRampToValueAtTime(freq, at + 0.035);
+  _glock(midi, at, dur, vol, dest = this.sfxBus) {
+    const f = midiHz(midi);
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const g2 = this.ctx.createGain();
 
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(vol, at + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+    o1.type = 'sine';
+    o1.frequency.setValueAtTime(f, at);
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(f * 2.756, at);
+    g2.gain.setValueAtTime(0.18, at);
+    g2.gain.exponentialRampToValueAtTime(0.001, at + dur * 0.45);
 
-    osc.connect(gain);
-    gain.connect(this.musicBus);
-    osc.start(at);
-    osc.stop(at + dur + 0.04);
+    g.gain.setValueAtTime(0.0005, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
+
+    o1.connect(g);
+    o2.connect(g2);
+    g2.connect(g);
+    g.connect(dest);
+    o1.start(at);
+    o2.start(at);
+    o1.stop(at + dur + 0.03);
+    o2.stop(at + dur + 0.03);
   }
 
-  _musicWoodPluck(freq, at, dur, vol) {
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq * 1.02, at);
-    osc.frequency.exponentialRampToValueAtTime(freq, at + 0.018);
+  _bouncyBass(midi, at, dur, vol, punch = 1.1) {
+    const f = midiHz(midi);
+    const o = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
 
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(vol, at + 0.014);
-    gain.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f * (1 + 0.035 * punch), at);
+    o.frequency.exponentialRampToValueAtTime(f, at + 0.026);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1150 * punch, at);
+    lp.frequency.exponentialRampToValueAtTime(360, at + dur);
 
-    osc.connect(gain);
-    gain.connect(this.musicBus);
-    osc.start(at);
-    osc.stop(at + dur + 0.03);
+    g.gain.setValueAtTime(0.0005, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.007);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
+
+    o.connect(lp);
+    lp.connect(g);
+    g.connect(this.musicBus);
+    o.start(at);
+    o.stop(at + dur + 0.03);
   }
 
-  _musicFeltKick(at, vol, baseHz = 64) {
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseHz * 1.55, at);
-    osc.frequency.exponentialRampToValueAtTime(baseHz * 0.72, at + 0.09);
-
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(vol, at + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0008, at + 0.14);
-
-    osc.connect(gain);
-    gain.connect(this.musicBus);
-    osc.start(at);
-    osc.stop(at + 0.16);
+  _kick(at, vol) {
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(138, at);
+    o.frequency.exponentialRampToValueAtTime(52, at + 0.075);
+    g.gain.setValueAtTime(0.0005, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + 0.11);
+    o.connect(g);
+    g.connect(this.musicBus);
+    o.start(at);
+    o.stop(at + 0.13);
   }
 
-  _musicSoftBrush(at, vol) {
-    if (!this.softNoiseBuffer) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.softNoiseBuffer;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 640;
-    filter.Q.value = 1.2;
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(vol, at + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0008, at + 0.09);
+  _hihat(at, vol, dur = 0.04, freq = 7800) {
+    if (!this.whiteBuffer) return;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.whiteBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = freq;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0005, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
+    s.connect(hp);
+    hp.connect(g);
+    g.connect(this.musicBus);
+    s.start(at, Math.random() * 0.3, dur + 0.01);
+  }
 
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.musicBus);
-    src.start(at, Math.random() * 0.2, 0.11);
+  _clap(at, vol, dest = this.sfxBus) {
+    if (!this.whiteBuffer) return;
+    [0, 0.011].forEach((off, i) => {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.whiteBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = i === 0 ? 1900 : 2600;
+      bp.Q.value = 1.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0005, at + off);
+      g.gain.linearRampToValueAtTime(vol, at + off + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0005, at + off + 0.068);
+      s.connect(bp);
+      bp.connect(g);
+      g.connect(dest);
+      s.start(at + off, Math.random() * 0.3, 0.085);
+    });
   }
 
   // ==================== UTILIDADES DE SINTESIS SFX ====================
@@ -718,8 +705,7 @@ class SoundEngine {
     return Boolean(this.ctx && this.ctx.state === 'running');
   }
 
-  // Tono calido con barrido de frecuencia (o curva), ataque suave y filtro opcional
-  _tone(type, f0, f1, at, dur, vol, { curve = null, attack = 0.01, lp = null } = {}) {
+  _pop(type, f0, f1, at, dur, vol, { curve = null, attack = 0.005, lp = null } = {}) {
     const t = this.ctx.currentTime + at;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -728,11 +714,11 @@ class SoundEngine {
       osc.frequency.setValueCurveAtTime(curve, t, dur);
     } else {
       osc.frequency.setValueAtTime(f0, t);
-      if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(24, f1), t + dur);
     }
-    gain.gain.setValueAtTime(0.0008, t);
-    gain.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.45));
-    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    gain.gain.setValueAtTime(0.0005, t);
+    gain.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.4));
+    gain.gain.exponentialRampToValueAtTime(0.0005, t + dur);
 
     if (lp) {
       const f = this.ctx.createBiquadFilter();
@@ -746,193 +732,184 @@ class SoundEngine {
     }
     gain.connect(this.sfxBus);
     osc.start(t);
-    osc.stop(t + dur + 0.03);
+    osc.stop(t + dur + 0.025);
   }
 
-  // Ruido filtrado amortiguado (tela, papel, madera, escudos, arena)
-  _noise(at, dur, vol, freq, type = 'bandpass', q = 1.4, soft = true) {
-    const buf = soft && this.softNoiseBuffer ? this.softNoiseBuffer : this.noiseBuffer;
-    if (!buf) return;
+  _noise(at, dur, vol, freq, type = 'bandpass', q = 1.2, endFreq = null) {
+    if (!this.whiteBuffer) return;
     const t = this.ctx.currentTime + at;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = type;
-    filter.frequency.setValueAtTime(freq, t);
-    filter.Q.value = q;
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0008, t);
-    gain.gain.linearRampToValueAtTime(vol, t + Math.min(0.018, dur * 0.3));
-    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.sfxBus);
-    const offset = soft ? Math.random() * Math.max(0.01, buf.duration - dur - 0.02) : 0;
-    src.start(t, Math.max(0, offset), dur + 0.02);
-  }
-
-  // Golpe calido de madera/fieltro (base de casi toda la interfaz del juego)
-  _woodKnock(freq, at = 0, dur = 0.075, vol = 0.2) {
-    this._tone('triangle', freq * 1.18, freq * 0.62, at, dur, vol, { attack: 0.005, lp: Math.min(1800, freq * 2.6) });
-    this._noise(at, Math.min(0.04, dur * 0.6), vol * 0.35, freq * 1.4, 'bandpass', 2.2, false);
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.whiteBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t);
+    if (endFreq) f.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+    f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.007, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(this.sfxBus);
+    s.start(t, Math.random() * 0.25, dur + 0.02);
   }
 
   // ==================== SFX DE INTERFAZ Y NAVEGACION ====================
   playClick() {
     if (!this._ready()) return;
-    this._woodKnock(440, 0, 0.055, 0.16);
+    this._pop('sine', 860, 1220, 0, 0.045, 0.16);
+    this._noise(0, 0.02, 0.07, 3200, 'highpass');
   }
 
   playConfirm() {
     if (!this._ready()) return;
-    this._tone('triangle', 392, 415, 0, 0.08, 0.16, { attack: 0.007, lp: 1200 });
-    this._tone('sine', 523, 523, 0.06, 0.13, 0.18, { attack: 0.008, lp: 1300 });
+    const now = this.ctx.currentTime;
+    this._pop('sine', 659, 659, 0, 0.085, 0.16);
+    this._pop('sine', 988, 1046, 0.055, 0.15, 0.18);
+    this._glock(88, now + 0.055, 0.2, 0.08, this.sfxBus);
   }
 
   playBack() {
     if (!this._ready()) return;
-    this._tone('triangle', 420, 310, 0, 0.085, 0.15, { attack: 0.006, lp: 1000 });
-    this._tone('sine', 290, 240, 0.05, 0.09, 0.12, { attack: 0.006, lp: 900 });
+    this._pop('sine', 784, 587, 0, 0.07, 0.15);
+    this._pop('sine', 523, 440, 0.05, 0.09, 0.13);
   }
 
   playToggle(on = true) {
     if (!this._ready()) return;
     if (on) {
-      this._woodKnock(380, 0, 0.045, 0.13);
-      this._tone('sine', 540, 620, 0.035, 0.08, 0.14, { attack: 0.006, lp: 1300 });
+      this._pop('sine', 660, 990, 0, 0.055, 0.16);
+      this._glock(88, this.ctx.currentTime + 0.03, 0.14, 0.08, this.sfxBus);
     } else {
-      this._woodKnock(460, 0, 0.045, 0.13);
-      this._tone('sine', 360, 280, 0.035, 0.08, 0.13, { attack: 0.006, lp: 950 });
+      this._pop('sine', 820, 520, 0, 0.06, 0.15);
     }
   }
 
   playModalOpen() {
     if (!this._ready()) return;
-    this._noise(0, 0.11, 0.09, 520, 'bandpass', 1.1, true);
-    this._tone('sine', 260, 390, 0.01, 0.11, 0.12, { attack: 0.015, lp: 950 });
+    this._noise(0, 0.09, 0.08, 1400, 'bandpass', 1.1, 2800);
+    this._pop('sine', 520, 880, 0.01, 0.09, 0.13);
   }
 
   playModalClose() {
     if (!this._ready()) return;
-    this._noise(0, 0.09, 0.08, 420, 'bandpass', 1.2, true);
-    this._tone('sine', 360, 240, 0.01, 0.095, 0.11, { attack: 0.01, lp: 850 });
+    this._noise(0, 0.08, 0.07, 2200, 'bandpass', 1.1, 1000);
+    this._pop('sine', 760, 480, 0.01, 0.08, 0.12);
   }
 
   playPageFlip() {
     if (!this._ready()) return;
-    this._noise(0, 0.13, 0.12, 760, 'bandpass', 0.9, true);
-    this._woodKnock(350, 0.035, 0.045, 0.09);
+    this._noise(0, 0.11, 0.12, 2000, 'bandpass', 1.0, 950);
+    this._marimba(79, this.ctx.currentTime + 0.025, 0.055, 0.12, this.sfxBus, 1.3);
   }
 
   playKeyTick() {
     if (!this._ready()) return;
     const jitter = 0.94 + Math.random() * 0.12;
-    this._woodKnock(520 * jitter, 0, 0.035, 0.09);
+    this._pop('sine', 960 * jitter, 1180 * jitter, 0, 0.03, 0.1);
   }
 
   playOptionSelect() {
     if (!this._ready()) return;
-    this._woodKnock(480, 0, 0.05, 0.14);
-    this._tone('sine', 600, 660, 0.03, 0.09, 0.13, { attack: 0.006, lp: 1350 });
+    const now = this.ctx.currentTime;
+    this._marimba(76, now, 0.07, 0.17, this.sfxBus, 1.3);
+    this._marimba(83, now + 0.045, 0.12, 0.16, this.sfxBus, 1.3);
   }
 
   playError() {
     if (!this._ready()) return;
-    this._tone('triangle', 220, 175, 0, 0.11, 0.2, { attack: 0.008, lp: 650 });
-    this._tone('triangle', 175, 138, 0.11, 0.14, 0.19, { attack: 0.008, lp: 580 });
+    this._pop('triangle', 320, 240, 0, 0.09, 0.2, { lp: 1800 });
+    this._pop('triangle', 240, 185, 0.095, 0.13, 0.19, { lp: 1500 });
   }
 
   playToast() {
     if (!this._ready()) return;
-    this._tone('sine', 440, 494, 0, 0.12, 0.09, { attack: 0.012, lp: 1000 });
+    this._glock(84, this.ctx.currentTime, 0.16, 0.08, this.sfxBus);
   }
 
   // ==================== SFX DE LOBBY Y PEANAS ====================
   playPlayerJoin() {
     if (!this._ready()) return;
-    this._tone('sine', 392, 392, 0, 0.12, 0.14, { attack: 0.01, lp: 1100 });
-    this._tone('sine', 523, 523, 0.08, 0.18, 0.16, { attack: 0.01, lp: 1200 });
+    const now = this.ctx.currentTime;
+    [72, 76, 79].forEach((m, i) => this._marimba(m, now + i * 0.055, 0.16, 0.16, this.sfxBus, 1.25));
+    this._glock(84, now + 0.12, 0.22, 0.09, this.sfxBus);
   }
 
   playPlayerLeave() {
     if (!this._ready()) return;
-    this._tone('sine', 440, 415, 0, 0.11, 0.13, { attack: 0.01, lp: 950 });
-    this._tone('sine', 330, 310, 0.08, 0.16, 0.12, { attack: 0.01, lp: 850 });
+    const now = this.ctx.currentTime;
+    this._marimba(76, now, 0.11, 0.14, this.sfxBus, 1.1);
+    this._marimba(71, now + 0.07, 0.16, 0.13, this.sfxBus, 1.0);
   }
 
   playAnimalVote(animalId = 'horse') {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     const voice = ANIMAL_VOICE[animalId] || ANIMAL_VOICE.horse;
-    this._woodKnock(voice.base * 1.4, 0, 0.06, 0.13);
-    voice.motif.forEach((f, idx) => {
-      this._tone('triangle', f, f * 1.03, 0.03 + idx * 0.065, 0.11, 0.14, {
-        attack: 0.009,
-        lp: 1150,
-      });
+    this._pop('sine', midiHz(voice.step) * 0.9, midiHz(voice.step) * 1.15, 0, 0.055, 0.13);
+    voice.motif.forEach((m, i) => {
+      this._marimba(m, now + 0.02 + i * 0.055, 0.12, 0.16, this.sfxBus, 1.35);
     });
   }
 
   playPeanaChosen(animalId = 'horse') {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     const voice = ANIMAL_VOICE[animalId] || ANIMAL_VOICE.horse;
-    this._tone('sine', 392, 392, 0, 0.2, 0.14, { attack: 0.015, lp: 1100 });
-    this._tone('sine', 494, 494, 0.07, 0.22, 0.15, { attack: 0.015, lp: 1150 });
-    this._tone('triangle', voice.motif[voice.motif.length - 1] * 1.25, voice.motif[voice.motif.length - 1] * 1.25, 0.14, 0.26, 0.15, {
-      attack: 0.012,
-      lp: 1200,
-    });
+    [72, 76, 79].forEach((m, i) => this._marimba(m, now + i * 0.055, 0.2, 0.15, this.sfxBus, 1.3));
+    this._glock(voice.motif[voice.motif.length - 1] + 12, now + 0.15, 0.3, 0.12, this.sfxBus);
   }
 
   playReorder() {
     if (!this._ready()) return;
-    this._noise(0, 0.06, 0.07, 560, 'bandpass', 1.4, true);
-    this._woodKnock(420, 0.015, 0.055, 0.15);
+    this._noise(0, 0.055, 0.08, 2200, 'bandpass', 1.3, 1200);
+    this._marimba(76, this.ctx.currentTime + 0.01, 0.065, 0.17, this.sfxBus, 1.3);
   }
 
   playDragPick() {
     if (!this._ready()) return;
-    this._tone('sine', 280, 420, 0, 0.085, 0.16, { attack: 0.008, lp: 1000 });
+    this._pop('sine', 520, 880, 0, 0.075, 0.17);
   }
 
   playDragTick() {
     if (!this._ready()) return;
-    this._woodKnock(500, 0, 0.032, 0.1);
+    this._marimba(81, this.ctx.currentTime, 0.04, 0.13, this.sfxBus, 1.4);
   }
 
   playDragDrop() {
     if (!this._ready()) return;
-    this._woodKnock(300, 0, 0.08, 0.2);
-    this._tone('sine', 320, 210, 0, 0.09, 0.12, { attack: 0.005, lp: 800 });
+    const now = this.ctx.currentTime;
+    this._marimba(72, now, 0.085, 0.22, this.sfxBus, 1.3);
+    this._pop('sine', 540, 360, 0, 0.07, 0.12);
   }
 
   playGameStart() {
     if (!this._ready()) return;
-    this.duckMusic(900, 0.45);
-    this._tone('sine', 110, 72, 0, 0.18, 0.24, { attack: 0.008, lp: 420 });
-    [330, 392, 494, 587].forEach((f, i) => {
-      this._tone('triangle', f, f, 0.05 + i * 0.07, 0.26, 0.15, { attack: 0.012, lp: 1150 });
+    const now = this.ctx.currentTime;
+    this.duckMusic(850, 0.45);
+    this._pop('sine', 160, 72, 0, 0.16, 0.24);
+    [72, 76, 79, 84].forEach((m, i) => {
+      this._marimba(m, now + 0.04 + i * 0.06, 0.26, 0.18, this.sfxBus, 1.35);
     });
+    this._glock(88, now + 0.24, 0.34, 0.12, this.sfxBus);
   }
 
   // ==================== BRIEFING, RULETA Y APERTURA ====================
   playBriefingOpen() {
     if (!this._ready()) return;
-    [349, 440, 523].forEach((f, i) => {
-      this._tone('sine', f, f, i * 0.05, 0.34, 0.11, { attack: 0.03, lp: 900 });
-    });
+    const now = this.ctx.currentTime;
+    [72, 76, 79].forEach((m, i) => this._glock(m, now + i * 0.055, 0.28, 0.1, this.sfxBus));
   }
 
   playReadyTick(readyCount = 1, totalCount = 3, isMine = true) {
     if (!this._ready()) return;
-    const scale = [330, 392, 440, 523, 587, 659, 784];
-    const idx = Math.min(scale.length - 1, Math.max(0, readyCount - 1));
-    const freq = scale[idx];
-    const vol = isMine ? 0.19 : 0.11;
-    this._woodKnock(freq * 0.85, 0, 0.055, vol * 0.65);
-    this._tone('sine', freq, freq * 1.01, 0.02, 0.16, vol, { attack: 0.008, lp: 1200 });
+    const now = this.ctx.currentTime;
+    const scale = [72, 74, 76, 79, 81, 84, 88];
+    const midi = scale[Math.min(scale.length - 1, Math.max(0, readyCount - 1))];
+    const vol = isMine ? 0.2 : 0.13;
+    this._marimba(midi, now, 0.15, vol, this.sfxBus, 1.35);
+    this._glock(midi + 12, now + 0.015, 0.2, vol * 0.5, this.sfxBus);
     if (readyCount >= totalCount && totalCount > 0) {
       this.playAllReady();
     }
@@ -940,115 +917,115 @@ class SoundEngine {
 
   playAllReady() {
     if (!this._ready()) return;
-    [440, 554, 659].forEach((f, i) => {
-      this._tone('sine', f, f, 0.09 + i * 0.055, 0.32, 0.14, { attack: 0.015, lp: 1150 });
-    });
+    const now = this.ctx.currentTime;
+    [76, 79, 84].forEach((m, i) => this._glock(m, now + 0.08 + i * 0.05, 0.32, 0.12, this.sfxBus));
   }
 
   playRouletteTick(stepIdx = 0, isMine = true) {
     if (!this._ready()) return;
-    const freq = 340 + ((stepIdx * 47) % 140);
-    const vol = isMine ? 0.21 : 0.075;
-    this._woodKnock(freq, 0, 0.055, vol);
+    const notes = [72, 74, 76, 79, 81, 84];
+    const midi = notes[stepIdx % notes.length];
+    const vol = isMine ? 0.2 : 0.085;
+    this._marimba(midi, this.ctx.currentTime, 0.055, vol, this.sfxBus, 1.45);
   }
 
   playRouletteLock() {
     if (!this._ready()) return;
-    this.duckMusic(1100, 0.4);
-    this._woodKnock(260, 0, 0.11, 0.22);
-    [392, 494, 587].forEach((f, i) => {
-      this._tone('triangle', f, f, 0.03 + i * 0.06, 0.34, 0.16, { attack: 0.012, lp: 1150 });
-    });
+    const now = this.ctx.currentTime;
+    this.duckMusic(950, 0.44);
+    [72, 76, 79, 84].forEach((m, i) => this._marimba(m, now + i * 0.045, 0.3, 0.18, this.sfxBus, 1.3));
+    this._glock(88, now + 0.14, 0.38, 0.13, this.sfxBus);
   }
 
   playPeanaAppear(animalId = 'horse') {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     const voice = ANIMAL_VOICE[animalId] || ANIMAL_VOICE.horse;
-    this._tone('sine', 165, 76, 0, 0.2, 0.26, { attack: 0.006, lp: 500 });
-    this._woodKnock(voice.step * 0.85, 0.02, 0.09, 0.2);
-    this._tone('sine', voice.motif[0] * 1.3, voice.motif[voice.motif.length - 1] * 1.3, 0.08, 0.22, 0.13, {
-      attack: 0.014,
-      lp: 1100,
-    });
+    this._pop('sine', 220, 88, 0, 0.16, 0.24);
+    this._marimba(voice.step, now + 0.02, 0.12, 0.22, this.sfxBus, 1.4);
+    this._glock(voice.motif[voice.motif.length - 1] + 12, now + 0.08, 0.24, 0.1, this.sfxBus);
   }
 
   playBanner() {
     if (!this._ready()) return;
-    this.duckMusic(1000, 0.42);
-    [392, 494, 659].forEach((f, i) => {
-      this._tone('triangle', f, f, i * 0.075, 0.32, 0.16, { attack: 0.015, lp: 1150 });
-    });
+    const now = this.ctx.currentTime;
+    this.duckMusic(900, 0.45);
+    [72, 76, 79, 84].forEach((m, i) => this._marimba(m, now + i * 0.06, 0.26, 0.17, this.sfxBus, 1.3));
+    this._glock(88, now + 0.18, 0.34, 0.11, this.sfxBus);
   }
 
   // ==================== TURNO, BOLSA, ENVIO Y COLOCACION ====================
   playTurnIntro() {
     if (!this._ready()) return;
-    this._tone('sine', 392, 392, 0, 0.14, 0.16, { attack: 0.012, lp: 1100 });
-    this._tone('triangle', 523, 523, 0.09, 0.24, 0.18, { attack: 0.012, lp: 1200 });
+    const now = this.ctx.currentTime;
+    [72, 76, 79].forEach((m, i) => this._marimba(m, now + i * 0.055, 0.18, 0.18, this.sfxBus, 1.25));
+    this._glock(91, now + 0.13, 0.24, 0.085, this.sfxBus);
   }
 
   playBagShake() {
     if (!this._ready()) return;
-    // Crujido suave de tela de saco + fichas de madera chocando dentro
-    this._noise(0, 0.24, 0.14, 480, 'bandpass', 0.85, true);
-    this._noise(0.18, 0.26, 0.13, 560, 'bandpass', 0.9, true);
-    this._noise(0.38, 0.24, 0.11, 440, 'bandpass', 1.0, true);
-    [0.06, 0.19, 0.31, 0.45, 0.56].forEach((at, i) => {
-      this._woodKnock(330 + ((i * 83) % 160), at, 0.05, 0.13);
+    const now = this.ctx.currentTime;
+    this._noise(0, 0.24, 0.12, 1750, 'bandpass', 1.0, 2600);
+    this._noise(0.2, 0.22, 0.11, 2100, 'bandpass', 1.0, 1400);
+    [0.05, 0.17, 0.3, 0.44].forEach((off, i) => {
+      this._marimba(72 + i * 3, now + off, 0.055, 0.15, this.sfxBus, 1.45);
     });
   }
 
   playTileReveal(kind = 'normal') {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     if (kind === 'bomb') {
-      this._tone('sine', 160, 110, 0, 0.22, 0.22, { attack: 0.01, lp: 520 });
-      this._tone('triangle', 277, 262, 0.07, 0.22, 0.16, { attack: 0.01, lp: 800 });
+      this._pop('triangle', 260, 125, 0, 0.22, 0.24, { lp: 1400 });
+      this._noise(0.06, 0.18, 0.1, 2600, 'bandpass', 2.2, 3600);
     } else if (kind === 'heal' || kind === 'shield') {
-      [440, 554, 659].forEach((f, i) => {
-        this._tone('sine', f, f, i * 0.065, 0.2, 0.15, { attack: 0.01, lp: 1200 });
-      });
+      [76, 79, 84].forEach((m, i) => this._glock(m, now + i * 0.055, 0.26, 0.14, this.sfxBus));
     } else if (kind === 'reverse' || kind === 'ice' || kind === 'spring') {
-      this._tone('triangle', 392, 466, 0, 0.14, 0.15, { attack: 0.01, lp: 1100 });
-      this._tone('sine', 587, 523, 0.08, 0.18, 0.15, { attack: 0.01, lp: 1200 });
+      this._pop('sine', 580, 1120, 0, 0.11, 0.15);
+      this._glock(84, now + 0.04, 0.26, 0.15, this.sfxBus);
     } else {
-      this._woodKnock(420, 0, 0.07, 0.16);
-      this._tone('sine', 523, 523, 0.045, 0.15, 0.15, { attack: 0.009, lp: 1150 });
+      this._pop('sine', 560, 1080, 0, 0.095, 0.15);
+      this._marimba(79, now + 0.03, 0.16, 0.18, this.sfxBus, 1.35);
     }
   }
 
   playPeek(opening = true) {
     if (!this._ready()) return;
-    this._noise(0, 0.09, 0.08, opening ? 620 : 460, 'bandpass', 1.1, true);
-    this._tone('sine', opening ? 320 : 430, opening ? 440 : 310, 0.01, 0.09, 0.11, { attack: 0.01, lp: 950 });
+    this._noise(0, 0.08, 0.08, opening ? 1600 : 2200, 'bandpass', 1.1, opening ? 2600 : 1200);
+    this._pop('sine', opening ? 620 : 880, opening ? 940 : 580, 0, 0.075, 0.12);
   }
 
   playTileThrow() {
     if (!this._ready()) return;
-    this._noise(0, 0.22, 0.12, 540, 'bandpass', 0.9, true);
-    this._tone('sine', 240, 480, 0, 0.18, 0.14, { attack: 0.015, lp: 1000 });
+    this._noise(0, 0.18, 0.14, 900, 'bandpass', 1.1, 3200);
+    this._pop('sine', 380, 960, 0, 0.14, 0.14);
   }
 
   playTileIncoming(kind = 'normal') {
     if (!this._ready()) return;
-    this._noise(0, 0.2, 0.11, 460, 'bandpass', 1.0, true);
+    const now = this.ctx.currentTime;
+    this._noise(0, 0.18, 0.12, 2400, 'bandpass', 1.0, 900);
     if (kind === 'bomb') {
-      this._tone('sine', 190, 105, 0.03, 0.24, 0.24, { attack: 0.01, lp: 520 });
+      this._pop('triangle', 320, 130, 0.02, 0.22, 0.24, { lp: 1500 });
     } else {
-      this._tone('triangle', 460, 290, 0.02, 0.19, 0.16, { attack: 0.01, lp: 950 });
+      this._pop('sine', 820, 480, 0.02, 0.15, 0.16);
     }
-    this._woodKnock(310, 0.11, 0.08, 0.17);
+    this._marimba(74, now + 0.1, 0.075, 0.18, this.sfxBus, 1.4);
   }
 
   playTileLand() {
     if (!this._ready()) return;
-    this._woodKnock(360, 0, 0.07, 0.18);
+    this._marimba(74, this.ctx.currentTime, 0.07, 0.23, this.sfxBus, 1.5);
+    this._noise(0, 0.03, 0.1, 2600, 'bandpass', 1.6);
   }
 
   playTilePlace(side = 'right') {
     if (!this._ready()) return;
-    const base = side === 'left' ? 350 : 395;
-    this._woodKnock(base, 0, 0.08, 0.22);
-    this._tone('sine', base * 1.35, base * 1.35, 0.05, 0.13, 0.14, { attack: 0.008, lp: 1150 });
+    const now = this.ctx.currentTime;
+    const midi = side === 'left' ? 74 : 77;
+    this._marimba(midi, now, 0.08, 0.24, this.sfxBus, 1.45);
+    this._glock(midi + 12, now + 0.04, 0.14, 0.08, this.sfxBus);
+    this._noise(0, 0.03, 0.09, 2500, 'bandpass', 1.6);
   }
 
   playTileBuild() {
@@ -1058,161 +1035,145 @@ class SoundEngine {
   // ==================== DADO Y CABALLO ====================
   playDiceRoll() {
     if (!this._ready()) return;
-    // Dado de madera rodando sobre fieltro: toques irregulares que van frenando
-    const hits = [
-      { at: 0.0, f: 420, v: 0.18 },
-      { at: 0.09, f: 340, v: 0.17 },
-      { at: 0.19, f: 470, v: 0.16 },
-      { at: 0.31, f: 360, v: 0.15 },
-      { at: 0.46, f: 410, v: 0.13 },
-      { at: 0.64, f: 330, v: 0.11 },
-      { at: 0.86, f: 375, v: 0.09 },
-    ];
-    this._noise(0.02, 0.45, 0.06, 420, 'bandpass', 1.1, true);
-    hits.forEach(({ at, f, v }) => this._woodKnock(f, at, 0.055, v));
+    const now = this.ctx.currentTime;
+    const notes = [76, 71, 79, 74, 77, 72];
+    [0, 0.075, 0.16, 0.26, 0.39, 0.55].forEach((off, i) => {
+      this._marimba(notes[i], now + off, 0.05, 0.19 - i * 0.015, this.sfxBus, 1.65);
+      this._noise(off, 0.02, 0.075, 3400, 'bandpass', 2.0);
+    });
   }
 
   playDiceResult(value = 1) {
     if (!this._ready()) return;
-    const notes = [349, 392, 440, 494, 523, 587];
-    const f = notes[Math.max(0, Math.min(notes.length - 1, (value || 1) - 1))];
-    this._woodKnock(f * 0.78, 0, 0.06, 0.16);
-    this._tone('sine', f, f, 0.03, 0.18, 0.17, { attack: 0.008, lp: 1200 });
+    const now = this.ctx.currentTime;
+    const scale = [72, 74, 76, 79, 81, 84];
+    const midi = scale[Math.max(0, Math.min(scale.length - 1, (value || 1) - 1))];
+    this._marimba(midi, now, 0.14, 0.18, this.sfxBus, 1.35);
+    this._glock(midi + 12, now + 0.02, 0.24, 0.13, this.sfxBus);
   }
 
   playKnightReady() {
     if (!this._ready()) return;
-    this._tone('sine', 180, 260, 0, 0.16, 0.16, { attack: 0.015, lp: 720 });
-    this._woodKnock(320, 0.05, 0.07, 0.15);
+    const now = this.ctx.currentTime;
+    this._pop('sine', 420, 740, 0, 0.12, 0.16);
+    this._marimba(79, now + 0.04, 0.12, 0.17, this.sfxBus, 1.35);
   }
 
   playHoof(stepNumber = 0, animalId = 'horse') {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     const voice = ANIMAL_VOICE[animalId] || ANIMAL_VOICE.horse;
-    const isEven = stepNumber % 2 === 0;
-    const baseFreq = isEven ? voice.step : voice.step * 0.82;
-
-    this._tone('triangle', baseFreq * 1.25, baseFreq * 0.46, 0, 0.085, 0.28, {
-      attack: 0.006,
-      lp: 1150,
-    });
-    this._tone('sine', baseFreq * 0.45, baseFreq * 0.26, 0, 0.09, 0.18, {
-      attack: 0.005,
-      lp: 520,
-    });
-    this._noise(0, 0.06, 0.18, isEven ? 920 : 740, 'bandpass', 2.0, false);
+    const midi = stepNumber % 2 === 0 ? voice.step : voice.step - 4;
+    const f = midiHz(midi);
+    this._marimba(midi, now, 0.07, 0.24, this.sfxBus, 1.5);
+    this._pop('triangle', f * 1.1, f * 0.58, 0, 0.06, 0.13);
+    this._noise(0, 0.024, 0.085, 2800, 'bandpass', 2.2);
   }
 
   // La peana coge impulso y sube antes del pison
   playStompUp() {
     if (!this._ready()) return;
-    this._tone('sine', 180, 440, 0.06, 0.28, 0.13, { attack: 0.03, lp: 920 });
+    this._pop('sine', 340, 860, 0.04, 0.24, 0.14);
   }
 
   // ==================== IMPACTOS Y CASILLAS ESPECIALES ====================
   playHit() {
     if (!this._ready()) return;
-    this.duckMusic(650, 0.5);
-    this._tone('sawtooth', 165, 56, 0, 0.26, 0.26, { attack: 0.007, lp: 380 });
-    this._tone('sine', 120, 48, 0, 0.28, 0.24, { attack: 0.006, lp: 320 });
-    this._noise(0, 0.12, 0.18, 360, 'lowpass', 0.9, false);
+    this.duckMusic(550, 0.5);
+    this._pop('triangle', 260, 72, 0, 0.2, 0.28);
+    this._pop('sine', 660, 220, 0, 0.09, 0.14);
+    this._noise(0, 0.09, 0.17, 1200, 'bandpass', 1.0, 340);
   }
 
   playBomb() {
     if (!this._ready()) return;
-    this.duckMusic(1300, 0.3);
-    // Golpe profundo amortiguado (como explosion lejana/sorda) + desmoronamiento
-    this._tone('sine', 135, 34, 0, 0.48, 0.38, { attack: 0.008, lp: 280 });
-    this._tone('triangle', 95, 38, 0.02, 0.42, 0.26, { attack: 0.01, lp: 320 });
-    this._noise(0, 0.46, 0.3, 420, 'lowpass', 0.8, true);
-    this._noise(0.08, 0.35, 0.14, 780, 'bandpass', 1.2, true);
+    const now = this.ctx.currentTime;
+    this.duckMusic(1100, 0.34);
+    // Silbido cartoon -> BOOM limpio + destellos de escombros
+    this._pop('sine', 960, 310, 0, 0.13, 0.14);
+    this._pop('sine', 180, 40, 0.12, 0.42, 0.36);
+    this._noise(0.12, 0.36, 0.26, 1650, 'lowpass', 0.9, 220);
+    [0.22, 0.29, 0.37].forEach((off, i) => {
+      this._marimba(72 + i * 5, now + off, 0.06, 0.12, this.sfxBus, 1.75);
+    });
   }
 
   playBombDebris() {
     if (!this._ready()) return;
-    this._noise(0, 0.28, 0.13, 520, 'lowpass', 1.0, true);
-    this._woodKnock(180, 0.04, 0.09, 0.14);
+    this._noise(0, 0.22, 0.12, 1300, 'bandpass', 1.0, 420);
+    this._marimba(67, this.ctx.currentTime + 0.03, 0.06, 0.12, this.sfxBus, 1.5);
   }
 
-  // Sonido propio y amortiguado de cada casilla especial al caer el pison
   playSpecial(kind) {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     if (kind === 'reverse') {
-      this.duckMusic(750, 0.52);
-      this._tone('triangle', 580, 230, 0, 0.17, 0.19, { attack: 0.01, lp: 1050 });
-      this._tone('triangle', 230, 560, 0.17, 0.2, 0.19, { attack: 0.01, lp: 1050 });
+      this.duckMusic(650, 0.52);
+      this._pop('triangle', 840, 320, 0, 0.15, 0.18);
+      this._pop('triangle', 320, 860, 0.15, 0.18, 0.19);
+      this._marimba(79, now + 0.31, 0.08, 0.16, this.sfxBus, 1.4);
     } else if (kind === 'shield') {
-      this.duckMusic(750, 0.52);
-      // Golpe sordo de escudo de madera/bronce y rotura amortiguada
-      this._tone('triangle', 680, 620, 0, 0.28, 0.2, { attack: 0.006, lp: 1200 });
-      this._tone('sine', 420, 390, 0, 0.3, 0.16, { attack: 0.006, lp: 900 });
-      this._noise(0.11, 0.18, 0.18, 1250, 'bandpass', 1.4, false);
-      this._tone('triangle', 460, 220, 0.13, 0.19, 0.13, { attack: 0.008, lp: 850 });
+      this.duckMusic(600, 0.52);
+      this._glock(84, now, 0.26, 0.2, this.sfxBus);
+      this._glock(91, now + 0.04, 0.28, 0.15, this.sfxBus);
+      this._noise(0.1, 0.14, 0.15, 4200, 'highpass');
     } else if (kind === 'heal') {
-      this.duckMusic(800, 0.55);
-      [392, 494, 587, 784].forEach((f, i) => {
-        this._tone('sine', f, f, i * 0.085, 0.28, 0.17, { attack: 0.016, lp: 1250 });
-      });
+      this.duckMusic(650, 0.55);
+      [72, 76, 79, 84, 88].forEach((m, i) => this._glock(m, now + i * 0.055, 0.28, 0.14, this.sfxBus));
     } else if (kind === 'ice') {
-      this.duckMusic(650, 0.58);
-      // Deslizamiento suave escarchado (amortiguado para que nunca chille)
-      this._noise(0, 0.3, 0.11, 1350, 'bandpass', 1.6, true);
-      this._tone('sine', 740, 1080, 0, 0.28, 0.12, { attack: 0.02, lp: 1450 });
-      this._tone('sine', 988, 988, 0.15, 0.24, 0.11, { attack: 0.015, lp: 1450 });
-      this._tone('sine', 1175, 1175, 0.24, 0.26, 0.09, { attack: 0.015, lp: 1450 });
+      this.duckMusic(600, 0.55);
+      this._noise(0, 0.26, 0.11, 3400, 'bandpass', 2.0, 6200);
+      [88, 91, 95].forEach((m, i) => this._glock(m, now + 0.05 + i * 0.07, 0.26, 0.12, this.sfxBus));
     } else if (kind === 'spring') {
-      this.duckMusic(700, 0.55);
-      const curve = new Float32Array(32).map((_, i) => {
-        const k = i / 31;
-        return 175 + 390 * k + Math.sin(k * Math.PI * 7) * 62 * (1 - k);
+      this.duckMusic(600, 0.55);
+      const curve = new Float32Array(36).map((_, i) => {
+        const k = i / 35;
+        return 240 + 620 * k + Math.sin(k * Math.PI * 8) * 105 * (1 - k * 0.7);
       });
-      this._tone('sine', 0, 0, 0, 0.4, 0.22, { curve, attack: 0.01, lp: 1100 });
-      this._woodKnock(240, 0, 0.07, 0.16);
+      this._pop('triangle', 0, 0, 0, 0.38, 0.21, { curve, lp: 3600 });
     }
   }
 
   playHeartBreak() {
     if (!this._ready()) return;
-    this._noise(0, 0.08, 0.12, 950, 'bandpass', 1.8, false);
-    this._tone('triangle', 310, 175, 0.02, 0.22, 0.17, { attack: 0.008, lp: 760 });
-    this._tone('sine', 175, 118, 0.14, 0.24, 0.16, { attack: 0.01, lp: 540 });
+    this._noise(0, 0.065, 0.14, 2400, 'bandpass', 1.8, 900);
+    this._pop('triangle', 460, 240, 0.02, 0.18, 0.17);
+    this._pop('sine', 240, 155, 0.12, 0.22, 0.16);
   }
 
   playEliminated() {
     if (!this._ready()) return;
-    this.duckMusic(1400, 0.34);
-    [349, 311, 262, 196].forEach((f, i) => {
-      this._tone('triangle', f, f * 0.96, i * 0.12, 0.32, 0.16, { attack: 0.018, lp: 820 });
+    const now = this.ctx.currentTime;
+    this.duckMusic(1200, 0.38);
+    [72, 69, 65, 60].forEach((m, i) => {
+      this._marimba(m, now + i * 0.11, 0.26, 0.18, this.sfxBus, 1.15);
     });
-    this._tone('sine', 130, 82, 0.36, 0.45, 0.18, { attack: 0.02, lp: 420 });
+    this._pop('sine', 196, 130, 0.34, 0.38, 0.17);
   }
 
-  // ==================== REACCIONES (4 micro-sonidos amortiguados) ====================
+  // ==================== REACCIONES (4 micro-sonidos expresivos) ====================
   playReactionSend() {
     if (!this._ready()) return;
-    this._tone('sine', 360, 520, 0, 0.085, 0.13, { attack: 0.008, lp: 1050 });
+    this._pop('sine', 580, 960, 0, 0.075, 0.14);
   }
 
   playReaction(id = 'laugh') {
     if (!this._ready()) return;
+    const now = this.ctx.currentTime;
     if (id === 'laugh') {
-      // Risita rebotona en marimba suave
-      [440, 523, 466, 587].forEach((f, i) => {
-        this._tone('triangle', f, f * 1.06, i * 0.075, 0.09, 0.15, { attack: 0.007, lp: 1150 });
+      [76, 81, 79, 84].forEach((m, i) => {
+        this._marimba(m, now + i * 0.065, 0.085, 0.19, this.sfxBus, 1.5);
+        this._pop('sine', midiHz(m) * 0.9, midiHz(m) * 1.15, i * 0.065, 0.06, 0.11);
       });
     } else if (id === 'angry') {
-      // Gruñido sordo y breve
-      this._tone('sawtooth', 165, 118, 0, 0.14, 0.17, { attack: 0.01, lp: 420 });
-      this._tone('sawtooth', 148, 102, 0.13, 0.17, 0.17, { attack: 0.01, lp: 380 });
+      this._pop('sawtooth', 220, 155, 0, 0.13, 0.16, { lp: 950 });
+      this._pop('sawtooth', 195, 130, 0.13, 0.17, 0.16, { lp: 850 });
     } else if (id === 'cry') {
-      // Suspiro descendente suave y simpatico
-      this._tone('sine', 466, 392, 0, 0.17, 0.14, { attack: 0.02, lp: 920 });
-      this._tone('sine', 392, 294, 0.16, 0.24, 0.14, { attack: 0.02, lp: 820 });
+      this._pop('sine', 620, 510, 0, 0.16, 0.15);
+      this._pop('sine', 510, 360, 0.15, 0.24, 0.15);
     } else if (id === 'clap') {
-      // 4 palmas calidas amortiguadas
-      [0, 0.095, 0.19, 0.29].forEach((at, i) => {
-        this._noise(at, 0.065, 0.17 - i * 0.015, 780 + i * 40, 'bandpass', 1.3, false);
-        this._woodKnock(360 + i * 18, at, 0.04, 0.08);
+      [0, 0.075, 0.155, 0.24, 0.33].forEach((off, i) => {
+        this._clap(now + off, 0.14 - i * 0.012, this.sfxBus);
       });
     } else {
       this.playClick();
@@ -1222,30 +1183,30 @@ class SoundEngine {
   // ==================== FINAL DE PARTIDA ====================
   playVictory() {
     if (!this._ready()) return;
-    this.duckMusic(1700, 0.34);
-    const notes = [392, 494, 587, 784];
-    notes.forEach((f, i) => {
-      this._tone('triangle', f, f, i * 0.095, 0.42, 0.18, { attack: 0.016, lp: 1200 });
+    const now = this.ctx.currentTime;
+    this.duckMusic(1500, 0.35);
+    [72, 76, 79, 84, 88].forEach((m, i) => {
+      this._marimba(m, now + i * 0.075, 0.34, 0.19, this.sfxBus, 1.4);
+      this._glock(m + 12, now + i * 0.075, 0.4, 0.11, this.sfxBus);
     });
-    // Acorde calido final
-    [392, 494, 587].forEach((f) => {
-      this._tone('sine', f, f, 0.34, 0.72, 0.12, { attack: 0.03, lp: 1050 });
-    });
+    [0.32, 0.38, 0.45, 0.52, 0.6].forEach((off) => this._clap(now + off, 0.1, this.sfxBus));
   }
 
   playDefeat() {
     if (!this._ready()) return;
-    this.duckMusic(1400, 0.38);
-    [349, 330, 294, 247].forEach((f, i) => {
-      this._tone('sine', f, f * 0.98, i * 0.13, 0.36, 0.15, { attack: 0.02, lp: 860 });
+    const now = this.ctx.currentTime;
+    this.duckMusic(1200, 0.4);
+    [71, 69, 67, 64].forEach((m, i) => {
+      this._marimba(m, now + i * 0.11, 0.3, 0.16, this.sfxBus, 1.1);
     });
   }
 
   playGameOver() {
     if (!this._ready()) return;
-    this.duckMusic(1400, 0.4);
-    [440, 392, 349].forEach((f, i) => {
-      this._tone('sine', f, f, i * 0.12, 0.38, 0.14, { attack: 0.02, lp: 920 });
+    const now = this.ctx.currentTime;
+    this.duckMusic(1200, 0.42);
+    [76, 72, 69].forEach((m, i) => {
+      this._marimba(m, now + i * 0.1, 0.32, 0.15, this.sfxBus, 1.2);
     });
   }
 }

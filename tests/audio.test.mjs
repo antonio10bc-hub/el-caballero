@@ -52,6 +52,9 @@ class FakeAudioContext {
       connect: () => {},
     };
   }
+  createConvolver() {
+    return { buffer: null, connect: () => {} };
+  }
   createOscillator() {
     this.created.osc += 1;
     return { type: 'sine', frequency: makeParam(440), connect: () => {}, start: () => {}, stop: () => {} };
@@ -77,14 +80,15 @@ globalThis.document = {
 
 const { sound } = await import('../js/audio.js');
 
-test('audio: todos los SFX suenan por el bus amortiguado y respetan sfxOn', () => {
+test('audio: todos los SFX suenan limpios por el bus Nintendo Pop y respetan sfxOn', () => {
   sound.setMasterMuted(false);
   sound.setSfx(true);
   sound.unlock();
   const ctx = sound.ctx;
   assert.ok(ctx, 'debe crear AudioContext');
   assert.equal(sound.sfxFilter.type, 'lowpass');
-  assert.ok(sound.sfxFilter.frequency.value <= 2400, 'el bus SFX debe estar amortiguado');
+  assert.ok(sound.sfxFilter.frequency.value >= 8000, 'el bus SFX debe mantener brillo limpio');
+  assert.ok(sound.reverb && sound.reverb.buffer, 'debe crear reverb corta y aireada');
 
   const before = ctx.created.osc;
   sound.playClick();
@@ -178,13 +182,14 @@ test('audio: pistas de musica separadas, persistencia y amortiguacion detras de 
     assert.ok(ctx.created.osc > before, `la pista ${track} debe programar notas`);
   }
 
-  // Amortiguacion al abrir modales ("detras de una puerta")
+  // Amortiguacion suave al abrir modales
   const normalCutoff = sound.musicFilter.frequency.value;
+  assert.ok(normalCutoff >= 8000, 'en reproduccion normal la musica debe sonar limpia y abierta');
   sound.setMusicMuffled(true);
-  assert.ok(sound.musicFilter.frequency.value < normalCutoff, 'al amortiguar debe bajar el filtro paso-bajo');
-  assert.ok(sound.musicFilter.frequency.value <= 350, 'el corte amortiguado debe sonar apagado');
+  assert.ok(sound.musicFilter.frequency.value < normalCutoff, 'al abrir modal debe suavizarse el filtro');
+  assert.ok(sound.musicFilter.frequency.value <= 1200, 'el corte de modal debe apartar la musica');
   sound.setMusicMuffled(false);
-  assert.ok(sound.musicFilter.frequency.value > 500, 'al cerrar modal el filtro vuelve a su corte normal');
+  assert.ok(sound.musicFilter.frequency.value >= 8000, 'al cerrar modal el filtro vuelve a su brillo normal');
 
   // Apagar solo musica no apaga SFX
   sound.setMusic(false);
