@@ -1158,6 +1158,10 @@ function hostPresenceTick() {
   }
 
   if (room.phase !== 'playing') return;
+  if (room.turnState === 'briefing') {
+    maybeFinishBriefing();
+    return;
+  }
   // Turno de alguien desconectado: tras un margen se salta
   const cur = currentTurnPlayer();
   const waitingOnTurnPlayer = ['waiting_draw', 'drawing', 'choosing_target', 'waiting_roll'].includes(room.turnState);
@@ -1492,6 +1496,11 @@ function handleHostMessage(msg) {
       break;
     }
 
+    case 'READY': {
+      if (msg.from) hostMarkReady(msg.from);
+      break;
+    }
+
     case 'SYNC': {
       // Un movil se ha quedado con una copia vieja de la sala: se le manda la actual solo a el
       if (msg.from) network.sendToClient(msg.from, { type: 'STATE', room: appState.room });
@@ -1526,6 +1535,13 @@ function handleClientMessage(msg) {
       // El latido lleva la version de la sala: si la mia es mas vieja, se perdio algun estado
       // (la red no garantiza la entrega) y sin el la mesa puede quedarse esperando para siempre
       if ((msg.rev || 0) > (appState.room?.rev || 0)) requestStateSync();
+      // Toque de "listo" perdido por el camino: se vuelve a mandar
+      const r = appState.room;
+      if (briefingTapped && r?.phase === 'playing' && r.turnState === 'briefing' && !r.readyIds?.includes(myClientId)) {
+        r.readyIds = [...(r.readyIds || []), myClientId];
+        network.sendToHost({ type: 'READY' });
+        renderBriefing();
+      }
       break;
     }
 
@@ -1700,7 +1716,7 @@ function normalizeBoardIndices() {
   }
 }
 
-function startNewRoundAsHost(resolveVotes = false) {
+function startNewRoundAsHost(resolveVotes = false, { briefing = false } = {}) {
   if (!appState.isHost) return;
   stopHostLoop();
   stopTurnTimers();
@@ -1741,7 +1757,9 @@ function startNewRoundAsHost(resolveVotes = false) {
   appState.room.knightGlobalIndex = -1;
   appState.room.stepSeq += 1;
   appState.room.turnIndex = 0;
-  appState.room.turnState = 'opening';
+  // Desde el lobby: primero la pantalla de "¿listos?" con las reglas; luego la ruleta de quien empieza
+  appState.room.turnState = briefing ? 'briefing' : 'opening';
+  appState.room.readyIds = [];
   appState.room.drawnTile = null;
   appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   appState.room.lastRoll = null;
@@ -1759,8 +1777,8 @@ function startNewRoundAsHost(resolveVotes = false) {
     showToast(wasTie ? `Empate sorteado: se juega con ${label}` : `Peana elegida: ${label}`);
   }
   switchView('board');
-  renderBoard();
-  runOpeningSequence();
+  renderCurrentView();
+  if (!briefing) runOpeningSequence();
 }
 
 // ==================== APERTURA: RULETA, PEANA, VUELTA Y "¡EMPEZAMOS!" ====================
@@ -1919,7 +1937,113 @@ function startGameFromLobby() {
   sound.playClick();
   tryLockLandscape();
   wakeLock.enable();
-  startNewRoundAsHost(true);
+  startNewRoundAsHost(true, { briefing: true });
+}
+
+// ==================== PANTALLA "¿LISTOS?" (antes de la primera ruleta) ====================
+// Amarillo a pantalla completa con tres vinetas de reglas y los jugadores abajo, apagados
+// hasta que cada uno toca la pantalla. Cuando estan todos (los conectados), empieza la ruleta.
+const BRIEFING_GO_DELAY_MS = 900;
+let briefingEl = null;
+let briefingGoTimer = null;
+let briefingTapped = false;
+
+function hostMarkReady(id) {
+  const room = appState.room;
+  if (room.phase !== 'playing' || room.turnState !== 'briefing') return;
+  if (!room.readyIds) room.readyIds = [];
+  if (!room.readyIds.includes(id)) room.readyIds.push(id);
+  broadcastState();
+  renderCurrentView();
+  maybeFinishBriefing();
+}
+
+// Todos los conectados listos: se deja ver el ultimo tic un momento y arranca la ruleta
+function maybeFinishBriefing() {
+  const room = appState.room;
+  if (!appState.isHost || room.phase !== 'playing' || room.turnState !== 'briefing' || briefingGoTimer) return;
+  const need = room.players.filter((p) => !p.spectator && p.connected !== false);
+  if (!need.length || !need.every((p) => room.readyIds?.includes(p.id))) return;
+  briefingGoTimer = setTimeout(() => {
+    briefingGoTimer = null;
+    if (!appState.isHost || room !== appState.room || room.phase !== 'playing' || room.turnState !== 'briefing') return;
+    room.turnState = 'opening';
+    broadcastState();
+    renderCurrentView();
+    runOpeningSequence();
+  }, BRIEFING_GO_DELAY_MS);
+}
+
+function onBriefingTap() {
+  const room = appState.room;
+  if (room.phase !== 'playing' || room.turnState !== 'briefing') return;
+  if (room.readyIds?.includes(myClientId)) return;
+  sound.unlock();
+  sound.playClick();
+  navigator.vibrate?.(12);
+  briefingTapped = true;
+  if (appState.isHost) {
+    hostMarkReady(myClientId);
+    return;
+  }
+  // Se marca ya en mi pantalla; el anfitrion lo confirma con el siguiente estado
+  if (!room.readyIds) room.readyIds = [];
+  room.readyIds.push(myClientId);
+  network.sendToHost({ type: 'READY' });
+  renderBriefing();
+}
+
+function briefingPanels() {
+  const bagArt = els.bagTap.querySelector('.bag-svg')?.outerHTML || '';
+  const panel = (n, art, text) =>
+    `<div class="briefing-panel"><span class="briefing-num">${n}</span><div class="briefing-art">${art}</div><p>${text}</p></div>`;
+  const arrow = '<span class="briefing-arrow" aria-hidden="true">›</span>';
+  return (
+    panel(1, `<span class="briefing-bag">${bagArt}</span>`, 'Saca fichas del saco') +
+    arrow +
+    panel(2, `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`, 'Repártelas como quieras') +
+    arrow +
+    panel(3, `<span class="howto-horse">${DIE_ANIMAL_SVG}</span>${miniTile()}<b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Si el caballero cae en una casilla tuya, te quita una vida')
+  );
+}
+
+function renderBriefing() {
+  const room = appState.room;
+  const on = appState.view === 'board' && room?.phase === 'playing' && room.turnState === 'briefing';
+  if (!on) {
+    if (briefingEl) briefingEl.hidden = true;
+    briefingTapped = false;
+    return;
+  }
+  if (!briefingEl || !briefingEl.isConnected) {
+    briefingEl = document.createElement('div');
+    briefingEl.className = 'briefing-screen';
+    briefingEl.innerHTML = `<div class="briefing-panels">${briefingPanels()}</div><div class="briefing-cta"></div><div class="briefing-players"></div>`;
+    briefingEl.addEventListener('click', onBriefingTap);
+    document.body.appendChild(briefingEl);
+  }
+  briefingEl.hidden = false;
+  const ready = room.readyIds || [];
+  const amReady = ready.includes(myClientId);
+  briefingEl.classList.toggle('briefing-me-ready', amReady);
+  briefingEl.querySelector('.briefing-cta').textContent = amReady ? '¡Listo! Esperando a los demás…' : 'Haz tap cuando estés listo';
+  const list = briefingEl.querySelector('.briefing-players');
+  const players = room.players.filter((p) => !p.spectator);
+  const html = players
+    .map((p) => {
+      const c = getPlayerColor(p);
+      const isReady = ready.includes(p.id);
+      const cls = `briefing-player${isReady ? ' briefing-player-ready' : ''}${p.id === myClientId ? ' briefing-player-me' : ''}`;
+      return `<div class="${cls}" data-pid="${p.id}"><span class="briefing-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${room.players.indexOf(p) + 1}<span class="briefing-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="briefing-name"></span></div>`;
+    })
+    .join('');
+  if (list.dataset.html !== html) {
+    list.dataset.html = html;
+    list.innerHTML = html;
+    list.querySelectorAll('.briefing-player').forEach((el, i) => {
+      el.querySelector('.briefing-name').textContent = players[i].name;
+    });
+  }
 }
 
 function returnToLobby() {
@@ -2818,6 +2942,7 @@ function applyKnightLandingVisuals(stepMsg = null) {
 function renderCurrentView() {
   if (appState.view === 'lobby') renderLobby();
   if (appState.view === 'board') renderBoard();
+  renderBriefing();
   scheduleSpeedSync();
   reportToSim();
 }
@@ -3694,7 +3819,7 @@ function renderTurnDock() {
     els.btnNewRound.hidden = !appState.isHost;
     return;
   }
-  if (state === 'opening') {
+  if (state === 'opening' || state === 'briefing') {
     say('¿Quién empieza?');
     return;
   }

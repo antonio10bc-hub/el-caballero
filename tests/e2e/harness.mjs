@@ -54,6 +54,16 @@ export async function createTable(browser, base, n, { speed = 3, v = 't' } = {})
   return { ctx, pages, errors, code, open };
 }
 
+// Empieza la partida: el anfitrion pulsa "Empezar" y cada movil toca la pantalla de "listos"
+export async function startGame(pages) {
+  await pages[0].$eval('#btn-start-game', (e) => e.click());
+  for (const p of pages) {
+    await p.waitForSelector('.briefing-screen:not([hidden])', { timeout: 10000 });
+    await p.click('.briefing-screen');
+  }
+  await pages[0].waitForFunction(() => window.__ec.appState.room.turnState !== 'briefing', null, { timeout: 10000 });
+}
+
 export const room = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__ec.appState.room)));
 
 // Juega por todos: saca ficha, elige destino, coloca y tira, hasta que se cumpla `until` o se acabe el tiempo

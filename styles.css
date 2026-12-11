@@ -3131,3 +3131,58 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 }
 /* Sin scroll horizontal nunca: margen interior para que la fila levantada (un poco mas grande) quepa sin desbordar */
 .player-list { overflow-x: hidden; padding-inline: 6px; margin-inline: -6px; }
+
+/* ==================== PANTALLA "¿LISTOS?" AL EMPEZAR ==================== */
+/* Amarillo liso a pantalla completa: 3 vinetas de reglas, "Haz tap cuando estes listo" y los
+   jugadores abajo, apagados hasta que cada uno toca (entonces se encienden con un tic verde). */
+.briefing-screen {
+  position: fixed; inset: 0; z-index: 1140; background: #ffd84a; color: #3d2b1f;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(10px, 4vh, 22px); padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow: hidden; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  animation: roulette-in 0.2s ease-out both;
+}
+.briefing-screen[hidden] { display: none; }
+.briefing-panels { display: flex; align-items: stretch; justify-content: center; gap: clamp(4px, 1.5vw, 12px); width: min(860px, 100%); }
+.briefing-panel {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: #fffaf0; border-radius: 4px; padding: clamp(14px, 4vh, 22px) 10px clamp(8px, 2.5vh, 14px);
+  box-shadow: 2px 4px 0 rgba(90, 60, 30, 0.22); text-align: center;
+}
+.briefing-panel:nth-child(1) { rotate: -1.2deg; } .briefing-panel:nth-child(3) { rotate: 0.8deg; } .briefing-panel:nth-child(5) { rotate: -0.6deg; }
+.briefing-num {
+  position: absolute; top: -11px; left: 50%; translate: -50% 0; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: #3d2b1f; color: #ffd84a; font: 700 0.85rem 'Fredoka', system-ui, sans-serif;
+}
+.briefing-art { height: clamp(48px, 20vh, 92px); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.briefing-bag svg, .briefing-bag img { height: clamp(48px, 20vh, 92px); width: auto; display: block; }
+.briefing-art .mini-tile { width: clamp(26px, 9vh, 36px); height: clamp(26px, 9vh, 36px); }
+.briefing-art .mini-tile svg, .briefing-art .mini-tile img { width: 70%; height: 70%; }
+.briefing-art .elim-badge { transform: scale(1.15); margin: 2px; }
+.briefing-art .howto-horse svg, .briefing-art .howto-horse img { width: clamp(34px, 13vh, 50px); height: clamp(34px, 13vh, 50px); }
+.briefing-art .mini-heart { width: 24px; height: 24px; }
+.briefing-art .howto-arrow { font-size: 1.5rem; }
+.briefing-panel p { margin: 0; font: 700 clamp(0.82rem, 4vh, 1.05rem)/1.15 'Fredoka', system-ui, sans-serif; }
+.briefing-arrow { align-self: center; font: 700 clamp(1.6rem, 9vh, 2.4rem)/1 'Fredoka', system-ui, sans-serif; color: #3d2b1f; opacity: 0.55; }
+.briefing-cta { font: 700 clamp(1.1rem, 7vh, 1.8rem)/1 'Fredoka', system-ui, sans-serif; animation: briefing-pulse 1.4s ease-in-out infinite; }
+.briefing-me-ready .briefing-cta { animation: none; opacity: 0.7; font-size: clamp(0.95rem, 5vh, 1.3rem); }
+@keyframes briefing-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.briefing-players { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(8px, 2.5vw, 20px); }
+.briefing-player { display: flex; flex-direction: column; align-items: center; gap: 3px; opacity: 0.35; transition: opacity 0.25s ease; }
+.briefing-player-ready { opacity: 1; }
+.briefing-badge {
+  position: relative; display: grid; place-items: center; width: clamp(34px, 12vh, 46px); height: clamp(34px, 12vh, 46px); border-radius: 50%;
+  background: var(--pc-bg); color: var(--pc-text); box-shadow: 0 0 0 3px var(--pc-border), 2px 3px 0 3px rgba(90, 60, 30, 0.3);
+  font: 700 clamp(1rem, 6vh, 1.3rem) 'Fredoka', system-ui, sans-serif;
+}
+.briefing-tick {
+  position: absolute; right: -8px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; background: #3fae4a;
+  box-shadow: 0 0 0 2.5px #fff; display: grid; place-items: center; transform: scale(0);
+}
+.briefing-tick svg { width: 15px; height: 15px; }
+.briefing-player-ready .briefing-badge { animation: briefing-ready-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.briefing-player-ready .briefing-tick { transform: scale(1); transition: transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.briefing-name { font: 700 0.78rem 'Fredoka', system-ui, sans-serif; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.briefing-player-me .briefing-name { text-decoration: underline 2px; text-underline-offset: 3px; }
+@keyframes briefing-ready-pop { 0% { transform: scale(0.8); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .briefing-screen, .briefing-cta, .briefing-player-ready .briefing-badge { animation: none !important; } }
