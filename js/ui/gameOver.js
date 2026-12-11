@@ -9,6 +9,40 @@ import { renderBoard } from './board.js';
 // Pantalla final: tapa tablero y UI, confeti continuo; solo el anfitrion reinicia
 let confettiTimer = null;
 let winnerConfettiColors = null;
+// Colores vivos de confeti; los del ganador se mezclan con ellos (no los sustituyen)
+const CONFETTI_COLORS = ['#ff4d6d', '#ffb703', '#3ecf6e', '#3a86ff', '#8338ec', '#ff7b00', '#ff5ec4', '#00c2d1', '#ffe14d'];
+const CONFETTI_MAX = 130;
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function confettiColor() {
+  const pool = winnerConfettiColors && Math.random() < 0.3 ? winnerConfettiColors : CONFETTI_COLORS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// Una pieza: tira, cuadrado, circulo o serpentina, con doble cara que gira en 3D al caer
+function makeConfettiPiece() {
+  const c = document.createElement('span');
+  const shape = Math.random();
+  const size = 7 + Math.random() * 7;
+  c.className = 'confetti';
+  c.style.setProperty('--c', confettiColor());
+  if (shape < 0.45) {
+    c.style.width = `${size * 0.55}px`;
+    c.style.height = `${size * 1.5}px`;
+  } else if (shape < 0.7) {
+    c.style.width = c.style.height = `${size}px`;
+  } else if (shape < 0.85) {
+    c.classList.add('confetti-dot');
+    c.style.width = c.style.height = `${size * 0.8}px`;
+  } else {
+    c.classList.add('confetti-curl');
+    c.style.width = `${size * 0.45}px`;
+    c.style.height = `${size * 2.4}px`;
+  }
+  return c;
+}
+
+// Lluvia continua: cae balanceandose y dando vueltas (sin salirse por los lados: la capa recorta)
 function spawnConfetti() {
   const layer = els.confettiLayer;
   if (appState.view !== 'board' || appState.room.turnState !== 'finished') {
@@ -18,24 +52,52 @@ function spawnConfetti() {
     els.gameOver.hidden = true;
     return;
   }
-  if (layer.childElementCount > 90) return;
-  const colors = winnerConfettiColors || ['#f6a6a0', '#a8c8f0', '#a9dbb0', '#f7dc8a', '#cdb4ec', '#f8c39a', '#f5b5d3', '#9fdcd3'];
-  for (let i = 0; i < 4; i++) {
-    const c = document.createElement('span');
-    c.className = 'confetti';
+  if (layer.childElementCount > CONFETTI_MAX) return;
+  const count = REDUCED_MOTION.matches ? 1 : 5;
+  for (let i = 0; i < count; i++) {
+    const c = makeConfettiPiece();
     c.style.left = `${Math.random() * 100}%`;
-    c.style.background = colors[Math.floor(Math.random() * colors.length)];
-    const w = 7 + Math.random() * 7;
-    c.style.width = `${w}px`;
-    c.style.height = `${w * (0.5 + Math.random())}px`;
-    const drift = (Math.random() - 0.5) * 160;
-    const anim = c.animate(
-      [
-        { transform: 'translate(0, -20px) rotate(0deg)' },
-        { transform: `translate(${drift}px, 110vh) rotate(${(Math.random() - 0.5) * 1080}deg)` },
-      ],
-      { duration: 2600 + Math.random() * 2200, easing: 'linear' }
-    );
+    const sway = 18 + Math.random() * 40;
+    const drift = (Math.random() - 0.5) * 120;
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
+    const flip = 540 + Math.random() * 900;
+    const frames = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      const x = drift * t + Math.sin(t * Math.PI * 3) * sway;
+      frames.push({ transform: `translate(${x}px, calc(${t * 112}vh - 20px)) rotate(${spin * t}deg) rotateX(${flip * t}deg)` });
+    }
+    const anim = c.animate(frames, { duration: 3400 + Math.random() * 2600, easing: 'linear' });
+    anim.onfinish = () => c.remove();
+    layer.appendChild(c);
+  }
+}
+
+// Salva inicial: dos cañones desde las esquinas de abajo que suben en arco y caen
+function burstConfetti() {
+  const layer = els.confettiLayer;
+  if (REDUCED_MOTION.matches) return;
+  const w = layer.clientWidth || window.innerWidth;
+  const h = layer.clientHeight || window.innerHeight;
+  for (let i = 0; i < 70; i++) {
+    const fromLeft = i % 2 === 0;
+    const c = makeConfettiPiece();
+    c.style.left = fromLeft ? '0px' : `${w}px`;
+    c.style.top = `${h}px`;
+    const dir = fromLeft ? 1 : -1;
+    const vx = dir * (w * (0.15 + Math.random() * 0.4));
+    const up = h * (0.55 + Math.random() * 0.45);
+    const spin = (Math.random() - 0.5) * 1440;
+    const flip = 720 + Math.random() * 1080;
+    const frames = [];
+    for (let k = 0; k <= 8; k++) {
+      const t = k / 8;
+      // Sube rapido y cae despacio (parabola con algo de frenado lateral)
+      const x = vx * (1 - (1 - t) * (1 - t));
+      const y = -up * 4 * t * (1 - t) + h * 0.35 * t * t;
+      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${spin * t}deg) rotateX(${flip * t}deg)`, opacity: t > 0.85 ? 1 - (t - 0.85) / 0.15 : 1 });
+    }
+    const anim = c.animate(frames, { duration: 1800 + Math.random() * 900, easing: 'cubic-bezier(.2,.6,.4,1)', delay: Math.random() * 220 });
     anim.onfinish = () => c.remove();
     layer.appendChild(c);
   }
@@ -119,7 +181,8 @@ export function renderGameOver() {
   renderGameSummary(els, room, { myClientId, tileKindIcon });
   // Confeti solo para quien gana
   if (iWon && !confettiTimer) {
-    confettiTimer = setInterval(spawnConfetti, 180);
+    burstConfetti();
+    confettiTimer = setInterval(spawnConfetti, 160);
   } else if (!iWon) {
     stopConfetti();
   }

@@ -16,18 +16,32 @@
 .confetti-layer {
   position: absolute;
   inset: 0;
+  z-index: 3; /* por encima de la tarjeta del resumen */
+  overflow: hidden;
   pointer-events: none;
 }
 
+/* Cada pieza: cara de color y reverso mas oscuro (se nota al girar en 3D) */
 .confetti {
   position: absolute;
   top: 0;
-  border-radius: 2px;
+  border-radius: 1.5px;
+  background: linear-gradient(135deg, var(--c) 0 55%, color-mix(in srgb, var(--c) 70%, #000) 55% 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  will-change: transform;
+}
+
+.confetti-dot { border-radius: 50%; }
+
+.confetti-curl {
+  border-radius: 999px;
+  background: repeating-linear-gradient(180deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 65%, #000) 4px 6px);
 }
 
 /* Tarjeta de papel (retro-panel) algo torcida, con celo azul */
 .game-over-card {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: stretch;
