@@ -20,6 +20,7 @@ import { REACTIONS, REACTION_IDS, reactionIconHtml } from './reactionIcons.js';
 import { STOMP_IMPACT_MS, STOMP_TOTAL_MS, BOARD_HOP_MS, boardPeanaMotion } from './peanaMotion.js';
 import { initUiIcons, DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, ARROW_UP_SVG, ARROW_DOWN_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
+import { escapeHtml } from './ui/html.js';
 import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
 import {
   TILE_KINDS,
@@ -34,6 +35,15 @@ import {
   buildTrack,
   springTargetIndex,
   generateRoomCode,
+  ROOM_CODE_LENGTH,
+  MAX_PLAYERS,
+  cleanRoomCodeInput,
+  isValidRoomCode,
+  isValidPlayerId,
+  cleanPlayerName,
+  sanitizeRoomState,
+  compareRoomVersion,
+  isPlausibleRoomVersion,
 } from './rules.js';
 
 // ==================== CONSTANTES ====================
@@ -153,6 +163,19 @@ function getOrCreateClientId() {
     sessionStorage.setItem(key, id);
   }
   return id;
+}
+
+// Clave de este movil para los mensajes al anfitrion (ver network.js)
+function getOrCreateClientSecret() {
+  const key = SIM_SLOT ? `ec_client_secret_sim${SIM_SLOT}` : 'ec_client_secret';
+  let secret = sessionStorage.getItem(key);
+  if (!secret) {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    secret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem(key, secret);
+  }
+  return secret;
 }
 
 function tryLockLandscape() {
@@ -322,6 +345,7 @@ function tileKindIcon(id) {
 // ==================== ESTADO DE LA APP ====================
 const network = new RoomNetwork();
 const myClientId = getOrCreateClientId();
+const myClientSecret = getOrCreateClientSecret();
 
 const appState = {
   view: 'home',
@@ -982,7 +1006,9 @@ function createRoom() {
 
   appState.isHost = true;
   lastSeen.clear();
+  hostSecrets.clear();
   appState.roomCode = generateRoomCode();
+  freshRoomAt = Date.now();
   appState.myName = resolvePlayerName();
   appState.joinedConfirmed = true;
   appState.clockOffsetMs = 0;
@@ -1023,9 +1049,9 @@ function joinRoom() {
   tryLockLandscape();
   setHomeError('');
 
-  const code = els.inputCode.value.trim().toUpperCase();
-  if (code.length !== 4) {
-    setHomeError('Introduce el código de 4 letras de la sala.');
+  const code = cleanRoomCodeInput(els.inputCode.value);
+  if (!isValidRoomCode(code)) {
+    setHomeError(`Introduce el código de ${ROOM_CODE_LENGTH} letras o números de la sala.`);
     return;
   }
 
@@ -1076,6 +1102,8 @@ function openLobbyView() {
 
 function leaveRoom(reasonToast = '') {
   clearSessionTimers();
+  resumingHost = false;
+  clearTimeout(hostResumeTimer);
   clearSavedSession();
   network.disconnect();
   wakeLock.disable();
@@ -1094,6 +1122,7 @@ function connectNetwork() {
   network.connect({
     roomCode: appState.roomCode,
     clientId: myClientId,
+    secret: myClientSecret,
     isHost: appState.isHost,
     onStatus: (status) => {
       appState.connected = status === 'connected';
@@ -1105,6 +1134,7 @@ function connectNetwork() {
         if (appState.isHost) {
           broadcastState();
         } else {
+          if (resumingHost) startHostResume();
           startJoinHandshake();
           startClockSync();
         }
@@ -1174,6 +1204,8 @@ const lastSeen = new Map();
 let lastHostMsgAt = 0;
 let hostDroppedAt = 0;
 let lastPresenceTickAt = 0;
+// Ultima vez que se oyo el latido de otro anfitrion (lo usa el anfitrion que vuelve tras recargar)
+let foreignHostHeardAt = 0;
 // Sitio en la lista de quien sale del lobby por estar fuera mucho rato: si vuelve, recupera su puesto
 const lobbySeatMemory = new Map();
 
@@ -1305,6 +1337,9 @@ function clientPresenceTick() {
 // salvo que el otro tenga una copia mas vieja de la sala (rev menor): gana siempre el estado mas reciente,
 // para que un movil que despierta con datos antiguos no pise lo que ha cambiado mientras tanto.
 function shouldYieldHostTo(msg) {
+  const theirs = msg.type === 'STATE' ? msg.room : { rev: msg.rev, hostEpoch: msg.epoch };
+  if (!isPlausibleRoomVersion(theirs, appState.room)) return false;
+  if (msg.type === 'STATE' && !sanitizeRoomState(msg.room)) return false;
   const theirRev = msg.type === 'STATE' ? msg.room?.rev || 0 : msg.rev || 0;
   const myRev = appState.room.rev || 0;
   if (theirRev !== myRev) return theirRev > myRev;
@@ -1341,6 +1376,8 @@ function becomeHost({ resumed = false } = {}) {
   appState.isHost = true;
   appState.joinedConfirmed = true;
   appState.clockOffsetMs = 0;
+  // La velocidad viaja en la sala: el anfitrion que vuelve de una copia guardada tambien la aplica
+  applyGameSpeed(room.gameSpeed || 1);
   network.setHostRole(true);
   const now = Date.now();
   room.players.forEach((p) => {
@@ -1369,6 +1406,11 @@ function becomeHost({ resumed = false } = {}) {
   saveSession();
   broadcastState();
   startPresenceLoop();
+  // El anfitrion que vuelve tras recargar entra por el lobby: con la partida en marcha, al tablero
+  if (room.phase === 'playing' && appState.view !== 'board') {
+    wakeLock.enable();
+    switchView('board');
+  }
   renderCurrentView();
   if (oldHostId && oldHostId !== myClientId) {
     noticeAll(`${appState.myName} es ahora el anfitrión`);
@@ -1418,57 +1460,194 @@ function resumeSavedSession() {
   const saved = readSavedSession();
   if (!saved) return false;
   const { ses, snap } = saved;
-  if (!ses || !ses.code || ses.v !== (URL_PARAMS.get('v') || '')) return false;
-  const snapshot = snap && snap.code === ses.code ? snap.room : null;
+  if (!ses || !isValidRoomCode(ses.code) || ses.v !== (URL_PARAMS.get('v') || '')) return false;
+  const snapshot = snap && snap.code === ses.code && sanitizeRoomState(snap.room) ? snap.room : null;
   const asHost = Boolean(ses.isHost && snapshot);
-  enterRoomAsClient(ses.code, ses.name || resolvePlayerName(), asHost ? snapshot : null, asHost);
-  if (asHost) becomeHost({ resumed: true });
-  else showToast(`Volviendo a la sala ${ses.code}…`);
+  if (asHost) {
+    // El anfitrion vuelve como oyente con su copia: si otro ha tomado el relevo, se queda de jugador
+    resumingHost = true;
+    foreignHostHeardAt = 0;
+    enterRoomAsClient(ses.code, ses.name || resolvePlayerName(), snapshot, false);
+    lastHostMsgAt = 0;
+    showToast('Volviendo a tu sala…');
+  } else {
+    enterRoomAsClient(ses.code, ses.name || resolvePlayerName(), null, false);
+    showToast(`Volviendo a la sala ${ses.code}…`);
+  }
   return true;
 }
 
+// Anfitrion que recarga: avisa a la mesa de que vuelve (los demas esperan en vez de tomar el relevo),
+// escucha unos segundos y, si nadie mas hace de anfitrion, recupera la sala desde su copia
+const HOST_RESUME_LISTEN_MS = 3000;
+let resumingHost = false;
+let hostResumeTimer = null;
+function startHostResume() {
+  network.broadcast({ type: 'HOST_RESUMING' });
+  clearTimeout(hostResumeTimer);
+  hostResumeTimer = realSetTimeout(() => {
+    hostResumeTimer = null;
+    if (!resumingHost || appState.view === 'home') return;
+    resumingHost = false;
+    if (appState.joinedConfirmed || foreignHostHeardAt) {
+      // Otro anfitrion contesto: sigo como jugador en su sala
+      saveSession();
+      return;
+    }
+    becomeHost({ resumed: true });
+  }, HOST_RESUME_LISTEN_MS);
+}
+
 // ==================== MENSAJES DE RED ====================
+// La red es publica: cualquiera que conozca el codigo puede publicar en la sala. Por eso:
+// - "from" tiene que ser un id valido y, para el anfitrion, ir con la clave de ese jugador
+//   (se aprende con su primer mensaje y no cambia: nadie puede actuar en nombre de otro);
+// - cada movil tiene un limite de mensajes por segundo;
+// - los moviles solo hacen caso al anfitrion actual, o a otro jugador de la sala con una copia
+//   mas reciente o un relevo legitimo (ver acceptIncomingState).
+const RATE_WINDOW_MS = 2000;
+const RATE_MAX_MSGS = 30;
+const rateBuckets = new Map();
+function overRateLimit(id) {
+  const now = Date.now();
+  let b = rateBuckets.get(id);
+  if (!b || now - b.t > RATE_WINDOW_MS) {
+    b = { t: now, n: 0 };
+    rateBuckets.set(id, b);
+  }
+  b.n += 1;
+  return b.n > RATE_MAX_MSGS;
+}
+
+// Mensajes que no llevan clave: los de otro anfitrion (se resuelven con la version de la sala)
+// y la ultima voluntad del broker (DROPPED), que solo marca desconectado
+const UNSIGNED_HOST_TYPES = new Set(['STATE', 'HOST_BEAT', 'DROPPED', 'HOST_RESUMING']);
+const hostSecrets = new Map();
+function isValidSecret(s) {
+  return typeof s === 'string' && s.length >= 16 && s.length <= 64;
+}
+function hostAcceptsSender(msg) {
+  if (UNSIGNED_HOST_TYPES.has(msg.type)) return true;
+  const known = hostSecrets.get(msg.from);
+  if (known) return msg.s === known;
+  if (!isValidSecret(msg.s)) return false;
+  // Tras un relevo el anfitrion nuevo no conoce las claves: las aprende de quien ya esta en la sala
+  if (appState.room.players.some((p) => p.id === msg.from)) {
+    hostSecrets.set(msg.from, msg.s);
+    return true;
+  }
+  // Aun no esta en la sala: puede entrar (JOIN, que guarda la clave) o pedir hora y estado
+  return msg.type === 'JOIN' || msg.type === 'PING' || msg.type === 'SYNC';
+}
+
+// Codigo ocupado: al crear la sala se escucha unos segundos; si contesta otro anfitrion, se cambia
+const FRESH_ROOM_PROBE_MS = 8000;
+let freshRoomAt = 0;
+function roomCodeLooksTaken() {
+  const room = appState.room;
+  return room.phase === 'lobby' && room.players.length === 1 && Date.now() - freshRoomAt < FRESH_ROOM_PROBE_MS;
+}
+function moveToNewRoomCode() {
+  appState.roomCode = generateRoomCode();
+  freshRoomAt = Date.now();
+  appState.room.rev = 0;
+  els.lobbyRoomCode.textContent = appState.roomCode;
+  connectNetwork();
+  saveSession();
+  renderCurrentView();
+}
+
+function isRoomMember(id) {
+  return Boolean(appState.room?.players?.some((p) => p.id === id));
+}
+
 function handleNetworkMessage(msg) {
-  if (!msg || !msg.type) return;
+  if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
+  // Lo que yo mismo publico tambien me llega: no hay nada que hacer con ello
+  if (msg.from === myClientId) return;
+  if (!isValidPlayerId(msg.from)) return;
 
   if (appState.isHost) {
-    if (msg.from && msg.from !== myClientId) {
-      if (msg.type === 'STATE' || msg.type === 'HOST_BEAT') {
-        // Hay otro anfitrion (p. ej. tras una migracion): uno de los dos cede
-        if (shouldYieldHostTo(msg)) {
-          stepDownAsHost();
-          handleClientMessage(msg);
-        } else {
-          broadcastState();
-        }
+    if (overRateLimit(msg.from)) return;
+    if (msg.type === 'STATE' || msg.type === 'HOST_BEAT') {
+      // Sala recien creada y ya hay otro anfitrion con el mismo codigo: me cambio de codigo
+      if (roomCodeLooksTaken()) {
+        moveToNewRoomCode();
         return;
       }
-      if (msg.type !== 'DROPPED' && msg.type !== 'LEAVE') markPlayerSeen(msg.from);
+      // Otro anfitrion (p. ej. tras una migracion): uno de los dos cede. Solo cuenta si es de la sala.
+      if (!isRoomMember(msg.from)) return;
+      if (shouldYieldHostTo(msg)) {
+        stepDownAsHost();
+        handleClientMessage(msg);
+      } else {
+        broadcastState();
+      }
+      return;
     }
+    if (msg.type === 'HOST_RESUMING') return;
+    if (!hostAcceptsSender(msg)) return;
+    if (!isRoomMember(msg.from) && !['JOIN', 'PING', 'SYNC'].includes(msg.type)) return;
+    if (msg.type !== 'DROPPED' && msg.type !== 'LEAVE' && isRoomMember(msg.from)) markPlayerSeen(msg.from);
     handleHostMessage(msg);
   } else {
-    // Cualquier mensaje del anfitrion (estado, pasos, latido...) demuestra que sigue vivo
     if (msg.type === 'DROPPED') {
       if (msg.from === currentHostId()) hostDroppedAt = Date.now();
       return;
     }
-    if (msg.type !== 'HOST_CLOSED') {
+    const hostId = currentHostId();
+    const fromHost = msg.from === hostId;
+    // Cualquier mensaje del anfitrion (estado, pasos, latido...) demuestra que sigue vivo
+    if (fromHost && msg.type !== 'HOST_CLOSED') {
       lastHostMsgAt = Date.now();
       hostDroppedAt = 0;
     }
+    if (msg.type === 'STATE' || msg.type === 'HOST_BEAT') {
+      if (!fromHost && hostId && !isRoomMember(msg.from)) return;
+      if (msg.type === 'HOST_BEAT' && !fromHost) foreignHostHeardAt = Date.now();
+    } else if (!fromHost) {
+      // Antes de tener sala (entrando) aun no se sabe quien es el anfitrion
+      const preJoin = !appState.joinedConfirmed && !hostId && (msg.type === 'PONG' || msg.type === 'ROOM_FULL');
+      if (!preJoin) return;
+    }
     handleClientMessage(msg);
   }
+}
+
+// El anfitrion de mi copia parece haberse ido (silencio, ultima voluntad o despedida)
+function hostLooksGone() {
+  return Boolean(hostDroppedAt) || Date.now() - lastHostMsgAt >= HOST_SILENCE_MS / 2;
+}
+
+// Un STATE recibido: se acepta si es de mi anfitrion y no es mas viejo que mi copia, si es de otro
+// jugador de la sala con una copia mas reciente, o si es un relevo (epoca mayor) y mi anfitrion
+// ya no da senales. Si no, es un mensaje atrasado, de otro anfitrion que va a ceder o falso.
+function acceptIncomingState(msg) {
+  const incoming = msg.room;
+  if (!sanitizeRoomState(incoming)) return false;
+  const mine = appState.room;
+  if (!appState.joinedConfirmed || !mine?.players?.length) return true;
+  if (!isPlausibleRoomVersion(incoming, mine)) return false;
+  const newer = (incoming.rev || 0) - (mine.rev || 0) || (incoming.hostEpoch || 0) - (mine.hostEpoch || 0);
+  if (msg.from === currentHostId()) return newer >= 0;
+  if (newer > 0) return true;
+  return (incoming.hostEpoch || 0) > (mine.hostEpoch || 0) && hostLooksGone();
 }
 
 function handleHostMessage(msg) {
   switch (msg.type) {
     case 'JOIN': {
       const existing = appState.room.players.find((p) => p.id === msg.from);
+      if (!existing && appState.room.players.length >= MAX_PLAYERS) {
+        network.sendToClient(msg.from, { type: 'ROOM_FULL' });
+        break;
+      }
+      if (!hostSecrets.has(msg.from)) hostSecrets.set(msg.from, msg.s);
       if (existing) {
-        existing.name = (msg.name || existing.name).slice(0, 16);
+        existing.name = cleanPlayerName(msg.name, existing.name);
       } else {
         const seatIdx = appState.room.players.length;
-        const rec = makePlayerRecord(msg.from, msg.name, false, seatIdx, pickFreePlayerColor(appState.room.players));
+        const rec = makePlayerRecord(msg.from, cleanPlayerName(msg.name), false, seatIdx, pickFreePlayerColor(appState.room.players));
         if (appState.room.phase === 'playing') {
           // Partida empezada: mira desde fuera y entra en la siguiente ronda
           rec.spectator = true;
@@ -1483,11 +1662,11 @@ function handleHostMessage(msg) {
           lobbySeatMemory.delete(rec.id);
           appState.room.players.splice(at, 0, rec);
           sound.playPlayerJoin();
-          showToast(`${msg.name || 'Un jugador'} ha vuelto`);
+          showToast(`${rec.name} ha vuelto`);
         } else {
           appState.room.players.push(rec);
           sound.playPlayerJoin();
-          showToast(`${msg.name || 'Un jugador'} se ha unido`);
+          showToast(`${rec.name} se ha unido`);
         }
       }
       lastSeen.set(msg.from, Date.now());
@@ -1511,19 +1690,9 @@ function handleHostMessage(msg) {
       break;
     }
 
-    case 'SET_ANIMAL': {
-      if (ANIMALS.some((a) => a.id === msg.animal)) {
-        appState.room.animal = msg.animal;
-        broadcastState();
-        renderCurrentView();
-        showToast(`Peana cambiada a ${getAnimalLabel(msg.animal)}`);
-      }
-      break;
-    }
-
     case 'RENAME': {
       const target = appState.room.players.find((pl) => pl.id === msg.from);
-      const clean = String(msg.name || '').trim().slice(0, 16);
+      const clean = cleanPlayerName(msg.name, '');
       if (target && clean) {
         target.name = clean;
         if (msg.from !== myClientId) sound.playConfirm();
@@ -1542,7 +1711,7 @@ function handleHostMessage(msg) {
     }
 
     case 'SET_SPEED': {
-      setGameSpeed(msg.speed);
+      if (isRoomMember(msg.from)) setGameSpeed(msg.speed);
       break;
     }
 
@@ -1606,12 +1775,12 @@ function handleHostMessage(msg) {
 
     case 'SYNC': {
       // Un movil se ha quedado con una copia vieja de la sala: se le manda la actual solo a el
-      if (msg.from) network.sendToClient(msg.from, { type: 'STATE', room: appState.room });
+      if (isRoomMember(msg.from)) network.sendToClient(msg.from, { type: 'STATE', room: appState.room });
       break;
     }
 
     case 'PING': {
-      if (msg.from) {
+      if (Number.isFinite(msg.t0)) {
         network.sendToClient(msg.from, {
           type: 'PONG',
           t0: msg.t0,
@@ -1649,7 +1818,7 @@ function handleClientMessage(msg) {
     }
 
     case 'STATE': {
-      if (!msg.room) return;
+      if (!acceptIncomingState(msg)) return;
       appState.room = msg.room;
       if (!appState.room.animal) appState.room.animal = 'horse';
       if (!appState.room.animalVotes) appState.room.animalVotes = {};
@@ -1710,7 +1879,8 @@ function handleClientMessage(msg) {
     }
 
     case 'BANNER': {
-      showBanner(msg.text);
+      // Solo carteles conocidos: el texto no viaja por la red
+      if (BANNER_TEXTS[msg.key]) showBanner(BANNER_TEXTS[msg.key]);
       break;
     }
 
@@ -1769,8 +1939,17 @@ function handleClientMessage(msg) {
     }
 
     case 'HOST_CLOSED': {
-      // El anfitrion se ha ido a proposito: otro jugador toma el relevo sin esperar
-      if (msg.from === currentHostId()) lastHostMsgAt = 0;
+      // El anfitrion se ha ido a proposito: el relevo empieza ya, pero escalonado por orden de mesa
+      // (si todos lo tomaran a la vez habria varios anfitriones peleando)
+      if (msg.from === currentHostId()) {
+        lastHostMsgAt = Date.now() - HOST_SILENCE_MS;
+        hostDroppedAt = 0;
+      }
+      break;
+    }
+
+    case 'ROOM_FULL': {
+      if (!appState.joinedConfirmed) leaveRoom(`La sala está llena (máximo ${MAX_PLAYERS})`);
       break;
     }
 
@@ -1788,11 +1967,14 @@ function handleClientMessage(msg) {
 function broadcastState() {
   if (!appState.isHost) return;
   // Version de la sala: sube con cada cambio del anfitrion
-  appState.room.rev = (appState.room.rev || 0) + 1;
-  network.broadcast({
+  // Solo si el mensaje sale: una version inflada sin enviar ganaria luego a un relevo con datos buenos
+  const prevRev = appState.room.rev || 0;
+  appState.room.rev = prevRev + 1;
+  const sent = network.broadcast({
     type: 'STATE',
     room: appState.room,
   });
+  if (!sent) appState.room.rev = prevRev;
   saveRoomSnapshot();
 }
 
@@ -1898,6 +2080,7 @@ const OPENING_FIRST_MS = 900;
 const ROULETTE_NAME_MS = 1900;
 const OPENING_START_PAUSE_MS = 1200;
 const BANNER_MS = 1700;
+const BANNER_TEXTS = { start: '¡Empezamos!' };
 
 function runOpeningSequence() {
   if (!appState.isHost) return;
@@ -1947,9 +2130,8 @@ function openingShowPeana(winner) {
   triggerHostStep(slot.globalIndex, { appear: true });
   turnMoveTimer = setTimeout(() => {
     if (appState.room.phase !== 'playing' || appState.room.turnState !== 'opening') return;
-    const banner = { type: 'BANNER', text: '¡Empezamos!' };
-    network.broadcast(banner);
-    showBanner(banner.text);
+    network.broadcast({ type: 'BANNER', key: 'start' });
+    showBanner(BANNER_TEXTS.start);
     turnMoveTimer = setTimeout(() => {
       if (appState.room.phase !== 'playing') return;
       beginTurn(winner);
@@ -2040,7 +2222,9 @@ function highlightRadar(playerId) {
 function showBanner(text) {
   const el = document.createElement('div');
   el.className = 'game-banner';
-  el.innerHTML = `<span>${text}</span>`;
+  const span = document.createElement('span');
+  span.textContent = text;
+  el.appendChild(span);
   document.body.appendChild(el);
   sound.playBanner();
   setTimeout(() => el.remove(), BANNER_MS);
@@ -2165,7 +2349,7 @@ function renderBriefing() {
       const c = getPlayerColor(p);
       const isReady = ready.includes(p.id);
       const cls = `briefing-player${isReady ? ' briefing-player-ready' : ''}${p.id === myClientId ? ' briefing-player-me' : ''}`;
-      return `<div class="${cls}" data-pid="${p.id}"><span class="briefing-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${room.players.indexOf(p) + 1}<span class="briefing-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="briefing-name"></span></div>`;
+      return `<div class="${cls}" data-pid="${escapeHtml(p.id)}"><span class="briefing-badge" style="--pc-bg:${c.bg};--pc-border:${c.border};--pc-text:${c.text}">${room.players.indexOf(p) + 1}<span class="briefing-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="briefing-name"></span></div>`;
     })
     .join('');
   if (list.dataset.html !== html) {
@@ -2920,7 +3104,7 @@ function showEliminationCard(msg) {
   el.innerHTML = `
     <div class="elim-row">
       ${dead.map((p) => `<span class="elim-dead">${badge(p)}<i class="elim-x">✕</i></span>`).join('')}
-      <span class="elim-name">${dead.map((p) => p.name).join(' y ')} fuera</span>
+      <span class="elim-name">${escapeHtml(dead.map((p) => p.name).join(' y '))} fuera</span>
     </div>
     <div class="elim-row elim-row-sub">
       <span class="elim-tiles"><i></i><i></i><i></i></span><span class="elim-arrow">→</span><span class="elim-trash">✕</span>
@@ -3166,7 +3350,7 @@ function debugFinishGame(winnerIndex) {
 function bindSimBridge(resumed = false) {
   if (!SIM_SLOT) return;
   // Gancho para pruebas automaticas del simulador
-  window.__ec = { appState, TILE_KINDS, buildTrack, sound };
+  window.__ec = { appState, TILE_KINDS, buildTrack, sound, leaveRoom };
   if (URL_PARAMS.get('mute') === '1') setSoundMuted(true);
   if (URL_PARAMS.has('music')) sound.setMusic(URL_PARAMS.get('music') !== '0');
   if (URL_PARAMS.has('sfx')) sound.setSfx(URL_PARAMS.get('sfx') !== '0');
@@ -3197,8 +3381,8 @@ function bindSimBridge(resumed = false) {
   realSetTimeout(() => {
     if (resumed) return reportToSim();
     if (URL_PARAMS.get('autocreate') === '1') createRoom();
-    const code = (URL_PARAMS.get('join') || '').trim().toUpperCase().slice(0, 4);
-    if (code.length === 4) {
+    const code = cleanRoomCodeInput(URL_PARAMS.get('join'));
+    if (isValidRoomCode(code)) {
       els.inputCode.value = code;
       joinRoom();
     }
@@ -4275,7 +4459,7 @@ function bindEvents() {
   els.btnJoin.addEventListener('click', joinRoom);
   let lastCodeVal = '';
   els.inputCode.addEventListener('input', () => {
-    const clean = els.inputCode.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    const clean = cleanRoomCodeInput(els.inputCode.value);
     els.inputCode.value = clean;
     if (clean !== lastCodeVal) {
       sound.unlock();
@@ -4524,17 +4708,16 @@ function bindEvents() {
     }).observe(els.lobbyPeanaGrid);
   }
 
-  window.addEventListener('beforeunload', () => {
-    network.disconnect();
-  });
+  // Al recargar o cerrar no hay despedida: la ultima voluntad del broker (DROPPED) avisa y el sitio
+  // se conserva. Despedirse aqui hacia que todos tomaran el relevo a la vez o perdieran su puesto.
 }
 
 // ==================== ARRANQUE ====================
 function init() {
   initUiIcons(() => renderCurrentView());
   const params = new URLSearchParams(window.location.search);
-  const sala = (params.get('sala') || '').trim().toUpperCase().slice(0, 4);
-  if (sala.length === 4) {
+  const sala = cleanRoomCodeInput(params.get('sala'));
+  if (isValidRoomCode(sala)) {
     els.inputCode.value = sala;
   }
 

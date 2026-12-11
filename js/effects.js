@@ -5,6 +5,7 @@ import { hasUiIcon, uiIconUrl } from './ui/icons.js';
 
 // Corazon que se parte por la mitad en el centro de la pantalla
 export function playHeartBreak(damage) {
+  damage = Math.max(0, Math.round(Number(damage) || 0));
   const heart = 'M12 21 C 5 15.5 2 12 2 8.2 C 2 5.2 4.3 3 7.1 3 C 9.1 3 10.8 4.1 12 5.9 C 13.2 4.1 14.9 3 16.9 3 C 19.7 3 22 5.2 22 8.2 C 22 12 19 15.5 12 21 Z';
   const crack = '12,5.9 10.4,9 13.2,12 10.8,15 12.6,18 12,21';
   const half = (side) => `<svg viewBox="0 0 24 24" class="hb-half hb-${side}"><clipPath id="hb-clip-${side}"><polygon points="${
@@ -99,6 +100,7 @@ export function bounce(el) {
 
 // ¡PUM! Destello, onda, texto y trozos voxel saliendo despedidos + temblor de pantalla
 export function playBombExplosion(card, damage) {
+  damage = Math.max(0, Math.round(Number(damage) || 0));
   const r = card ? card.getBoundingClientRect() : null;
   const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
   const y = r ? r.top + r.height / 2 : window.innerHeight / 2;

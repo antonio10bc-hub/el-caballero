@@ -4,7 +4,7 @@ Juego de mesa multipantalla en HTML/CSS/JS puro: varios móviles colocados en c�
 
 ## Cómo se juega
 
-1. Un jugador **crea la sala** y el resto entra con el código de 4 letras (o el QR).
+1. Un jugador **crea la sala** y el resto entra con el código de 5 letras o números (máximo 10 móviles por sala).
 2. En el lobby cada uno vota la peana y el anfitrión ordena la mesa: las flechas de la lista indican el orden real del círculo.
 3. En tu turno **sacas una ficha** de la bolsa, eliges **para quién** es (también puede ser para ti) y quien la recibe la **coloca a la izquierda o a la derecha** de sus fichas.
 4. **Tiras el dado** y el caballo avanza. Si cae en una de tus fichas:

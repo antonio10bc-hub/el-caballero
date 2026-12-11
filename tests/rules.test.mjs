@@ -121,8 +121,8 @@ test('tallyAnimalVotes: solo cuentan los jugadores que siguen en la sala', () =>
   assert.deepEqual(tallyAnimalVotes({ players: [] }, ['horse', 'frog']).leaders, ['horse']);
 });
 
-test('generateRoomCode: 4 letras sin I ni O', () => {
-  for (let i = 0; i < 50; i++) assert.match(generateRoomCode(), /^[A-HJ-NP-Z]{4}$/);
+test('generateRoomCode: 5 letras o numeros sin I, O, 0 ni 1', () => {
+  for (let i = 0; i < 200; i++) assert.match(generateRoomCode(), /^[A-HJ-NP-Z2-9]{5}$/);
 });
 
 test('drawRandomTileKind: solo sale un cambio de sentido por partida', () => {

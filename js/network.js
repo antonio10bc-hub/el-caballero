@@ -7,7 +7,8 @@ const BROKERS = [
   { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
 ];
 
-const TOPIC_PREFIX = 'el-caballero-game/v0/rooms';
+// v1: codigos de 5 caracteres y clave secreta en los mensajes al anfitrion (no se mezcla con v0)
+const TOPIC_PREFIX = 'el-caballero-game/v1/rooms';
 
 // ?net=local: red entre pestanas del mismo navegador (BroadcastChannel), sin brokers.
 // Sirve para el simulador y las pruebas sin conexion a internet.
@@ -47,6 +48,9 @@ export class RoomNetwork {
     this.onStatus = null;
     this.brokerIndex = 0;
     this._closing = false;
+    // Clave de este movil: va en los mensajes al anfitrion, que la recuerda y descarta
+    // los que lleguen con el mismo "from" y otra clave (suplantar a otro jugador)
+    this.secret = null;
   }
 
   _topics(roomCode, clientId) {
@@ -59,8 +63,9 @@ export class RoomNetwork {
     };
   }
 
-  connect({ roomCode, clientId, isHost, onMessage, onStatus }) {
-    this.disconnect();
+  connect({ roomCode, clientId, isHost, onMessage, onStatus, secret }) {
+    this.disconnect({ silent: true });
+    this.secret = secret || null;
 
     if (LOCAL_MODE) {
       this._connectLocal({ roomCode, clientId, isHost, onMessage, onStatus });
@@ -258,7 +263,7 @@ export class RoomNetwork {
   sendToHost(payload) {
     if (!this.roomCode) return false;
     const topics = this._topics(this.roomCode, this.clientId);
-    return this._publish(topics.host, payload);
+    return this._publish(topics.host, this.secret ? { ...payload, s: this.secret } : payload);
   }
 
   broadcast(payload) {
@@ -273,16 +278,18 @@ export class RoomNetwork {
     return this._publish(topics.directFor(targetId), payload);
   }
 
-  disconnect() {
+  // silent: sin despedida (recargar, cambiar de sala). La despedida (LEAVE / HOST_CLOSED) es solo
+  // para salir a proposito; al recargar avisa la ultima voluntad (DROPPED) y se mantiene el sitio.
+  disconnect({ silent = false } = {}) {
     this._closing = true;
     if (this.client) {
       try {
-        if (this.client.connected && this.roomCode) {
+        if (!silent && this.client.connected && this.roomCode) {
           const topics = this._topics(this.roomCode, this.clientId);
           const byeTopic = this.isHost ? topics.broadcast : topics.host;
           const byeMsg = this.isHost
             ? { type: 'HOST_CLOSED', from: this.clientId }
-            : { type: 'LEAVE', from: this.clientId };
+            : { type: 'LEAVE', from: this.clientId, ...(this.secret ? { s: this.secret } : {}) };
           this.client.publish(byeTopic, JSON.stringify(byeMsg));
         }
         this.client.end(true);

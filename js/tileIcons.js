@@ -10,7 +10,8 @@ export const TILE_ICON_DIR = 'assets/tiles';
 
 // Ruta del icono de un tipo de ficha (id de TILE_KINDS: normal, bomb, reverse, shield, heal, ice, spring)
 export function tileIconUrl(kind) {
-  const id = kind || 'normal';
+  // Solo ids sencillos: el tipo puede llegar de otro movil y acaba dentro de un innerHTML
+  const id = /^[a-z]{1,12}$/.test(kind || '') ? kind : 'normal';
   const ext = id === 'normal' ? 'svg' : 'png';
   return `${TILE_ICON_DIR}/${id}.${ext}`;
 }

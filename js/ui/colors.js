@@ -9,6 +9,9 @@ export const PLAYER_COLORS = [
   { id: 'orange', label: 'Naranja', light: '#feebdc', bg: '#f8ae76', border: '#d97f42', text: '#56280a' },
   { id: 'pink', label: 'Rosa', light: '#fdebf4', bg: '#f2a5cc', border: '#d0729f', text: '#5a1a3c' },
   { id: 'teal', label: 'Turquesa', light: '#e2f5f3', bg: '#86d3cd', border: '#4ea69f', text: '#11423f' },
+  // Hasta 10 jugadores por sala (MAX_PLAYERS): un color para cada uno
+  { id: 'lime', label: 'Lima', light: '#f1f8dc', bg: '#c6e27a', border: '#93b23f', text: '#3a4a0c' },
+  { id: 'brown', label: 'Marrón', light: '#f3e9e0', bg: '#c9a27e', border: '#9a7350', text: '#3f2814' },
 ];
 
 export function pickFreePlayerColor(players) {

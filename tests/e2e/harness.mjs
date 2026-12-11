@@ -31,7 +31,7 @@ export function startServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));
 }
 
-const NAMES = ['Ana', 'Bea', 'Carlos', 'Dani', 'Eva', 'Fer'];
+const NAMES = ['Ana', 'Bea', 'Carlos', 'Dani', 'Eva', 'Fer', 'Gala', 'Hugo', 'Ines', 'Juan', 'Kike'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Crea una mesa: el movil 1 crea la sala y el resto se une. Devuelve las paginas y los errores JS.

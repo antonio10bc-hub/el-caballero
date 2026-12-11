@@ -1,7 +1,11 @@
 // Reglas puras de El Caballero: sin DOM ni red, solo datos de la sala.
 // Las usa js/app.js y se prueban con `node --test` (tests/rules.test.mjs).
 
-export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+// Codigo de sala: 5 letras o numeros, sin los que se confunden (I, O, 0, 1)
+export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 5;
+// Tope de moviles en una sala (jugadores y espectadores)
+export const MAX_PLAYERS = 10;
 export const INITIAL_LIVES = 3;
 export const MIN_TILES = 1;
 export const MAX_TILES = 12;
@@ -260,10 +264,67 @@ export function getNextAliveTurnIndex(players, fromIndex) {
 // ==================== SALA ====================
 export function generateRoomCode(rand = Math.random) {
   let code = '';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
     code += ROOM_ALPHABET[Math.floor(rand() * ROOM_ALPHABET.length)];
   }
   return code;
+}
+
+// Lo que escribe el jugador: mayusculas y solo caracteres del alfabeto de codigos
+export function cleanRoomCodeInput(raw) {
+  return String(raw || '')
+    .toUpperCase()
+    .split('')
+    .filter((ch) => ROOM_ALPHABET.includes(ch))
+    .join('')
+    .slice(0, ROOM_CODE_LENGTH);
+}
+
+export function isValidRoomCode(code) {
+  return typeof code === 'string' && code.length === ROOM_CODE_LENGTH && cleanRoomCodeInput(code) === code;
+}
+
+// ==================== MENSAJES DE OTROS MOVILES ====================
+// La red es publica: cualquiera puede publicar en el canal de una sala. Lo que llega se valida.
+const PLAYER_ID_RE = /^p_[a-z0-9]{1,12}$/;
+export function isValidPlayerId(id) {
+  return typeof id === 'string' && PLAYER_ID_RE.test(id);
+}
+
+export function cleanPlayerName(name, fallback = 'Jugador') {
+  const clean = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16) : '';
+  return clean || fallback;
+}
+
+// Una sala recibida (STATE): estructura minima y textos saneados. Devuelve false si no es valida.
+export function sanitizeRoomState(room) {
+  if (!room || typeof room !== 'object' || !Array.isArray(room.players)) return false;
+  if (room.players.length > MAX_PLAYERS) return false;
+  const ids = new Set();
+  for (const p of room.players) {
+    if (!p || typeof p !== 'object' || !isValidPlayerId(p.id) || ids.has(p.id)) return false;
+    ids.add(p.id);
+    p.name = cleanPlayerName(p.name);
+    if (!Number.isFinite(p.lives)) p.lives = 0;
+  }
+  if (!Number.isFinite(room.rev)) room.rev = 0;
+  if (!Number.isFinite(room.hostEpoch)) room.hostEpoch = 0;
+  return true;
+}
+
+// (epoca de relevo, version) de una sala: compara cual es mas reciente (>0 si a es mas nueva)
+export function compareRoomVersion(a, b) {
+  const ea = a?.hostEpoch || 0;
+  const eb = b?.hostEpoch || 0;
+  if (ea !== eb) return ea - eb;
+  return (a?.rev || 0) - (b?.rev || 0);
+}
+
+// Saltos de version imposibles en una partida real: un mensaje falso no puede apoderarse de la mesa
+export const MAX_REV_JUMP = 100000;
+export const MAX_EPOCH_JUMP = 50;
+export function isPlausibleRoomVersion(theirs, mine) {
+  return (theirs?.rev || 0) - (mine?.rev || 0) <= MAX_REV_JUMP && (theirs?.hostEpoch || 0) - (mine?.hostEpoch || 0) <= MAX_EPOCH_JUMP;
 }
 
 // Recuento de votos de la peana (solo cuentan los jugadores que siguen en la sala)

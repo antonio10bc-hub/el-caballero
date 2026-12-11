@@ -3,6 +3,7 @@ import { TILE_KINDS } from './rules.js';
 import { tileIconHtml } from './tileIcons.js';
 import { SHIELD_SVG, HEART_MINI, TROPHY_SVG } from './ui/icons.js';
 import { getPlayerColor } from './ui/colors.js';
+import { escapeHtml } from './ui/html.js';
 
 // Clasificación: el ganador en un marco destacado con su peana; el resto en filas grandes
 export function renderGameSummary(els, room, ctx) {
@@ -27,7 +28,7 @@ export function renderGameSummary(els, room, ctx) {
   els.goSummary.innerHTML = rest
     .map((p, i) => `<div class="go-row${p.id === myClientId ? ' go-me' : ''}">
         <span class="go-pos">${i + (winner ? 2 : 1)}</span>${badge(p)}
-        <span class="go-name">${p.name}${p.id === myClientId ? ' <small>(tú)</small>' : ''}</span>
+        <span class="go-name">${escapeHtml(p.name)}${p.id === myClientId ? ' <small>(tú)</small>' : ''}</span>
         <span class="go-stats">${statCells(statsOf(p))}</span></div>`)
     .join('');
   els.goSummary.hidden = rest.length === 0;
@@ -41,7 +42,7 @@ function renderWinner(els, room, winner, { iWon, badge, statCells }) {
     els.goPodium.dataset.key = '';
     return;
   }
-  const key = `${winner.id}|${iWon}`;
+  const key = `${winner.id}|${winner.name}|${iWon}`;
   if (els.goPodium.dataset.key === key) return;
   els.goPodium.dataset.key = key;
   els.goPodium.innerHTML = `<div class="go-winner${iWon ? ' peana-slot-leading go-winner-me' : ''}">
@@ -52,7 +53,7 @@ function renderWinner(els, room, winner, { iWon, badge, statCells }) {
         <span class="peana-vfx-sparks"><span class="vfx-dot vd1"></span><span class="vfx-dot vd2"></span><span class="vfx-dot vd3"></span><span class="vfx-dot vd4"></span></span>
       </div>
       <div class="go-winner-info">
-        <div class="go-winner-name">${badge(winner)}<b>${winner.name}</b>${iWon ? '<small>(tú)</small>' : ''}</div>
+        <div class="go-winner-name">${badge(winner)}<b>${escapeHtml(winner.name)}</b>${iWon ? '<small>(tú)</small>' : ''}</div>
         <div class="go-stats">${statCells}</div>
       </div>
     </div>`;
@@ -76,11 +77,11 @@ function renderHighlights(els, room, { tileKindIcon }) {
   const secs = room.startedAt ? Math.round(((room.endedAt || Date.now()) - room.startedAt) / 1000) : 0;
   const items = [`<span class="go-hl"><b>${turns}</b> ${turns === 1 ? "turno" : "turnos"} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</span>`];
   const dmg = best('dmg');
-  if (dmg) items.push(`<span class="go-hl">${HEART_MINI()} Más daño: <b>${dmg.who.name}</b> (${dmg.val})</span>`);
+  if (dmg) items.push(`<span class="go-hl">${HEART_MINI()} Más daño: <b>${escapeHtml(dmg.who.name)}</b> (${dmg.val})</span>`);
   const bombs = best('bombs');
-  if (bombs) items.push(`<span class="go-hl">${tileKindIcon('bomb')} Más bombas: <b>${bombs.who.name}</b> (${bombs.val})</span>`);
+  if (bombs) items.push(`<span class="go-hl">${tileKindIcon('bomb')} Más bombas: <b>${escapeHtml(bombs.who.name)}</b> (${bombs.val})</span>`);
   const sent = best('sent');
-  if (sent && !bombs) items.push(`<span class="go-hl">${tileIconHtml('normal')} Más fichas lanzadas: <b>${sent.who.name}</b> (${sent.val})</span>`);
+  if (sent && !bombs) items.push(`<span class="go-hl">${tileIconHtml('normal')} Más fichas lanzadas: <b>${escapeHtml(sent.who.name)}</b> (${sent.val})</span>`);
   els.goHighlights.innerHTML = items.join('');
   els.goHighlights.hidden = false;
 }
