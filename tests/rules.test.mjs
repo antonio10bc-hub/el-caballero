@@ -134,3 +134,30 @@ test('drawRandomTileKind: solo sale un cambio de sentido por partida', () => {
   for (let i = 0; i < 200; i++) if (drawRandomTileKind(r, () => i / 200) === 'reverse') seen = true;
   assert.ok(seen);
 });
+
+import { cleanRoomCodeInput, isValidRoomCode, isValidPlayerId, cleanPlayerName, sanitizeRoomState, isPlausibleRoomVersion, MAX_PLAYERS } from '../js/rules.js';
+
+test('codigo de sala: se limpia lo que escribe el jugador y se valida', () => {
+  assert.equal(cleanRoomCodeInput(' ab3-cd9x '), 'AB3CD');
+  assert.equal(cleanRoomCodeInput('io01'), '');
+  assert.equal(isValidRoomCode('AB3CD'), true);
+  assert.equal(isValidRoomCode('ABCD'), false);
+  assert.equal(isValidRoomCode('AB0CD'), false);
+});
+
+test('mensajes de la red: ids, nombres y salas recibidas se validan', () => {
+  assert.equal(isValidPlayerId('p_abc123'), true);
+  assert.equal(isValidPlayerId('<b>x</b>'), false);
+  assert.equal(isValidPlayerId(undefined), false);
+  assert.equal(cleanPlayerName('  Ana\u0000  '), 'Ana');
+  assert.equal(cleanPlayerName({ evil: 1 }), 'Jugador');
+  assert.equal(cleanPlayerName('x'.repeat(40)).length, 16);
+  const ok = { players: [{ id: 'p_a', name: 'Ana', lives: 3 }], rev: 3 };
+  assert.equal(sanitizeRoomState(ok), true);
+  assert.equal(sanitizeRoomState({ players: [{ id: 'p_a' }, { id: 'p_a' }] }), false);
+  assert.equal(sanitizeRoomState({ players: [{ id: 'mal' }] }), false);
+  assert.equal(sanitizeRoomState({ players: Array.from({ length: MAX_PLAYERS + 1 }, (_, i) => ({ id: `p_${i}` })) }), false);
+  assert.equal(sanitizeRoomState(null), false);
+  assert.equal(isPlausibleRoomVersion({ rev: 1e9 }, { rev: 10 }), false);
+  assert.equal(isPlausibleRoomVersion({ rev: 30, hostEpoch: 2 }, { rev: 10, hostEpoch: 1 }), true);
+});

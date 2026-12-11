@@ -14,12 +14,12 @@ Juego de mesa multipantalla en HTML/CSS/JS puro: varios móviles colocados en c�
 | Casilla | Pierdes 1 vida |
 | Bomba | Pierdes 2 vidas |
 | Cambio de sentido | El caballo da la vuelta (también si solo pasa por encima); si cae justo ahí, pierdes 1 vida |
-| Escudo | Para un golpe: no pierdes vida y el escudo se rompe |
-| Curación | Ganas 1 vida en vez de perderla (sin pasar del máximo) |
+| Escudo | Si el caballo cae justo en él no pierdes vida; después se rompe y queda una casilla normal |
+| Curación | Ganas 1 vida en vez de perderla (sin pasar del máximo); después se gasta y queda una casilla normal |
 | Hielo | El caballo resbala y avanza una casilla más |
 | Muelle | Si cae justo ahí, salta a la primera casilla del jugador siguiente |
 
-Las especiales se quedan en la mesa y cada tipo tiene un máximo. Quien se queda sin vidas sale con sus fichas y gana el último que quede.
+Las especiales se quedan en la mesa (salvo escudo y curación, que se gastan) y cada tipo tiene un máximo. La ayuda de la bolsa muestra la probabilidad real de cada ficha en ese momento. Quien se queda sin vidas sale con sus fichas y gana el último que quede.
 
 ### Opciones de sala (las elige el anfitrión en el lobby)
 

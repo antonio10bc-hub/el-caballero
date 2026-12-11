@@ -139,3 +139,92 @@ export function playBombExplosion(card, damage) {
   setTimeout(() => sound.playBombDebris(), 140);
   setTimeout(() => fx.remove(), 1700);
 }
+
+// Escudo que para el golpe: cupula azul sobre la casilla que aguanta el pison, onda y el escudo
+// partiendose en dos. En el movil del dueno, ademas, un brillo azul suave en los bordes.
+// Todo va en una capa fija del tamano de la pantalla con overflow oculto: nunca desborda.
+export function playShieldBlock(card, { mine = false } = {}) {
+  if (!card || typeof card.getBoundingClientRect !== 'function') return;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const r = card.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.className = 'shield-block-fx';
+  layer.setAttribute('aria-hidden', 'true');
+  Object.assign(layer.style, { position: 'fixed', inset: '0', overflow: 'hidden', pointerEvents: 'none', zIndex: '1500' });
+  const size = Math.min(Math.max(r.width, r.height) * 1.25, Math.min(window.innerWidth, window.innerHeight) * 0.9);
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const place = (el, w, h = w) =>
+    Object.assign(el.style, { position: 'absolute', left: `${cx - w / 2}px`, top: `${cy - h / 2}px`, width: `${w}px`, height: `${h}px` });
+
+  const dome = document.createElement('div');
+  place(dome, size);
+  Object.assign(dome.style, {
+    borderRadius: '50%',
+    background: 'radial-gradient(circle at 38% 32%, rgba(255,255,255,.85) 0 8%, rgba(150,205,255,.55) 22%, rgba(60,140,235,.38) 55%, rgba(40,110,220,.15) 70%, transparent 72%)',
+    boxShadow: '0 0 0 3px rgba(90,170,255,.9) inset',
+  });
+  const ring = document.createElement('div');
+  place(ring, size);
+  Object.assign(ring.style, { borderRadius: '50%', border: '4px solid #5fb0ff' });
+  const icon = (side) => {
+    const el = document.createElement('div');
+    place(el, size * 0.46);
+    const clip = side === 'l' ? 'polygon(0 0, 52% 0, 44% 35%, 56% 60%, 46% 100%, 0 100%)' : 'polygon(52% 0, 100% 0, 100% 100%, 46% 100%, 56% 60%, 44% 35%)';
+    el.style.clipPath = clip;
+    el.innerHTML =
+      '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 2.5 4 5.6v6.1c0 4.7 3.3 8.6 8 9.8 4.7-1.2 8-5.1 8-9.8V5.6z" fill="#4f9cf0" stroke="#1d4f8f" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 5.2 6.6 7.3v4.4c0 3.3 2.2 6 5.4 7z" fill="#8cc6ff"/></svg>';
+    return el;
+  };
+  const left = icon('l');
+  const right = icon('r');
+  layer.append(dome, ring, left, right);
+  if (mine) {
+    const glow = document.createElement('div');
+    Object.assign(glow.style, {
+      position: 'absolute',
+      inset: '0',
+      background: 'radial-gradient(ellipse at center, transparent 55%, rgba(70,150,240,.45) 85%, rgba(50,130,235,.7) 100%)',
+    });
+    layer.prepend(glow);
+    glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 1100, easing: 'ease-out', fill: 'forwards' });
+  }
+  document.body.appendChild(layer);
+
+  const total = reduced ? 700 : 1300;
+  if (reduced) {
+    layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: total, easing: 'ease-out', fill: 'forwards' });
+  } else {
+    dome.animate(
+      [
+        { transform: 'scale(.35)', opacity: 0 },
+        { transform: 'scale(1.08)', opacity: 1, offset: 0.22 },
+        { transform: 'scale(.96)', opacity: 1, offset: 0.34 },
+        { transform: 'scale(1)', opacity: 0.95, offset: 0.55 },
+        { transform: 'scale(1.12)', opacity: 0 },
+      ],
+      { duration: total, easing: 'ease-out', fill: 'forwards' }
+    );
+    ring.animate(
+      [
+        { transform: 'scale(.6)', opacity: 0 },
+        { transform: 'scale(.9)', opacity: 1, offset: 0.25 },
+        { transform: 'scale(1.35)', opacity: 0 },
+      ],
+      { duration: total * 0.8, delay: 120, easing: 'ease-out', fill: 'forwards' }
+    );
+    const crack = (el, dx, rot) =>
+      el.animate(
+        [
+          { transform: 'translate(0,0) scale(.4) rotate(0)', opacity: 0 },
+          { transform: 'translate(0,0) scale(1.1) rotate(0)', opacity: 1, offset: 0.2 },
+          { transform: 'translate(0,0) scale(1) rotate(0)', opacity: 1, offset: 0.5 },
+          { transform: `translate(${dx}px, ${size * 0.22}px) scale(.95) rotate(${rot}deg)`, opacity: 0 },
+        ],
+        { duration: total, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }
+      );
+    crack(left, -size * 0.16, -24);
+    crack(right, size * 0.16, 24);
+  }
+  setTimeout(() => layer.remove(), total + 250);
+}

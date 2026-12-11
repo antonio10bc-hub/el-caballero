@@ -21,7 +21,7 @@ import { STOMP_IMPACT_MS, STOMP_TOTAL_MS, BOARD_HOP_MS, boardPeanaMotion } from 
 import { initUiIcons, DIE_PIP_MAP, SHIELD_SVG, CROWN_SVG, EDIT_PENCIL_SVG, ARROW_UP_SVG, ARROW_DOWN_SVG, DIE_ANIMAL_SVG, DIE_TILE_SVG, HEART_MINI, pipsHtml, miniDie, miniTile } from './ui/icons.js';
 import { PLAYER_COLORS, pickFreePlayerColor, ensurePlayerColors, applyPlayerColor, getPlayerColor, miniBadge } from './ui/colors.js';
 import { escapeHtml } from './ui/html.js';
-import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion } from './effects.js';
+import { playHeartBreak, flashScreenEdges, pulseEdges, playKnightBurst, flyTiles, bounce, playBombExplosion, playShieldBlock } from './effects.js';
 import {
   TILE_KINDS,
   ROOM_OPTIONS,
@@ -44,6 +44,14 @@ import {
   sanitizeRoomState,
   compareRoomVersion,
   isPlausibleRoomVersion,
+  MAX_LANDING_CHAIN,
+  nextKnightIndex,
+  hopFlipsDirection,
+  landingOutcome,
+  consumeTile,
+  applyLivesChange,
+  gameResult,
+  removeEliminated,
 } from './rules.js';
 
 // ==================== CONSTANTES ====================
@@ -330,7 +338,6 @@ function syncMusicState() {
 }
 
 // Fichas extra en cadena (hielo / muelle) como mucho por tirada
-const MAX_LANDING_CHAIN = 6;
 const CHAIN_PAUSE_MS = 900;
 
 function tileKind(id) {
@@ -362,9 +369,7 @@ const appState = {
     animal: 'horse',
     animalVotes: {},
     players: [],
-    running: false,
     direction: 1,
-    speedMs: 680,
     gameSpeed: 1,
     knightGlobalIndex: 0,
     stepSeq: 0,
@@ -395,8 +400,23 @@ function startPeanaStomp() {
 let rafId = null;
 let isEditingMyName = false;
 
-let hostLoopTimer = null;
-let turnMoveTimer = null;
+// Temporizadores del turno (solo anfitrion): van todos en un grupo con una "epoca". Parar el turno
+// los cancela todos y, por si alguno ya estaba en marcha, el de una epoca anterior no hace nada.
+// Asi no quedan cadenas sueltas (salto, pison, ruleta...) tras un relevo, volver al lobby o ganar.
+const turnTimers = new Set();
+let turnEpoch = 0;
+function turnTimeout(fn, delay, { real = false } = {}) {
+  const epoch = turnEpoch;
+  const run = () => {
+    turnTimers.delete(id);
+    if (epoch !== turnEpoch || !appState.isHost) return;
+    fn();
+  };
+  // real: tiempo de red (margen de los pasos), no se acelera con la velocidad de juego
+  const id = real ? realSetTimeout(run, delay) : setTimeout(run, delay);
+  turnTimers.add(id);
+  return id;
+}
 let rollAnimTimer = null;
 let joinRetryTimer = null;
 let joinTimeoutTimer = null;
@@ -908,18 +928,11 @@ function clearPendingSteps() {
   pendingStepTimers.clear();
 }
 
-function stopHostLoop() {
-  if (hostLoopTimer) {
-    clearTimeout(hostLoopTimer);
-    hostLoopTimer = null;
-  }
-}
 
 function stopTurnTimers() {
-  if (turnMoveTimer) {
-    clearTimeout(turnMoveTimer);
-    turnMoveTimer = null;
-  }
+  turnEpoch += 1;
+  turnTimers.forEach((id) => clearTimeout(id));
+  turnTimers.clear();
   if (rollAnimTimer) {
     clearTimeout(rollAnimTimer);
     rollAnimTimer = null;
@@ -928,7 +941,6 @@ function stopTurnTimers() {
 }
 
 function clearSessionTimers() {
-  stopHostLoop();
   stopTurnTimers();
   clearPendingSteps();
   clearInterval(joinRetryTimer);
@@ -1022,9 +1034,7 @@ function createRoom() {
     animalVotes: {},
     settings: { ...DEFAULT_ROOM_SETTINGS },
     players: [makePlayerRecord(myClientId, appState.myName, true, 0)],
-    running: false,
     direction: 1,
-    speedMs: 680,
     gameSpeed: 1,
     knightGlobalIndex: 0,
     stepSeq: 0,
@@ -1075,9 +1085,7 @@ function enterRoomAsClient(code, name, snapshot = null, asHost = false) {
     animal: 'horse',
     animalVotes: {},
     players: [],
-    running: false,
     direction: 1,
-    speedMs: 680,
     gameSpeed: 1,
     knightGlobalIndex: 0,
     stepSeq: 0,
@@ -1350,7 +1358,6 @@ function shouldYieldHostTo(msg) {
 }
 
 function stepDownAsHost() {
-  stopHostLoop();
   stopTurnTimers();
   appState.isHost = false;
   network.setHostRole(false);
@@ -1983,8 +1990,6 @@ function normalizeBoardIndices() {
   const track = buildTrack(players);
   if (track.length === 0) {
     appState.room.knightGlobalIndex = -1;
-    appState.room.running = false;
-    stopHostLoop();
     return;
   }
   if (appState.room.knightGlobalIndex < 0 || appState.room.knightGlobalIndex >= track.length) {
@@ -2008,7 +2013,6 @@ function normalizeBoardIndices() {
 
 function startNewRoundAsHost(resolveVotes = false, { briefing = false } = {}) {
   if (!appState.isHost) return;
-  stopHostLoop();
   stopTurnTimers();
   clearPendingSteps();
 
@@ -2042,7 +2046,6 @@ function startNewRoundAsHost(resolveVotes = false, { briefing = false } = {}) {
   appState.room.startTurnNo = (appState.room.turnNo || 0) + 1;
 
   appState.room.phase = 'playing';
-  appState.room.running = false;
   appState.room.direction = 1;
   appState.room.knightGlobalIndex = -1;
   appState.room.stepSeq += 1;
@@ -2085,7 +2088,10 @@ const BANNER_TEXTS = { start: '¡Empezamos!' };
 function runOpeningSequence() {
   if (!appState.isHost) return;
   const players = appState.room.players;
-  runRoulette(players, 'opening', OPENING_FIRST_MS, (chosen) => openingShowPeana(players.indexOf(chosen)));
+  // Empieza alguien que este en la mesa: ni desconectados ni espectadores
+  const present = players.filter((p) => p.connected !== false && !p.spectator && p.lives > 0);
+  const candidates = present.length ? present : players.filter((p) => !p.spectator && p.lives > 0);
+  runRoulette(candidates, 'opening', OPENING_FIRST_MS, (chosen) => openingShowPeana(players.indexOf(chosen)));
 }
 
 // Ruleta de pantallas amarillas por los candidatos (en orden de mesa) que frena en uno al azar.
@@ -2107,7 +2113,7 @@ function runRoulette(candidates, state, firstDelay, onDone) {
     scheduleRouletteTick(msg);
     tick += 1;
     if (final) {
-      turnMoveTimer = setTimeout(() => {
+      turnTimeout(() => {
         if (appState.room.phase !== 'playing' || appState.room.turnState !== state) return;
         onDone(candidates[winner]);
       }, ROULETTE_NAME_MS + LEAD_TIME_MS);
@@ -2115,9 +2121,9 @@ function runRoulette(candidates, state, firstDelay, onDone) {
     }
     // Frena poco a poco: rapido al principio, lento al final
     const t = tick / totalTicks;
-    turnMoveTimer = setTimeout(nextTick, 230 + 820 * t * t);
+    turnTimeout(nextTick, 230 + 820 * t * t);
   };
-  turnMoveTimer = setTimeout(nextTick, firstDelay);
+  turnTimeout(nextTick, firstDelay);
 }
 
 function openingShowPeana(winner) {
@@ -2128,11 +2134,11 @@ function openingShowPeana(winner) {
   if (!slot) return;
   // La peana cae en su ficha y se queda ahi (sin vuelta a la mesa)
   triggerHostStep(slot.globalIndex, { appear: true });
-  turnMoveTimer = setTimeout(() => {
+  turnTimeout(() => {
     if (appState.room.phase !== 'playing' || appState.room.turnState !== 'opening') return;
     network.broadcast({ type: 'BANNER', key: 'start' });
     showBanner(BANNER_TEXTS.start);
-    turnMoveTimer = setTimeout(() => {
+    turnTimeout(() => {
       if (appState.room.phase !== 'playing') return;
       beginTurn(winner);
       hostSync();
@@ -2367,13 +2373,11 @@ function returnToLobby() {
     leaveRoom('Has salido de la sala');
     return;
   }
-  stopHostLoop();
   stopTurnTimers();
   clearPendingSteps();
   boardPeanaCanvas = null;
   appState.room.phase = 'lobby';
   appState.room.animalVotes = {};
-  appState.room.running = false;
   appState.room.turnState = 'waiting_roll';
   appState.room.lastRoll = null;
   appState.activeKnight = null;
@@ -2403,6 +2407,8 @@ const KNIGHT_SPOTLIGHT_MS = 1400;
 const LANDING_PAUSE_MS = 2000;
 const RELOCATE_PAUSE_MS = 1600;
 const REVERSE_PAUSE_MS = 450;
+// Tiempo entre saltos del caballo
+const HOP_INTERVAL_MS = 620;
 const ELIM_ROULETTE_DELAY_MS = 1800;
 
 function currentTurnPlayer() {
@@ -2489,7 +2495,7 @@ function hostHandleSendTiles(requesterId, targetId) {
   network.broadcast(sentMsg);
   handleTilesSentEvent(sentMsg);
 
-  turnMoveTimer = setTimeout(() => {
+  turnTimeout(() => {
     if (appState.room.phase !== 'playing' || appState.room.turnState !== 'sending') return;
     appState.room.turnState = 'placing_received';
     appState.room.pendingTiles = {
@@ -2531,10 +2537,6 @@ function hostHandleRollDice(requesterId) {
   const player = currentTurnPlayer();
   if (!player || player.id !== requesterId) return;
 
-  if (appState.room.running) {
-    appState.room.running = false;
-    stopHostLoop();
-  }
 
   const dieFaces = Object.values(dieFaceMap());
   const numberValue = dieFaces[Math.floor(Math.random() * dieFaces.length)];
@@ -2546,12 +2548,12 @@ function hostHandleRollDice(requesterId) {
   network.broadcast(rollEvent);
   playDiceRollAnimation(rollEvent);
 
-  turnMoveTimer = setTimeout(() => {
+  turnTimeout(() => {
     if (appState.room.phase !== 'playing') return;
     // Vuelve el tablero para todos y se resalta el caballo antes de moverlo
     appState.room.turnState = 'knight_ready';
     hostSync();
-    turnMoveTimer = setTimeout(() => {
+    turnTimeout(() => {
       if (appState.room.phase !== 'playing' || appState.room.turnState !== 'knight_ready') return;
       appState.room.turnState = 'moving_knight';
       hostSync();
@@ -2563,20 +2565,20 @@ function hostHandleRollDice(requesterId) {
 function runKnightHopSequence(remainingSteps, totalSteps = remainingSteps) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
   if (remainingSteps <= 0) {
-    turnMoveTimer = setTimeout(resolveKnightLanding, 450);
+    turnTimeout(resolveKnightLanding, 450);
     return;
   }
   triggerHostStep(null, { stepNo: totalSteps - remainingSteps + 1, stepTotal: totalSteps });
-  let hopInterval = Math.min(620, Math.max(420, appState.room.speedMs));
+  let hopInterval = HOP_INTERVAL_MS;
   // Cambio de sentido a mitad de recorrido: gira en ese momento y los pasos que quedan van hacia atras
   const slot = buildTrack(appState.room.players)[appState.room.knightGlobalIndex];
-  if (slot && slot.kind === 'reverse' && remainingSteps > 1) {
+  if (hopFlipsDirection(slot, remainingSteps)) {
     appState.room.direction *= -1;
     // El aviso llega cuando el caballo ya ha caido en la ficha (mismo margen que el paso)
-    realSetTimeout(() => applyTileDamage(slot, 0, 'reverse'), LEAD_TIME_MS + 30);
+    turnTimeout(() => applyTileDamage(slot, 0, 'reverse'), LEAD_TIME_MS + 30, { real: true });
     hopInterval += REVERSE_PAUSE_MS;
   }
-  turnMoveTimer = setTimeout(() => {
+  turnTimeout(() => {
     runKnightHopSequence(remainingSteps - 1, totalSteps);
   }, hopInterval);
 }
@@ -2698,30 +2700,12 @@ function openReactMenu(node) {
   document.body.appendChild(reactMenu);
 }
 
-function playerStats(id) {
-  const room = appState.room;
-  if (!room.stats) room.stats = {};
-  if (!room.stats[id]) room.stats[id] = { sent: 0, dmg: 0, kills: 0 };
-  return room.stats[id];
-}
+const playerStats = (id) => rules.playerStats(appState.room, id);
 
 function applyTileDamage(slot, amount, effect) {
-  const victim = appState.room.players.find((p) => p.id === slot.playerId);
-  if (!victim) return;
-  const livesBefore = victim.lives;
-  if (amount > 0) victim.lives = Math.max(0, victim.lives - amount);
-  if (amount < 0) victim.lives = Math.min(maxLives(), victim.lives - amount);
-  const seatIdx = appState.room.players.indexOf(victim);
-  const fromId = ensureTileFrom(victim, seatIdx)[slot.tileIndex];
-  if (fromId && fromId !== victim.id && livesBefore > victim.lives) {
-    const st = playerStats(fromId);
-    st.dmg += livesBefore - victim.lives;
-    if (victim.lives <= 0) st.kills += 1;
-  }
-  if (livesBefore > 0 && victim.lives <= 0) {
-    if (!appState.room.outOrder) appState.room.outOrder = [];
-    appState.room.outOrder.push(victim.id);
-  }
+  const res = applyLivesChange(appState.room, slot, amount);
+  if (!res) return;
+  const { victim, healed } = res;
   const impactMsg = {
     type: 'KNIGHT_IMPACT',
     effect,
@@ -2730,7 +2714,7 @@ function applyTileDamage(slot, amount, effect) {
     victimName: victim.name,
     tileIndex: slot.tileIndex,
     remainingLives: victim.lives,
-    healed: Math.max(0, victim.lives - livesBefore),
+    healed,
     direction: appState.room.direction,
   };
   network.broadcast(impactMsg);
@@ -2739,56 +2723,32 @@ function applyTileDamage(slot, amount, effect) {
 
 function resolveKnightLanding(chain = 0) {
   if (!appState.isHost || appState.room.phase !== 'playing') return;
-  const track = buildTrack(appState.room.players);
-  const landed = track[appState.room.knightGlobalIndex];
-
-  if (landed) {
-    const canChain = chain < MAX_LANDING_CHAIN;
-    // El caballo se mueve otra vez (hielo / muelle) y vuelve a resolver donde caiga
-    const chainMove = (forcedGlobal, extra) => {
-      turnMoveTimer = setTimeout(() => {
-        if (appState.room.phase !== 'playing') return;
-        triggerHostStep(forcedGlobal, extra);
-        turnMoveTimer = setTimeout(() => resolveKnightLanding(chain + 1), 700);
-      }, CHAIN_PAUSE_MS);
-    };
-    const springTo = landed.kind === 'spring' ? springTargetIndex(track, landed.globalIndex, appState.room.direction) : -1;
-
-    // Siempre hay pison: la peana salta, se queda en el aire y cae; al caer se aplica la casilla
-    const apply = () => {
-      if (landed.kind === 'reverse') {
-        // Si el caballo cae justo aqui (pison), da la vuelta y ademas su dueno pierde 1 vida
-        appState.room.direction *= -1;
-        applyTileDamage(landed, 1, 'reverse');
-      } else if (landed.kind === 'bomb') {
-        applyTileDamage(landed, 2, 'bomb');
-      } else if (landed.kind === 'shield') {
-        // El escudo para el golpe y se rompe: vuelve a ser una casilla normal
-        const owner = appState.room.players.find((p) => p.id === landed.playerId);
-        const seatIdx = appState.room.players.indexOf(owner);
-        if (owner) ensureTileKinds(owner, seatIdx)[landed.tileIndex] = 'normal';
-        applyTileDamage(landed, 0, 'shield');
-      } else if (landed.kind === 'heal') {
-        applyTileDamage(landed, -1, 'heal');
-      } else if (landed.kind === 'ice' && canChain) {
-        applyTileDamage(landed, 0, 'ice');
-        broadcastState();
-        chainMove(null, { slide: true });
-        return;
-      } else if (landed.kind === 'spring' && canChain && springTo >= 0) {
-        applyTileDamage(landed, 0, 'spring');
-        broadcastState();
-        chainMove(springTo, { spring: true });
-        return;
-      } else {
-        applyTileDamage(landed, 1, 'normal');
-      }
-      finishTurnAfterLanding();
-    };
-    stompThen(landed, apply);
+  const room = appState.room;
+  const track = buildTrack(room.players);
+  const landed = track[room.knightGlobalIndex];
+  if (!landed) {
+    finishTurnAfterLanding();
     return;
   }
-  finishTurnAfterLanding();
+  // Las reglas de cada casilla estan en rules.js (landingOutcome); aqui se anima y se avisa
+  const outcome = landingOutcome(track, landed, room.direction, chain);
+  // Siempre hay pison: la peana salta, se queda en el aire y cae; al caer se aplica la casilla
+  stompThen(landed, () => {
+    if (outcome.flip) room.direction *= -1;
+    if (outcome.consume) consumeTile(room, landed);
+    applyTileDamage(landed, outcome.damage, outcome.effect);
+    if (outcome.chain) {
+      // El caballo se mueve otra vez (hielo / muelle) y vuelve a resolver donde caiga
+      broadcastState();
+      turnTimeout(() => {
+        if (appState.room.phase !== 'playing') return;
+        triggerHostStep(outcome.chain.forced, outcome.chain.extra);
+        turnTimeout(() => resolveKnightLanding(chain + 1), 700);
+      }, CHAIN_PAUSE_MS);
+      return;
+    }
+    finishTurnAfterLanding();
+  });
 }
 
 // Pison: la peana salta, se queda en el aire y cae de golpe; justo al caer se resuelve la casilla
@@ -2796,7 +2756,7 @@ function stompThen(landed, apply) {
   const stomp = { type: 'KNIGHT_STOMP', playerId: landed.playerId, tileIndex: landed.tileIndex };
   network.broadcast(stomp);
   handleKnightStomp(stomp);
-  turnMoveTimer = setTimeout(() => {
+  turnTimeout(() => {
     if (appState.room.phase !== 'playing') return;
     apply();
   }, STOMP_IMPACT_MS);
@@ -2811,26 +2771,26 @@ function handleKnightStomp(msg) {
 }
 
 function finishTurnAfterLanding() {
-  const alivePlayers = appState.room.players.filter((p) => p.lives > 0);
-  if (appState.room.players.length > 1 && alivePlayers.length <= 1) {
+  const result = gameResult(appState.room);
+  if (result.over) {
     broadcastState();
-    turnMoveTimer = setTimeout(() => {
+    turnTimeout(() => {
       if (appState.room.phase !== 'playing') return;
       appState.room.turnState = 'finished';
       appState.room.endedAt = Date.now();
-      appState.room.winnerId = alivePlayers[0]?.id || null;
+      appState.room.winnerId = result.winnerId;
       hostSync();
     }, LANDING_PAUSE_MS);
     return;
   }
   broadcastState();
-  turnMoveTimer = setTimeout(() => {
+  turnTimeout(() => {
     if (appState.room.phase !== 'playing') return;
     // Si alguien ha quedado eliminado: sus fichas salen de la mesa y una ruleta
     // (como la de apertura) decide al azar en que jugador vivo aparece el caballo
-    const deadNow = appState.room.players.filter((p) => p.lives <= 0 && !p.out);
+    const deadNow = removeEliminated(appState.room);
     if (deadNow.length) {
-      removeEliminatedTiles();
+      appState.activeKnight = null;
       deadNow.forEach((p) => {
         p.outAnnounced = true;
       });
@@ -2844,7 +2804,7 @@ function finishTurnAfterLanding() {
         const tiles = buildTrack(appState.room.players).filter((t) => t.playerId === chosen.id);
         const slot = tiles[Math.floor(Math.random() * tiles.length)];
         if (slot) triggerHostStep(slot.globalIndex, { appear: true });
-        turnMoveTimer = setTimeout(() => {
+        turnTimeout(() => {
           if (appState.room.phase !== 'playing') return;
           beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
           hostSync();
@@ -2855,15 +2815,6 @@ function finishTurnAfterLanding() {
     beginTurn(getNextAliveTurnIndex(appState.room.turnIndex));
     hostSync();
   }, LANDING_PAUSE_MS);
-}
-
-// Quita de la mesa las fichas de los eliminados; el caballo queda fuera hasta la ruleta
-function removeEliminatedTiles() {
-  appState.room.players.forEach((p) => {
-    if (p.lives <= 0) p.out = true;
-  });
-  appState.room.knightGlobalIndex = -1;
-  appState.activeKnight = null;
 }
 
 function handleTileDrawnEvent(msg) {
@@ -3026,14 +2977,7 @@ function triggerHostStep(forcedGlobal = null, extra = {}) {
   const track = buildTrack(appState.room.players);
   if (track.length === 0) return;
 
-  let nextGlobal;
-  if (forcedGlobal !== null && track[forcedGlobal]) {
-    nextGlobal = forcedGlobal;
-  } else if (appState.room.knightGlobalIndex < 0) {
-    nextGlobal = 0;
-  } else {
-    nextGlobal = (appState.room.knightGlobalIndex + appState.room.direction + track.length) % track.length;
-  }
+  const nextGlobal = nextKnightIndex(appState.room, track, forcedGlobal);
 
   const slot = track[nextGlobal];
   appState.room.knightGlobalIndex = nextGlobal;
@@ -3046,7 +2990,6 @@ function triggerHostStep(forcedGlobal = null, extra = {}) {
     playerId: slot.playerId,
     tileIndex: slot.tileIndex,
     direction: appState.room.direction,
-    speedMs: appState.room.speedMs,
     executeAt: Date.now() + LEAD_TIME_MS,
     ...extra,
   };
@@ -3160,6 +3103,7 @@ function handleKnightImpactEvent(impactMsg) {
     if (isMine) sound.vibrate([40, 30, 40]);
     sound.playSpecial('shield');
     flash('tile-fx-shield');
+    playShieldBlock(card, { mine: isMine });
     showToast(`¡Escudo! ${impactMsg.victimName} no pierde vida y el escudo se rompe`);
   } else if (effect === 'heal') {
     if (isMine) {
@@ -3170,8 +3114,8 @@ function handleKnightImpactEvent(impactMsg) {
     flash('tile-fx-heal');
     showToast(
       impactMsg.healed > 0
-        ? `¡Curación! ${impactMsg.victimName} gana 1 vida`
-        : `¡Curación! ${impactMsg.victimName} ya tenía todas sus vidas`
+        ? `¡Curación! ${impactMsg.victimName} gana 1 vida y la curación se gasta`
+        : `¡Curación! ${impactMsg.victimName} ya tenía todas sus vidas y la curación se gasta`
     );
   } else if (effect === 'ice') {
     sound.playSpecial('ice');
@@ -3324,9 +3268,7 @@ function debugFinishGame(winnerIndex) {
   if (!room || room.phase !== 'playing') return;
   // Corta todo lo pendiente del turno (pasos del caballo, pisotones, ruleta...) para que no siga la partida
   clearAllGameTimers();
-  clearTimeout(turnMoveTimer);
-  clearTimeout(rollAnimTimer);
-  clearTimeout(hostLoopTimer);
+  stopTurnTimers();
   const players = room.players.filter((p) => !p.spectator);
   const winner = players[Math.min(winnerIndex, players.length - 1)];
   if (!winner) return;
@@ -4500,7 +4442,7 @@ function bindEvents() {
     sound.unlock();
     const opening = els.bagInfo.hidden;
     if (opening) {
-      renderBagInfo(els, { onBoard: countTileKindsOnBoard(), drawn: appState.room.drawnCount || {}, tileKindIcon });
+      renderBagInfo(els, { onBoard: countTileKindsOnBoard(), drawn: appState.room.drawnCount || {}, odds: rules.tileDrawOdds(appState.room), tileKindIcon });
       sound.playModalOpen();
     } else {
       sound.playModalClose();

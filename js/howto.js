@@ -120,9 +120,17 @@ export function bindHowTo(els, sound, { onClose } = {}) {
   }, { passive: true });
 }
 
-// Ayuda de la bolsa: cada ficha, su efecto, lo comun que es y su maximo en la mesa
-export function renderBagInfo(els, { onBoard, drawn = {}, tileKindIcon }) {
-  const totalW = Object.values(TILE_KINDS).reduce((a, k) => a + k.weight, 0);
+// Probabilidad en %: las que pueden salir nunca se ven como 0 % (minimo "<1 %")
+export function formatOdds(p) {
+  if (!(p > 0)) return '0 %';
+  const pct = p * 100;
+  if (pct < 1) return '<1 %';
+  return `${Math.round(pct)} %`;
+}
+
+// Ayuda de la bolsa: cada ficha, su efecto, su probabilidad real de salir ahora (opcion de
+// especiales de la sala y tipos al maximo incluidos, ver tileDrawOdds) y su maximo en la mesa
+export function renderBagInfo(els, { onBoard, drawn = {}, odds = {}, tileKindIcon }) {
   const effect = {
     normal: `<b>−1</b>${HEART_MINI()}`,
     bomb: `<b>−2</b>${HEART_MINI()}${HEART_MINI()}`,
@@ -136,10 +144,9 @@ export function renderBagInfo(els, { onBoard, drawn = {}, tileKindIcon }) {
     `<div class="bag-info-head"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><span class="howto-arrow">➜</span>${miniTile()}<span class="howto-arrow">=</span></div>` +
     Object.entries(TILE_KINDS)
       .map(([id, k]) => {
-        const dots = Math.max(1, Math.round((k.weight / totalW) * 5));
         const usedUp = k.perGame && (drawn[id] || 0) >= k.perGame;
         const limit = usedUp ? '<span class="bag-info-max">agotada</span>' : k.max ? `<span class="bag-info-max">${onBoard[id] || 0}/${k.max}</span>` : '<span class="bag-info-max">∞</span>';
-        return `<div class="bag-info-row"><span class="bag-info-icon">${tileKindIcon(id)}</span><span class="bag-info-name">${k.label}</span><span class="bag-info-fx">${effect[id] || ''}</span><span class="bag-info-odds" title="Probabilidad">${'●'.repeat(dots)}${'○'.repeat(5 - dots)}</span>${limit}</div>`;
+        return `<div class="bag-info-row"><span class="bag-info-icon">${tileKindIcon(id)}</span><span class="bag-info-name">${k.label}</span><span class="bag-info-fx">${effect[id] || ''}</span><span class="bag-info-odds" title="Probabilidad de que salga ahora">${formatOdds(odds[id])}</span>${limit}</div>`;
       })
       .join('');
 }

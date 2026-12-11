@@ -40,7 +40,7 @@ export const TILE_KINDS = {
   shield: {
     label: 'Escudo',
     article: 'el escudo',
-    desc: 'Para un golpe: su dueño no pierde vida y el escudo se rompe.',
+    desc: 'Si el caballo cae justo aquí, su dueño no pierde vida. Después se rompe y queda una casilla normal.',
     weight: 8,
     max: 3,
     special: true,
@@ -48,7 +48,7 @@ export const TILE_KINDS = {
   heal: {
     label: 'Curación',
     article: 'la curación',
-    desc: 'Si el caballo cae aquí, su dueño gana 1 vida en vez de perderla.',
+    desc: 'Si el caballo cae aquí, su dueño gana 1 vida en vez de perderla. Después se gasta y queda una casilla normal.',
     weight: 6,
     max: 2,
     special: true,
@@ -163,19 +163,32 @@ export function countTileKindsOnBoard(players) {
   return counts;
 }
 
-// Ficha de la bolsa: si un tipo ya esta al maximo en la mesa, no puede salir
-export function drawRandomTileKind(room, rand = Math.random) {
+// Pesos de la bolsa ahora mismo: la opcion de especiales de la sala multiplica las especiales,
+// y un tipo al maximo en la mesa (o ya gastado en la partida) no puede salir (peso 0)
+function bagWeights(room) {
   const onBoard = countTileKindsOnBoard(room.players);
   const factor = SPECIALS_FACTOR[roomSettings(room).specials] || 1;
-  const weightOf = (k) => k.weight * (k.special ? factor : 1);
   const drawn = room.drawnCount || {};
-  const entries = Object.entries(TILE_KINDS).filter(
-    ([id, k]) => (!k.max || (onBoard[id] || 0) < k.max) && (!k.perGame || (drawn[id] || 0) < k.perGame)
-  );
-  const total = entries.reduce((sum, [, k]) => sum + weightOf(k), 0);
+  return Object.entries(TILE_KINDS).map(([id, k]) => {
+    const available = (!k.max || (onBoard[id] || 0) < k.max) && (!k.perGame || (drawn[id] || 0) < k.perGame);
+    return [id, available ? k.weight * (k.special ? factor : 1) : 0];
+  });
+}
+
+// Probabilidad real de cada tipo en la siguiente ficha (suman 1): la ayuda de la bolsa la muestra en %
+export function tileDrawOdds(room) {
+  const weights = bagWeights(room);
+  const total = weights.reduce((sum, [, w]) => sum + w, 0);
+  return Object.fromEntries(weights.map(([id, w]) => [id, total > 0 ? w / total : id === 'normal' ? 1 : 0]));
+}
+
+// Ficha de la bolsa: si un tipo ya esta al maximo en la mesa, no puede salir
+export function drawRandomTileKind(room, rand = Math.random) {
+  const entries = bagWeights(room).filter(([, w]) => w > 0);
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
   let r = rand() * total;
-  for (const [id, k] of entries) {
-    r -= weightOf(k);
+  for (const [id, w] of entries) {
+    r -= w;
     if (r <= 0) return id;
   }
   return 'normal';
@@ -245,6 +258,107 @@ export function rollReachPath(track, start, direction, top) {
     if (track[pos].kind === 'reverse') dir = -dir;
   }
   return path;
+}
+
+// ==================== MOVIMIENTO Y CAIDA DEL CABALLO ====================
+// Lo que decide el anfitrion en cada salto y al caer. Sin temporizadores ni red: app.js anima
+// y manda los mensajes; aqui solo cambia la sala.
+
+// Hielo y muelle encadenan saltos; con este tope se corta (la caida cuenta como casilla normal)
+export const MAX_LANDING_CHAIN = 6;
+
+// Casilla a la que salta el caballo: la forzada (muelle, aparecer) o la siguiente en el sentido de la marcha
+export function nextKnightIndex(room, track, forcedGlobal = null) {
+  if (!track.length) return -1;
+  if (forcedGlobal !== null && track[forcedGlobal]) return forcedGlobal;
+  if (room.knightGlobalIndex < 0) return 0;
+  return (room.knightGlobalIndex + room.direction + track.length) % track.length;
+}
+
+// Pasar por encima de un cambio de sentido (quedan mas saltos) da la vuelta al caballo.
+// Caer justo en el lo resuelve landingOutcome. Coincide con rollReachPath (vista previa del dado).
+export function hopFlipsDirection(slot, remainingSteps) {
+  return Boolean(slot && slot.kind === 'reverse' && remainingSteps > 1);
+}
+
+// Que pasa al caer (pison) en una casilla:
+// damage > 0 quita vidas, < 0 cura; consume: la ficha se gasta y queda normal; flip: da la vuelta;
+// chain: el caballo se mueve otra vez ({ forced: casilla o null = la siguiente, extra: datos del paso })
+export function landingOutcome(track, landed, direction, chain = 0) {
+  const canChain = chain < MAX_LANDING_CHAIN;
+  switch (landed.kind) {
+    case 'reverse':
+      return { effect: 'reverse', damage: 1, flip: true };
+    case 'bomb':
+      return { effect: 'bomb', damage: 2 };
+    case 'shield':
+      return { effect: 'shield', damage: 0, consume: true };
+    case 'heal':
+      return { effect: 'heal', damage: -1, consume: true };
+    case 'ice':
+      if (canChain) return { effect: 'ice', damage: 0, chain: { forced: null, extra: { slide: true } } };
+      break;
+    case 'spring': {
+      const to = springTargetIndex(track, landed.globalIndex, direction);
+      if (canChain && to >= 0) return { effect: 'spring', damage: 0, chain: { forced: to, extra: { spring: true } } };
+      break;
+    }
+    default:
+      break;
+  }
+  return { effect: 'normal', damage: 1 };
+}
+
+// Una ficha especial gastada (escudo, curacion) vuelve a ser una casilla normal
+export function consumeTile(room, slot) {
+  const seatIdx = room.players.findIndex((p) => p.id === slot.playerId);
+  if (seatIdx < 0) return;
+  ensureTileKinds(room.players[seatIdx], seatIdx)[slot.tileIndex] = 'normal';
+}
+
+export function playerStats(room, id) {
+  if (!room.stats) room.stats = {};
+  if (!room.stats[id]) room.stats[id] = { sent: 0, dmg: 0, kills: 0 };
+  return room.stats[id];
+}
+
+// Cambia las vidas del dueno de la casilla (amount > 0 quita, < 0 cura sin pasar del maximo).
+// El dano cuenta para quien lanzo esa ficha (no para el dueno); quien se queda sin vidas va a outOrder.
+export function applyLivesChange(room, slot, amount) {
+  const victim = room.players.find((p) => p.id === slot.playerId);
+  if (!victim) return null;
+  const livesBefore = victim.lives;
+  if (amount > 0) victim.lives = Math.max(0, victim.lives - amount);
+  if (amount < 0) victim.lives = Math.min(maxLives(room), victim.lives - amount);
+  const fromId = ensureTileFrom(victim, room.players.indexOf(victim))[slot.tileIndex];
+  if (fromId && fromId !== victim.id && livesBefore > victim.lives) {
+    const st = playerStats(room, fromId);
+    st.dmg += livesBefore - victim.lives;
+    if (victim.lives <= 0) st.kills += 1;
+  }
+  const eliminated = livesBefore > 0 && victim.lives <= 0;
+  if (eliminated) {
+    if (!room.outOrder) room.outOrder = [];
+    room.outOrder.push(victim.id);
+  }
+  return { victim, livesBefore, healed: Math.max(0, victim.lives - livesBefore), eliminated };
+}
+
+// Fin de partida: queda uno (o ninguno) con vidas
+export function gameResult(room) {
+  const alive = room.players.filter((p) => p.lives > 0);
+  const over = room.players.length > 1 && alive.length <= 1;
+  return { over, winnerId: over ? alive[0]?.id || null : null };
+}
+
+// Eliminados: sus fichas salen de la mesa y el caballo queda fuera hasta la ruleta
+export function removeEliminated(room) {
+  const dead = room.players.filter((p) => p.lives <= 0 && !p.out);
+  room.players.forEach((p) => {
+    if (p.lives <= 0) p.out = true;
+  });
+  if (dead.length) room.knightGlobalIndex = -1;
+  return dead;
 }
 
 // ==================== TURNOS ====================
