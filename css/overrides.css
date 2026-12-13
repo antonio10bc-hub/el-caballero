@@ -56,6 +56,12 @@
   /* Ventanas */
   .howto { padding: 8px 14px; }
   .howto-card { height: 100%; padding: 8px 12px 10px; gap: 6px; }
+  .howto-specials { gap: 6px; padding: 2px; }
+  .howto-special { gap: 6px; padding: 4px 6px; }
+  .howto-special-illu { width: 42px; }
+  .howto-special-txt > b { font-size: 0.78rem; }
+  .howto-special-fx .mini-heart { width: 14px; height: 14px; }
+  .howto-special-txt p { font-size: 0.66rem; }
   .settings-overlay { padding: 8px 14px; }
   .settings-card { max-height: 100%; padding: 10px 14px; gap: 8px; }
   .settings-card .settings-item { min-height: 36px; padding: 6px 12px; }

@@ -1,8 +1,6 @@
-// Como se juega: tres paginas (las ilustraciones de la partida, mas reglas y las fichas especiales)
+// Como se juega: dos paginas (las ilustraciones de la partida y las fichas especiales)
 import { TILE_KINDS } from './rules.js';
-import { tileIconHtml } from './tileIcons.js';
-import { HEART_MINI, TROPHY_SVG, miniDie, miniTile } from './ui/icons.js';
-import { PLAYER_COLORS } from './ui/colors.js';
+import { DIE_ANIMAL_SVG, HEART_MINI, miniTile } from './ui/icons.js';
 
 let HOWTO_PAGES = [];
 let howtoPage = 0;
@@ -20,24 +18,13 @@ export function illustrationCard(cls, n, { src, text }) {
   return `<div class="${cls}-illu-card"><span class="${cls}-num">${n}</span><img class="${cls}-illu" src="${src}" alt="" width="960" height="575" decoding="async"><p>${text}</p></div>`;
 }
 
-export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
+export function buildHowTo(els) {
   if (els.howtoGrid.dataset.built) return;
   els.howtoGrid.dataset.built = '1';
-  const ring = `<svg viewBox="-3 -3 106 76" class="howto-ring">
-      <ellipse cx="50" cy="35" rx="30" ry="21" fill="#f1dcb6"/>
-      <ellipse cx="50" cy="35" rx="40" ry="29" fill="none" stroke="#d98e16" stroke-width="2" stroke-dasharray="4 4"/>
-      <path d="M86 26 l4 6 l-7 1" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-linecap="round"/>
-      ${[[50, 6], [90, 35], [50, 64], [10, 35]]
-        .map(([x, y], i) => `<rect x="${x - 10}" y="${y - 6}" width="20" height="12" rx="3" fill="${PLAYER_COLORS[i].bg}" stroke="#3d2b1f" stroke-width="1.6"/>`)
-        .join('')}
-    </svg>`;
-  const step = (n, art, text) =>
-    `<div class="howto-step"><span class="howto-num">${n}</span><div class="howto-art">${art}</div><p>${text}</p></div>`;
-  const dice = maxDieValue > 3 ? `${miniDie(1)}${miniDie(3)}${miniDie(6)}` : `${miniDie(1)}${miniDie(2)}${miniDie(3)}`;
   const special = (kind, effect, text) => {
     const k = TILE_KINDS[kind];
-    const icon = tileIconHtml(kind);
-    return `<div class="howto-special"><span class="mini-tile howto-special-tile">${icon}</span><div class="howto-special-txt"><b>${k.label}</b><span class="howto-special-fx">${effect}</span><p>${text}</p></div></div>`;
+    // Ilustracion de la ficha (assets/howto/special-*.webp, recortada de la lamina de fichas especiales)
+    return `<div class="howto-special"><img class="howto-special-illu" src="assets/howto/special-${kind}.webp" alt="" width="320" height="280" decoding="async"><div class="howto-special-txt"><b>${k.label}</b><span class="howto-special-fx">${effect}</span><p>${text}</p></div></div>`;
   };
   HOWTO_PAGES = [
     {
@@ -45,23 +32,14 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
       html: `<div class="howto-illus">${HOWTO_ILLUSTRATIONS.map((il, i) => illustrationCard('howto', i + 1, il)).join('')}</div>`,
     },
     {
-      title: 'Más reglas',
-      html: `<div class="howto-grid">
-        ${step(4, ring, 'Poned los móviles en círculo')}
-        ${step(5, `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, 'La ficha se coloca a un lado de su fila')}
-        ${step(6, dice, `El dado va de 1 a ${maxDieValue}`)}
-        ${step(7, `<span class="howto-win">${TROPHY_SVG}</span>${HEART_MINI()}`, 'El último con vidas gana')}
-      </div>`,
-    },
-    {
       title: 'Fichas especiales',
       html: `<div class="howto-specials">
         ${special('bomb', `<b class="howto-dmg">−2</b>${HEART_MINI()}${HEART_MINI()}`, 'Pierdes 2 vidas.')}
-        ${special('reverse', `<b class="howto-rev">⇄</b><b class="howto-dmg">−1</b>${HEART_MINI()}`, 'El caballo da la vuelta. Si cae justo aquí, pierdes 1 vida. Solo sale una por partida.')}
+        ${special('reverse', `<b class="howto-rev">⇄</b><b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Da la vuelta. Si cae justo aquí, pierdes 1 vida. Solo una por partida.')}
         ${special('shield', `<b class="howto-rev">0</b>${HEART_MINI(true)}`, 'Para un golpe y se rompe.')}
         ${special('heal', `<b class="howto-heal">+1</b>${HEART_MINI()}`, 'Ganas 1 vida en vez de perderla.')}
         ${special('ice', `<b class="howto-rev">+1 ➜</b>`, 'Resbala y avanza 1 casilla más.')}
-        ${special('spring', `<b class="howto-rev">➜ siguiente</b>`, 'Salta a la primera casilla del jugador siguiente.')}
+        ${special('spring', `<b class="howto-rev">➜ siguiente</b>`, 'Salta a la primera casilla del siguiente jugador.')}
       </div>`,
     },
   ];

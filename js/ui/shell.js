@@ -4,7 +4,7 @@ import { buildHowTo, showHowToPage } from '../howto.js';
 import { watchForNewVersion } from '../version.js';
 import { reportToSim, SIM_SLOT } from '../core/sim.js';
 import { clearTimeout, realSetTimeout, scheduleSpeedSync } from '../core/speed.js';
-import { appState, els, maxDieValue, tileKindIcon, ui } from '../core/state.js';
+import { appState, els, ui } from '../core/state.js';
 import { saveRoomSnapshot, saveSession } from '../net/connection.js';
 import { renderBoard, updateTileSizing } from './board.js';
 import { closeOptionMenu, renderLobby } from './lobby.js';
@@ -195,7 +195,7 @@ export function renderCurrentView() {
 // ==================== AYUDA VISUAL: COMO SE JUEGA, BOLSA Y ANILLO DEL LOBBY ====================
 
 export function openHowTo() {
-  buildHowTo(els, { maxDieValue: maxDieValue(), tileKindIcon });
+  buildHowTo(els);
   closeSettingsMenu();
   showHowToPage(els, 0);
   els.howto.hidden = false;
