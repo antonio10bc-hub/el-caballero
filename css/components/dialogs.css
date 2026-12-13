@@ -239,6 +239,13 @@ body.rotate-bypassed .rotate-overlay {
 .howto-page .howto-arcs { width: 130px; height: 28px; }
 .howto-page .howto-win { font-size: 3.4rem; }
 .howto-page .howto-rev, .howto-page .howto-heal { font-family: var(--font-title); font-size: 1.05rem; }
+/* Primera pagina: las 3 ilustraciones de la partida */
+.howto-illus { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: center; padding: 8px 4px 4px; }
+.howto-illu-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 6px 8px; border-radius: 3px; background: #fff; box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.18); }
+.howto-illu-card:nth-child(odd) { rotate: -0.8deg; } .howto-illu-card:nth-child(even) { rotate: 0.8deg; }
+.howto-illu-card .howto-num { z-index: 1; }
+.howto-illu { display: block; width: 100%; height: auto; max-height: 42vh; aspect-ratio: 960 / 575; object-fit: cover; border-radius: 2px; }
+.howto-illu-card p { margin: 0; text-align: center; font-family: var(--font-title); font-size: 0.84rem; line-height: 1.18; color: var(--c-ink); }
 .howto-specials { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 10px; padding: 6px 4px; }
 .howto-special { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 3px; background: #fff; box-shadow: 2px 3px 0 rgba(90, 60, 30, 0.18); min-width: 0; }
 .howto-special:nth-child(odd) { rotate: -0.6deg; } .howto-special:nth-child(even) { rotate: 0.6deg; }

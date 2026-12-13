@@ -1,8 +1,8 @@
 // Pantallas de la apertura: ruleta amarilla, cartel grande y pantalla de "listos".
 import { sound } from '../audio.js';
-import { getPlayerColor, miniBadge } from './colors.js';
+import { getPlayerColor } from './colors.js';
 import { escapeHtml } from './html.js';
-import { DIE_ANIMAL_SVG, HEART_MINI, miniTile } from './icons.js';
+import { HOWTO_ILLUSTRATIONS, illustrationCard } from '../howto.js';
 import { clearTimeout, ms, realSetTimeout, setTimeout } from '../core/speed.js';
 import { appState, els, myClientId, network } from '../core/state.js';
 import { pendingStepTimers } from '../core/timers.js';
@@ -124,18 +124,10 @@ function onBriefingTap() {
   renderBriefing();
 }
 
+// Las 3 ilustraciones de Como se juega, con flechas entre ellas
 function briefingPanels() {
-  const bagArt = els.bagTap.querySelector('.bag-svg')?.outerHTML || '';
-  const panel = (n, art, text) =>
-    `<div class="briefing-panel"><span class="briefing-num">${n}</span><div class="briefing-art">${art}</div><p>${text}</p></div>`;
   const arrow = '<span class="briefing-arrow" aria-hidden="true">›</span>';
-  return (
-    panel(1, `<span class="briefing-bag">${bagArt}</span>`, 'Saca fichas del saco') +
-    arrow +
-    panel(2, `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`, 'Repártelas como quieras') +
-    arrow +
-    panel(3, `<span class="howto-horse">${DIE_ANIMAL_SVG}</span>${miniTile()}<b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Si el caballero cae en una casilla tuya, te quita una vida')
-  );
+  return HOWTO_ILLUSTRATIONS.map((il, i) => illustrationCard('briefing', i + 1, il)).join(arrow);
 }
 
 export function renderBriefing() {

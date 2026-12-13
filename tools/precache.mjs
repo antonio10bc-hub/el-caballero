@@ -25,7 +25,7 @@ export function precacheList() {
     ...rootFiles,
     ...walk('css').filter((f) => f.endsWith('.css')).sort(),
     ...walk('js').filter((f) => f.endsWith('.js')).sort(),
-    ...walk('assets').filter((f) => /\.(png|svg)$/.test(f)).sort(),
+    ...walk('assets').filter((f) => /\.(png|svg|webp)$/.test(f)).sort(),
     ...walk('vendor').filter((f) => f.endsWith('.js')).sort(),
     ...walk('fonts').filter((f) => f.endsWith('.woff2')).sort(),
   ];

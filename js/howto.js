@@ -1,16 +1,28 @@
-// Como se juega: tres paginas (la mesa, el caballo y las fichas especiales)
+// Como se juega: tres paginas (las ilustraciones de la partida, mas reglas y las fichas especiales)
 import { TILE_KINDS } from './rules.js';
 import { tileIconHtml } from './tileIcons.js';
-import { DIE_ANIMAL_SVG, HEART_MINI, TROPHY_SVG, miniDie, miniTile } from './ui/icons.js';
-import { PLAYER_COLORS, miniBadge } from './ui/colors.js';
+import { HEART_MINI, TROPHY_SVG, miniDie, miniTile } from './ui/icons.js';
+import { PLAYER_COLORS } from './ui/colors.js';
 
 let HOWTO_PAGES = [];
 let howtoPage = 0;
 
+// Las 3 ilustraciones de la partida (assets/howto): las usan la primera pagina de Como se juega y la
+// pantalla de "listos" al empezar. El texto va aparte (no dentro de la imagen) para que se lea nitido.
+export const HOWTO_ILLUSTRATIONS = [
+  { src: 'assets/howto/bag.webp', text: 'Saca fichas y repártelas como quieras' },
+  { src: 'assets/howto/jump.webp', text: 'Tira el dado y el caballo saltará entre los móviles' },
+  { src: 'assets/howto/hit.webp', text: 'Si el caballo cae en una casilla tuya, te quita una vida' },
+];
+
+// Una vineta con numero, ilustracion y texto (cls: prefijo de clases, howto o briefing)
+export function illustrationCard(cls, n, { src, text }) {
+  return `<div class="${cls}-illu-card"><span class="${cls}-num">${n}</span><img class="${cls}-illu" src="${src}" alt="" width="960" height="575" decoding="async"><p>${text}</p></div>`;
+}
+
 export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
   if (els.howtoGrid.dataset.built) return;
   els.howtoGrid.dataset.built = '1';
-  const bagArt = els.bagTap.querySelector('.bag-svg').outerHTML;
   const ring = `<svg viewBox="-3 -3 106 76" class="howto-ring">
       <ellipse cx="50" cy="35" rx="30" ry="21" fill="#f1dcb6"/>
       <ellipse cx="50" cy="35" rx="40" ry="29" fill="none" stroke="#d98e16" stroke-width="2" stroke-dasharray="4 4"/>
@@ -22,7 +34,6 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
   const step = (n, art, text) =>
     `<div class="howto-step"><span class="howto-num">${n}</span><div class="howto-art">${art}</div><p>${text}</p></div>`;
   const dice = maxDieValue > 3 ? `${miniDie(1)}${miniDie(3)}${miniDie(6)}` : `${miniDie(1)}${miniDie(2)}${miniDie(3)}`;
-  const hop = `<span class="howto-hop"><span class="howto-horse">${DIE_ANIMAL_SVG}</span><svg viewBox="0 0 90 20" class="howto-arcs"><path d="M8 18 Q22 0 36 18 M36 18 Q50 0 64 18 M64 18 Q76 4 86 14" fill="none" stroke="#d98e16" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span class="howto-tiles">${miniTile()}${miniTile('', 'mini-tile-alt')}${miniTile()}</span></span>`;
   const special = (kind, effect, text) => {
     const k = TILE_KINDS[kind];
     const icon = tileIconHtml(kind);
@@ -31,20 +42,15 @@ export function buildHowTo(els, { maxDieValue, tileKindIcon }) {
   HOWTO_PAGES = [
     {
       title: 'Cómo se juega',
-      html: `<div class="howto-grid">
-        ${step(1, ring, 'Poned los móviles en círculo')}
-        ${step(2, `<span class="howto-bag">${bagArt}</span>`, 'En tu turno, saca una ficha')}
-        ${step(3, `${miniTile()}<span class="howto-arrow">➜</span><span class="howto-stack">${miniBadge(2, 'blue')}${miniBadge(1, 'red')}</span>`, 'Dásela a otro… o quédatela')}
-        ${step(4, `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, 'Se coloca a un lado de su fila')}
-      </div>`,
+      html: `<div class="howto-illus">${HOWTO_ILLUSTRATIONS.map((il, i) => illustrationCard('howto', i + 1, il)).join('')}</div>`,
     },
     {
-      title: 'El caballo',
+      title: 'Más reglas',
       html: `<div class="howto-grid">
-        ${step(5, dice, `Tira el dado: de 1 a ${maxDieValue}`)}
-        ${step(6, hop, 'El caballo salta de móvil en móvil')}
-        ${step(7, `${miniTile()}<b class="howto-dmg">−1</b>${HEART_MINI()}`, 'Si cae en una ficha tuya, pierdes 1 vida')}
-        ${step(8, `<span class="howto-win">${TROPHY_SVG}</span>${HEART_MINI()}`, 'El último con vidas gana')}
+        ${step(4, ring, 'Poned los móviles en círculo')}
+        ${step(5, `<span class="howto-plus">+</span>${miniTile()}${miniTile('', 'mini-tile-alt')}<span class="howto-plus">+</span>`, 'La ficha se coloca a un lado de su fila')}
+        ${step(6, dice, `El dado va de 1 a ${maxDieValue}`)}
+        ${step(7, `<span class="howto-win">${TROPHY_SVG}</span>${HEART_MINI()}`, 'El último con vidas gana')}
       </div>`,
     },
     {
