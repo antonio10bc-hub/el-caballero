@@ -99,6 +99,7 @@ export const els = {
   btnSettings: $('btn-settings'),
   btnSettingsHome: $('btn-settings-home'),
   btnSettingsLobby: $('btn-settings-lobby'),
+  btnShareRoom: $('btn-share-room'),
   settingsMenu: $('settings-menu'),
   btnMusicToggle: $('btn-music-toggle'),
   musicStatusBadge: $('music-status-badge'),

@@ -1,6 +1,7 @@
 // Entrada de la app: enlaza los botones y eventos de usuario, el puente del simulador (sim.html) y arranca (init).
 // El resto vive en modulos: core/ (estado, velocidad, temporizadores), net/ (conexion, presencia, protocolo),
 // host/ (logica del anfitrion) y ui/ (pantallas y animaciones).
+import { shareRoomLink } from './ui/share.js';
 import * as rules from './rules.js';
 import { sound } from './audio.js';
 import { bindHowTo, renderBagInfo } from './howto.js';
@@ -164,6 +165,11 @@ function bindEvents() {
     if (e.target === els.howto) closeHowTo();
   });
   bindHowTo(els, sound, { onClose: syncMusicMuffled });
+
+  els.btnShareRoom.addEventListener('click', () => {
+    sound.playClick();
+    shareRoomLink(appState.roomCode);
+  });
 
   els.btnBagInfo.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -384,15 +390,22 @@ function bindEvents() {
 // ==================== ARRANQUE ====================
 function init() {
   initUiIcons(() => renderCurrentView());
+  // Enlace compartido (?sala=CODIGO): entra directo en esa sala. El parametro se quita de la barra
+  // de direcciones para que recargar no vuelva a entrar (recargar ya vuelve solo a la sala guardada)
   const params = new URLSearchParams(window.location.search);
   const sala = cleanRoomCodeInput(params.get('sala'));
-  if (isValidRoomCode(sala)) {
-    els.inputCode.value = sala;
+  const linkCode = isValidRoomCode(sala) ? sala : '';
+  if (linkCode) {
+    els.inputCode.value = linkCode;
+    params.delete('sala');
+    const rest = params.toString();
+    history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
   }
 
   bindEvents();
   start3DLoop();
-  const resumed = resumeSavedSession();
+  const resumed = resumeSavedSession({ preferCode: linkCode });
+  if (linkCode && !resumed && !SIM_SLOT) joinRoom();
   bindSimBridge(resumed);
   syncMusicState();
   startVersionWatch();

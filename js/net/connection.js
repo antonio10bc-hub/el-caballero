@@ -245,11 +245,13 @@ export function saveRoomSnapshot() {
   writeRoomSnapshot(appState.roomCode, appState.room);
 }
 
-export function resumeSavedSession() {
+// preferCode: sala de un enlace compartido; si es otra, gana el enlace y no se vuelve a la guardada
+export function resumeSavedSession({ preferCode = '' } = {}) {
   const saved = readSavedSession();
   if (!saved) return false;
   const { ses, snap } = saved;
   if (!ses || !isValidRoomCode(ses.code) || ses.v !== (URL_PARAMS.get('v') || '')) return false;
+  if (preferCode && preferCode !== ses.code) return false;
   const snapshot = snap && snap.code === ses.code && sanitizeRoomState(snap.room) ? snap.room : null;
   const asHost = Boolean(ses.isHost && snapshot);
   if (asHost) {

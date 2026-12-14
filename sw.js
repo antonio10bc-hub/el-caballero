@@ -63,6 +63,7 @@ const CORE = [
   'js/ui/opening.js',
   'js/ui/peana3d.js',
   'js/ui/reactions.js',
+  'js/ui/share.js',
   'js/ui/shell.js',
   'js/ui/turnStage.js',
   'js/version.js',

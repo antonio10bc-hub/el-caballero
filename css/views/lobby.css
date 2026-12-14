@@ -41,9 +41,8 @@
 
 /* Empezar partida / esperando al anfitrion: centrado en la barra superior */
 .lobby-start-center {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center;
-  /* Deja libre el hueco de "Salir" (izquierda) y de sala + tuerca (derecha) */
-  width: max-content; max-width: calc(100% - 2 * var(--lobby-side, 176px));
+  /* Ocupa el hueco entre "Salir" (izquierda) y sala + compartir + tuerca (derecha): nunca los pisa */
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center;
 }
 
 .btn-start-hero {
