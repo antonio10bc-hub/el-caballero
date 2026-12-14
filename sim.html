@@ -272,6 +272,9 @@
       if (msg.type !== 'status') return;
       state.statuses[msg.sim] = msg;
       if (msg.me?.color) phone.dot.style.background = COLORS[msg.me.color] || '#555';
+      // Los moviles se colocan en el orden de la mesa (el del menu), no en el de llegada.
+      // Con CSS order, sin mover los iframes en el DOM (si no, se recargarian)
+      phone.slot.style.order = Number.isInteger(msg.seat) && msg.seat >= 0 ? String(msg.seat) : String(100 + msg.sim);
       phone.extra.textContent = msg.me ? `· ${'♥'.repeat(Math.max(0, msg.me.lives))}${msg.isHost ? ' · anfitrión' : ''}` : '';
 
       if (msg.sim === 1 && msg.isHost && msg.roomCode && !state.roomCode) {

@@ -23,6 +23,8 @@ export function reportToSim() {
     roomCode: appState.roomCode,
     phase: room?.phase || null,
     players: room?.players?.length || 0,
+    // Puesto en la mesa (orden del menu, 0 = primero): el simulador coloca los moviles en ese orden
+    seat: room?.players ? room.players.findIndex((p) => p.id === myClientId) : -1,
     gameSpeed,
     me: room?.players?.find((p) => p.id === myClientId) || null,
   });

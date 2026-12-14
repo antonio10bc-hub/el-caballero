@@ -1,4 +1,5 @@
 // Lobby: opciones de sala, lista de jugadores, renombrar y arrastrar filas (anfitrion).
+import { reportToSim } from '../core/sim.js';
 import { sound } from '../audio.js';
 import { getAnimalLabel } from '../lowpoly3d.js';
 import { ROOM_OPTIONS } from '../rules.js';
@@ -130,6 +131,7 @@ export function renderLobby() {
   requestAnimationFrame(updateLobbyPeanaSizing);
 
   els.lobbyPlayerCount.textContent = String(players.length);
+  reportToSim(); // el simulador recoloca los moviles si ha cambiado el orden
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
 
   els.btnStartGame.hidden = !appState.isHost;
