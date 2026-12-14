@@ -295,6 +295,9 @@
     });
 
     // ---------- Recarga al guardar ----------
+    // Solo en local o en la red de casa: en Vercel cada archivo vigilado es una CDN request por segundo
+    // y una pestana abierta se come el limite mensual en horas.
+    const IS_LOCAL = /^(localhost|127\.|\[::1\]$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.(local|localhost)$/.test(location.hostname);
     let fingerprints = null;
     async function fingerprint() {
       const parts = await Promise.all(WATCH.map(async (f) => {
@@ -403,7 +406,8 @@
     $('chk-reload').checked = state.reload;
     renderSpeed();
     restart();
-    watchLoop();
+    if (IS_LOCAL) watchLoop();
+    else $('chk-reload').closest('label').style.display = 'none';
     watchVersion();
   </script>
 </body>
