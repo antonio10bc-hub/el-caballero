@@ -181,6 +181,9 @@ body.rotate-bypassed .rotate-overlay {
 .settings-card .settings-item:active { transform: translateY(1px); }
 .settings-card .settings-item .ui-svg-sm { width: 18px; height: 18px; flex-shrink: 0; }
 .settings-card .settings-badge { font-size: 0.75rem; padding: 2px 9px; min-width: 40px; text-align: center; }
+/* Sale a otra app: color propio para no confundirlo con un ajuste */
+.settings-card .settings-item-home { color: #fff; background: #23756b; border-color: #17544d; text-decoration: none; padding-block: 5px; }
+.settings-card .settings-item-home img { display: block; border-radius: 7px; }
 .settings-card .confirm-box { margin-top: 2px; }
 .settings-card .confirm-box p { font-size: 0.84rem; }
 .settings-card #lobby-exit-block { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1.5px solid #ecd9bc; }

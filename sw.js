@@ -82,6 +82,7 @@ const CORE = [
   'assets/reactions/clap.png',
   'assets/reactions/cry.png',
   'assets/reactions/laugh.png',
+  'assets/sobremesa.png',
   'assets/tiles/bomb.png',
   'assets/tiles/heal.png',
   'assets/tiles/ice.png',
