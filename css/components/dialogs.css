@@ -183,6 +183,7 @@ body.rotate-bypassed .rotate-overlay {
 .settings-card .settings-badge { font-size: 0.75rem; padding: 2px 9px; min-width: 40px; text-align: center; }
 /* Sale a otra app: color propio para no confundirlo con un ajuste */
 .settings-card .settings-item-home { color: #fff; background: #23756b; border-color: #17544d; text-decoration: none; padding-block: 5px; }
+.settings-card .settings-item-home[data-armed] { background: #b9542f; border-color: #8c3b1d; }
 .settings-card .settings-item-home img { display: block; border-radius: 7px; }
 .settings-card .confirm-box { margin-top: 2px; }
 .settings-card .confirm-box p { font-size: 0.84rem; }

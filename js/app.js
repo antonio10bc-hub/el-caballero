@@ -416,3 +416,20 @@ function init() {
 }
 
 init();
+
+// Volver a Sobremesa sale de la app: hace falta un segundo toque para confirmarlo
+document.querySelectorAll('.settings-item-home').forEach((link) => {
+  const label = link.querySelector('span');
+  const text = label.textContent;
+  let timer;
+  const disarm = () => { delete link.dataset.armed; label.textContent = text; };
+  link.addEventListener('click', (e) => {
+    clearTimeout(timer);
+    if (link.dataset.armed) { timer = setTimeout(disarm, 300); return; }
+    e.preventDefault();
+    e.stopPropagation();
+    link.dataset.armed = '1';
+    label.textContent = '¿Salir? Toca otra vez';
+    timer = setTimeout(disarm, 3500);
+  });
+});
