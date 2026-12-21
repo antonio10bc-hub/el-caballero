@@ -170,7 +170,7 @@ button.lobby-option:active { transform: translateY(1px); box-shadow: 0 1px 0 var
   margin: 0;
   width: 100%;
   font-family: var(--font-title);
-  font-size: 1.08rem;
+  font-size: min(1.08rem, 4.6vw);
   font-weight: 700;
   color: var(--c-ink-soft);
   letter-spacing: 0.01em;
