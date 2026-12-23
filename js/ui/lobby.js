@@ -2,7 +2,7 @@
 import { reportToSim } from '../core/sim.js';
 import { sound } from '../audio.js';
 import { getAnimalLabel } from '../lowpoly3d.js';
-import { ROOM_OPTIONS } from '../rules.js';
+import { MIN_PLAYERS, ROOM_OPTIONS } from '../rules.js';
 import { applyPlayerColor, ensurePlayerColors, PLAYER_COLORS } from './colors.js';
 import { ARROW_DOWN_SVG, ARROW_UP_SVG, CROWN_SVG, EDIT_PENCIL_SVG } from './icons.js';
 import { clearTimeout, setTimeout } from '../core/speed.js';
@@ -135,7 +135,8 @@ export function renderLobby() {
   els.lobbyReorderHint.hidden = !(appState.isHost && players.length > 1);
 
   els.btnStartGame.hidden = !appState.isHost;
-  els.btnStartGame.disabled = players.length === 0;
+  els.btnStartGame.disabled = players.length < MIN_PLAYERS;
+  els.btnStartGame.title = els.btnStartGame.disabled ? `Hacen falta ${MIN_PLAYERS} jugadores` : '';
   els.lobbyWaitHost.hidden = appState.isHost;
 
   // No interrumpir el input de edicion de nombre si llegan votos mientras escribes

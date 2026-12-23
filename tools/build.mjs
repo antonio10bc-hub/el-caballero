@@ -2,9 +2,9 @@
 // 1. Escribe version.json con el commit desplegado (el juego y el simulador lo consultan para cargar solos la version nueva).
 // 2. sw.js: nombre de la copia sin conexion con el commit (cada despliegue guarda una copia nueva y borra
 //    la anterior, sin subir el numero a mano) y lista de archivos sacada del disco (tools/precache.mjs).
-// 3. Une los estilos de css/ en styles.css (una sola descarga) y minifica js/**/*.js y styles.css con
-//    esbuild (sin empaquetar los modulos JS). esbuild llega con npx; si falla, se sirve el codigo tal cual.
-import { writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
+// 3. Con esbuild: une los estilos de css/ en styles.css y los modulos de js/ en js/app.js (una descarga de
+//    cada, en vez de unas cincuenta) y los minifica. esbuild llega con npx; si falla, se sirve el codigo tal cual.
+import { writeFileSync, readFileSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { precacheList, writeSwList } from './precache.mjs';
@@ -43,6 +43,18 @@ const walk = (dir) =>
     const p = path.join(dir, f);
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
+
+// Modulos: index.html solo carga js/app.js; con todo dentro, los demas ya no hacen falta
+try {
+  const all = walk('js').filter((f) => f.endsWith('.js'));
+  esbuild(['js/app.js', '--bundle', '--format=esm', '--target=es2022', '--outfile=js/app.bundle.tmp', '--allow-overwrite']);
+  writeFileSync('js/app.js', readFileSync('js/app.bundle.tmp'));
+  rmSync('js/app.bundle.tmp');
+  all.filter((f) => path.normalize(f) !== path.normalize('js/app.js')).forEach((f) => rmSync(f));
+  console.log(`js/app.js: ${all.length} modulos unidos en un archivo`);
+} catch (err) {
+  console.log('No se pudieron unir los modulos: se sirven por separado', err.message);
+}
 
 const files = [...walk('js').filter((f) => f.endsWith('.js')), 'styles.css'];
 const size = () => files.reduce((n, f) => n + readFileSync(f).length, 0);

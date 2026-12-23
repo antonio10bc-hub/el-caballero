@@ -190,7 +190,10 @@ function connectNetwork() {
   });
 }
 
+const SWITCH_BROKER_MS = 6000;
+let lastSwitchAt = 0;
 function startJoinHandshake() {
+  lastSwitchAt = Date.now();
   const sendJoin = () => {
     network.sendToHost({
       type: 'JOIN',
@@ -203,6 +206,11 @@ function startJoinHandshake() {
   joinRetryTimer = setInterval(() => {
     if (!appState.joinedConfirmed) {
       sendJoin();
+      // Sin respuesta: quiza el anfitrion solo llega al otro servidor. Se va alternando
+      if (Date.now() - lastSwitchAt > SWITCH_BROKER_MS) {
+        lastSwitchAt = Date.now();
+        network.switchBroker();
+      }
     } else {
       clearInterval(joinRetryTimer);
       joinRetryTimer = null;

@@ -64,3 +64,25 @@ test('sesion: tras salir con el boton no se vuelve a la sala al reabrir', { skip
   assert.equal(await again.evaluate(() => window.__ec.appState.view), 'home');
   await ctx.close();
 });
+
+test('salir a mitad de partida: queda eliminado, sus fichas salen y con uno solo se acaba', { skip, timeout: 60000 }, async () => {
+  const { ctx, pages, errors } = await createTable(browser, srv.base, 3);
+  await startGame(pages);
+  await autoplay(pages, { secs: 4 });
+  const carlos = (await room(pages[2])).players.find((p) => p.name === 'Carlos').id;
+  await pages[2].evaluate(() => window.__ec.leaveRoom());
+  await autoplay(pages.slice(0, 2), { secs: 15, until: async (h) => (await room(h)).players.find((p) => p.id === carlos).out === true });
+  const r = await room(pages[0]);
+  assert.equal(r.players.find((p) => p.id === carlos).lives, 0);
+  await pages[1].evaluate(() => window.__ec.leaveRoom());
+  await autoplay(pages.slice(0, 1), { secs: 15, until: async (h) => (await room(h)).turnState === 'finished' });
+  assert.equal((await room(pages[0])).turnState, 'finished');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('un jugador solo no puede empezar', { skip, timeout: 30000 }, async () => {
+  const { ctx, pages } = await createTable(browser, srv.base, 1);
+  assert.equal(await pages[0].$eval('#btn-start-game', (e) => e.disabled), true);
+  await ctx.close();
+});

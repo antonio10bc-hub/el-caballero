@@ -27,11 +27,13 @@ Las especiales se quedan en la mesa (salvo escudo y curación, que se gastan) y 
 - **Dado:** 1-3 (caras 1-1-2-2-3-3) o clásico 1-6.
 - **Especiales:** pocas, normal o muchas.
 
-En **Ajustes** hay sonido, vibración, cómo se juega y velocidad de juego x1/x3 (la decide el anfitrión).
+En **Ajustes** hay sonido, vibración y cómo se juega. La velocidad x1/x3 es una herramienta del simulador y solo la cambia el anfitrión. Hacen falta al menos 2 jugadores para empezar.
 
 ### Conexión
 
-- Si alguien se desconecta, su sitio y sus fichas se quedan en la mesa y **se salta su turno**; al volver sigue jugando.
+- Si alguien se desconecta, su sitio y sus fichas se quedan en la mesa y **se salta su turno**; al volver sigue jugando. Si pasa 2 minutos fuera, queda eliminado.
+- Si alguien pulsa **Salir** a mitad de partida, queda eliminado y sus fichas salen de la mesa.
+- El anfitrión se conecta a los dos servidores MQTT a la vez y cada jugador al que le funcione.
 - Al **recargar** la página se vuelve solo a la misma sala.
 - Si el **anfitrión** se va, el siguiente jugador conectado toma el relevo y la partida continúa.
 - Quien entra con la partida empezada **mira** y juega en la siguiente ronda.
@@ -73,7 +75,7 @@ npm run test:e2e
 
 ## Subir a Vercel
 
-Es una web estática. El build de Vercel (`tools/build.mjs`) solo escribe `version.json` y minifica `js/` y `styles.css` con esbuild (vía `npx`; si falla, se sirve sin minificar). Para probar la versión minificada en local: `node tools/build.mjs --minify` sobre una copia de la carpeta.
+Es una web estática. El build de Vercel (`tools/build.mjs`) escribe `version.json`, une los módulos en `js/app.js` y los estilos en `styles.css` y los minifica con esbuild (vía `npx`; si falla, se sirve tal cual). Para probar la versión minificada en local: `node tools/build.mjs --minify` sobre una copia de la carpeta.
 - Con Vercel CLI: `vercel` dentro de esta carpeta.
 - O sube la carpeta a un repositorio de GitHub e impórtalo en Vercel (Framework Preset: **Other**).
 

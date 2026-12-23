@@ -2,9 +2,11 @@
 // Usa MQTT sobre WebSockets seguros (WSS) con brokers públicos gratuitos.
 // Cambiar a Supabase Realtime, Ably o PartyKit en el futuro solo requiere modificar este archivo.
 
+// El anfitrion esta en los dos a la vez y cada jugador en el que le funcione: asi, si a un movil le
+// falla uno, sigue encontrando su sala. HiveMQ primero: medido desde Espana responde antes.
 const BROKERS = [
-  { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
   { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
+  { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
 ];
 
 // v1: codigos de 5 caracteres y clave secreta en los mensajes al anfitrion (no se mezcla con v0)
@@ -40,13 +42,12 @@ export function loadMqtt() {
 
 export class RoomNetwork {
   constructor() {
-    this.client = null;
+    this.links = new Map(); // indice del broker -> conexion (el anfitrion, todas; un jugador, una)
     this.roomCode = null;
     this.clientId = null;
     this.isHost = false;
     this.onMessage = null;
     this.onStatus = null;
-    this.brokerIndex = 0;
     this._closing = false;
     // Clave de este movil: va en los mensajes al anfitrion, que la recuerda y descarta
     // los que lleguen con el mismo "from" y otra clave (suplantar a otro jugador)
@@ -77,18 +78,17 @@ export class RoomNetwork {
     this.isHost = isHost;
     this.onMessage = onMessage;
     this.onStatus = onStatus;
-    this.brokerIndex = 0;
     this._closing = false;
 
     if (typeof window.mqtt !== 'undefined') {
-      this._connectToBroker(0);
+      this._open();
       return;
     }
     const attempt = (this._attempt = (this._attempt || 0) + 1);
     onStatus?.('connecting', 'Cargando la red...');
     loadMqtt().then(
       () => {
-        if (!this._closing && this._attempt === attempt) this._connectToBroker(0);
+        if (!this._closing && this._attempt === attempt) this._open();
       },
       () => {
         if (!this._closing && this._attempt === attempt) onStatus?.('error', 'No se pudo cargar la librería de red (revisa tu conexión)');
@@ -96,12 +96,40 @@ export class RoomNetwork {
     );
   }
 
+  _open() {
+    this._tries = 0; // intentos seguidos sin conectar (solo un jugador, que cambia de broker)
+    if (this.isHost) BROKERS.forEach((_, i) => this._connectToBroker(i));
+    else this._connectToBroker(0);
+  }
+
+  get connected() {
+    return [...this.links.values()].some((c) => c.connected);
+  }
+
+  _drop(index, { force = true } = {}) {
+    const client = this.links.get(index);
+    this.links.delete(index);
+    try {
+      client?.end(force);
+    } catch (_) {
+      // Ignorar
+    }
+  }
+
+  // Jugador sin respuesta del anfitrion: prueba con el otro broker
+  switchBroker() {
+    if (LOCAL_MODE || this._closing || this.isHost || !this.links.size) return;
+    const [index] = this.links.keys();
+    this._drop(index, { force: false }); // con despedida: que no salte la ultima voluntad
+    this._connectToBroker((index + 1) % BROKERS.length);
+  }
+
   _connectToBroker(index) {
-    if (this._closing) return;
+    if (this._closing || this.links.has(index)) return;
     const broker = BROKERS[index];
     const topics = this._topics(this.roomCode, this.clientId);
 
-    this.onStatus?.('connecting', `Conectando (${broker.name})...`);
+    if (!this.connected) this.onStatus?.('connecting', `Conectando (${broker.name})...`);
 
     // Última voluntad (LWT): si un móvil se cae de golpe (recarga, sin cobertura), avisa automáticamente.
     // Se envía a los dos canales: quien sea anfitrión en ese momento la recibe por to-host y el resto por broadcast.
@@ -116,7 +144,7 @@ export class RoomNetwork {
     const client = window.mqtt.connect(broker.url, {
       clientId: mqttClientId,
       clean: true,
-      connectTimeout: 5500,
+      connectTimeout: 12000,
       reconnectPeriod: 2000,
       keepalive: 25,
       will: {
@@ -127,31 +155,28 @@ export class RoomNetwork {
       },
     });
 
-    this.client = client;
+    this.links.set(index, client);
+    const alive = () => !this._closing && this.links.get(index) === client;
+    // El jugador que no conecta pasa al siguiente; el anfitrion insiste en los dos
+    const canFallBack = () => !this.isHost && !connectedOnce;
+    const tryNext = () => {
+      if (!alive() || !canFallBack()) return;
+      this._tries += 1;
+      this._drop(index);
+      this._connectToBroker((index + 1) % BROKERS.length);
+    };
 
-    // Si el broker primario no conecta en 6s, probar el secundario automáticamente
-    if (index < BROKERS.length - 1) {
-      fallbackTimer = setTimeout(() => {
-        if (!connectedOnce && !this._closing && this.client === client) {
-          try {
-            client.end(true);
-          } catch (_) {
-            // Ignorar
-          }
-          this.brokerIndex = index + 1;
-          this._connectToBroker(this.brokerIndex);
-        }
-      }, 6000);
-    }
+    // Cada vuelta espera un poco mas, por si la red es lenta y no es cosa del broker
+    fallbackTimer = setTimeout(tryNext, Math.min(12000, 6000 + 2000 * this._tries));
 
     client.on('connect', () => {
-      if (this._closing || this.client !== client) return;
+      if (!alive()) return;
       connectedOnce = true;
+      this._tries = 0;
       if (fallbackTimer) clearTimeout(fallbackTimer);
 
       const subs = [topics.broadcast, topics.direct];
       if (this.isHost) subs.push(topics.host);
-      this._subscribedHost = this.isHost;
 
       client.subscribe(subs, { qos: 0 }, (err) => {
         if (err) {
@@ -163,28 +188,23 @@ export class RoomNetwork {
     });
 
     client.on('reconnect', () => {
-      if (this._closing || this.client !== client) return;
-      this.onStatus?.('connecting', 'Reconectando...');
+      if (!alive()) return;
+      if (!this.connected) this.onStatus?.('connecting', 'Reconectando...');
     });
 
     client.on('error', () => {
-      if (this._closing || this.client !== client) return;
-      if (!connectedOnce && index < BROKERS.length - 1) {
-        if (fallbackTimer) clearTimeout(fallbackTimer);
-        try {
-          client.end(true);
-        } catch (_) {
-          // Ignorar
-        }
-        this.brokerIndex = index + 1;
-        this._connectToBroker(this.brokerIndex);
-      } else {
+      if (!alive()) return;
+      if (canFallBack()) {
+        // Falla al momento: al otro ya, y si tambien fallo, con pausa para no insistir sin parar
+        clearTimeout(fallbackTimer);
+        fallbackTimer = setTimeout(tryNext, this._tries < BROKERS.length - 1 ? 0 : 2500);
+      } else if (!this.connected) {
         this.onStatus?.('error', 'Error de conexión');
       }
     });
 
     client.on('message', (_topic, payloadBuffer) => {
-      if (this._closing || this.client !== client) return;
+      if (!alive()) return;
       try {
         const msg = JSON.parse(payloadBuffer.toString());
         this.onMessage?.(msg);
@@ -204,7 +224,7 @@ export class RoomNetwork {
     const topics = this._topics(this.roomCode, clientId);
     const channel = new BroadcastChannel(`${TOPIC_PREFIX}/${this.roomCode}`);
     channel.onmessage = (e) => {
-      if (this._closing || this.client !== fake) return;
+      if (this._closing || this.links.get(0) !== fake) return;
       const { topic, payload } = e.data || {};
       const subs = [topics.broadcast, topics.direct];
       if (this.isHost) subs.push(topics.host);
@@ -227,10 +247,10 @@ export class RoomNetwork {
         channel.close();
       },
     };
-    this.client = fake;
+    this.links.set(0, fake);
     // Como la ultima voluntad de MQTT: al cerrar o recargar la pestana se avisa a la mesa
     const onHide = () => {
-      if (this.client === fake && !this._closing) fake.publish(topics.broadcast, JSON.stringify({ type: 'DROPPED', from: clientId }));
+      if (this.links.get(0) === fake && !this._closing) fake.publish(topics.broadcast, JSON.stringify({ type: 'DROPPED', from: clientId }));
     };
     window.addEventListener('pagehide', onHide, { once: true });
     setTimeout(() => this.onStatus?.('connected', 'Conectado · local'), 0);
@@ -240,24 +260,33 @@ export class RoomNetwork {
   setHostRole(isHost) {
     if (this.isHost === isHost) return;
     this.isHost = isHost;
-    if (LOCAL_MODE || !this.client || !this.roomCode) return;
+    if (LOCAL_MODE || !this.links.size || !this.roomCode) return;
     const topics = this._topics(this.roomCode, this.clientId);
-    try {
-      if (isHost) this.client.subscribe(topics.host, { qos: 0 });
-      else this.client.unsubscribe(topics.host);
-    } catch (_) {
-      // Ignorar
+    if (isHost) {
+      this.links.forEach((c) => c.subscribe(topics.host, { qos: 0 }));
+      BROKERS.forEach((_, i) => this._connectToBroker(i));
+      return;
     }
+    // Se queda con una conexion que funcione y suelta las demas (con despedida, sin ultima voluntad)
+    const all = [...this.links.keys()];
+    const keep = all.find((i) => this.links.get(i).connected) ?? all[0];
+    all.filter((i) => i !== keep).forEach((i) => this._drop(i, { force: false }));
+    this.links.get(keep).unsubscribe(topics.host);
   }
 
   _publish(topic, payload) {
-    if (!this.client || !this.client.connected) return false;
-    try {
-      this.client.publish(topic, JSON.stringify({ ...payload, from: this.clientId }), { qos: 0 });
-      return true;
-    } catch (_) {
-      return false;
-    }
+    const text = JSON.stringify({ ...payload, from: this.clientId });
+    let sent = false;
+    this.links.forEach((c) => {
+      if (!c.connected) return;
+      try {
+        c.publish(topic, text, { qos: 0 });
+        sent = true;
+      } catch (_) {
+        // Ignorar
+      }
+    });
+    return sent;
   }
 
   sendToHost(payload) {
@@ -282,22 +311,12 @@ export class RoomNetwork {
   // para salir a proposito; al recargar avisa la ultima voluntad (DROPPED) y se mantiene el sitio.
   disconnect({ silent = false } = {}) {
     this._closing = true;
-    if (this.client) {
-      try {
-        if (!silent && this.client.connected && this.roomCode) {
-          const topics = this._topics(this.roomCode, this.clientId);
-          const byeTopic = this.isHost ? topics.broadcast : topics.host;
-          const byeMsg = this.isHost
-            ? { type: 'HOST_CLOSED', from: this.clientId }
-            : { type: 'LEAVE', from: this.clientId, ...(this.secret ? { s: this.secret } : {}) };
-          this.client.publish(byeTopic, JSON.stringify(byeMsg));
-        }
-        this.client.end(true);
-      } catch (_) {
-        // Ignorar
-      }
-      this.client = null;
+    if (!silent && this.links.size && this.roomCode) {
+      const topics = this._topics(this.roomCode, this.clientId);
+      if (this.isHost) this._publish(topics.broadcast, { type: 'HOST_CLOSED' });
+      else this._publish(topics.host, { type: 'LEAVE', ...(this.secret ? { s: this.secret } : {}) });
     }
+    [...this.links.keys()].forEach((i) => this._drop(i));
     this.roomCode = null;
   }
 }

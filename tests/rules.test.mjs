@@ -8,6 +8,8 @@ import {
   addTileToPlayer,
   countTileKindsOnBoard,
   drawRandomTileKind,
+  eliminateQuitters,
+  gameResult,
   springTargetIndex,
   rollReachPath,
   getNextAliveTurnIndex,
@@ -160,4 +162,11 @@ test('mensajes de la red: ids, nombres y salas recibidas se validan', () => {
   assert.equal(sanitizeRoomState(null), false);
   assert.equal(isPlausibleRoomVersion({ rev: 1e9 }, { rev: 10 }), false);
   assert.equal(isPlausibleRoomVersion({ rev: 30, hostEpoch: 2 }, { rev: 10, hostEpoch: 1 }), true);
+});
+
+test('eliminateQuitters: quien se va queda sin vidas y, si solo queda uno, la partida acaba', () => {
+  const r = room([player('a'), player('b', ['normal'], { quit: true }), player('c', ['normal'], { quit: true, lives: 0 })]);
+  assert.deepEqual(eliminateQuitters(r).map((p) => p.id), ['b']);
+  assert.deepEqual(r.outOrder, ['b']);
+  assert.deepEqual(gameResult(r), { over: true, winnerId: 'a' });
 });

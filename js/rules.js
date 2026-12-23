@@ -6,6 +6,8 @@ export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 5;
 // Tope de moviles en una sala (jugadores y espectadores)
 export const MAX_PLAYERS = 10;
+// Con uno solo no hay partida: al perder no quedaria nadie
+export const MIN_PLAYERS = 2;
 export const INITIAL_LIVES = 3;
 export const MIN_TILES = 1;
 export const MAX_TILES = 12;
@@ -359,6 +361,18 @@ export function removeEliminated(room) {
   });
   if (dead.length) room.knightGlobalIndex = -1;
   return dead;
+}
+
+// Quien se ha ido de la partida (boton Salir, o demasiado tiempo desconectado) queda eliminado: sus
+// fichas salen con las de los demas eliminados. Devuelve los que acaban de caer.
+export function eliminateQuitters(room) {
+  const gone = room.players.filter((p) => p.quit && p.lives > 0);
+  gone.forEach((p) => {
+    p.lives = 0;
+    if (!room.outOrder) room.outOrder = [];
+    room.outOrder.push(p.id);
+  });
+  return gone;
 }
 
 // ==================== TURNOS ====================

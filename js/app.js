@@ -340,8 +340,7 @@ function bindEvents() {
   els.btnPlayAgain.addEventListener('click', () => {
     sound.unlock();
     sound.playGameStart();
-    if (appState.isHost) startNewRoundAsHost(false);
-    else network.sendToHost({ type: 'REMATCH' });
+    startNewRoundAsHost(false); // solo lo tiene el anfitrion (ver ui/gameOver.js)
   });
 
   els.btnKeepWatching.addEventListener('click', () => {
@@ -403,7 +402,8 @@ function init() {
   }
 
   bindEvents();
-  start3DLoop();
+  // La escena 3D, despues de pintar la portada: prepararla bloquea los moviles lentos
+  requestAnimationFrame(() => realSetTimeout(start3DLoop, 120));
   const resumed = resumeSavedSession({ preferCode: linkCode });
   if (linkCode && !resumed && !SIM_SLOT) joinRoom();
   bindSimBridge(resumed);

@@ -26,7 +26,7 @@ import {
   stepDownAsHost,
 } from './presence.js';
 import { BANNER_TEXTS, hostMarkReady } from '../host/opening.js';
-import { broadcastState, makePlayerRecord, normalizeBoardIndices, setGameSpeed, startNewRoundAsHost } from '../host/room.js';
+import { broadcastState, makePlayerRecord, normalizeBoardIndices } from '../host/room.js';
 import {
   hostHandleDrawnOk,
   hostHandleDrawTile,
@@ -34,6 +34,7 @@ import {
   hostHandleReact,
   hostHandleRollDice,
   hostHandleSendTiles,
+  hostRemoveQuitters,
 } from '../host/turn.js';
 import {
   handleKnightImpactEvent,
@@ -235,19 +236,6 @@ function handleHostMessage(msg) {
       break;
     }
 
-    case 'REMATCH': {
-      if (appState.room.phase === 'playing' && appState.room.turnState === 'finished') {
-        if (msg.from !== myClientId) sound.playGameStart();
-        startNewRoundAsHost(false);
-      }
-      break;
-    }
-
-    case 'SET_SPEED': {
-      if (isRoomMember(msg.from)) setGameSpeed(msg.speed);
-      break;
-    }
-
     case 'DRAW_TILE': {
       hostHandleDrawTile(msg.from);
       break;
@@ -286,8 +274,12 @@ function handleHostMessage(msg) {
     case 'LEAVE': {
       const idx = appState.room.players.findIndex((pl) => pl.id === msg.from);
       if (idx !== -1 && appState.room.phase === 'playing') {
-        // En partida su sitio (y sus fichas) se quedan en la mesa; se salta su turno
+        // Se va a proposito: queda eliminado y sus fichas salen de la mesa (quien solo miraba, se quita)
+        const p = appState.room.players[idx];
+        const last = appState.room.turnState === 'finished';
         markPlayerOffline(msg.from);
+        if (!last) p.quit = true;
+        hostRemoveQuitters();
       } else if (idx !== -1 && !appState.room.players[idx].isHost) {
         const leftName = appState.room.players[idx].name;
         appState.room.players.splice(idx, 1);
@@ -475,6 +467,9 @@ function handleClientMessage(msg) {
       // El anfitrion se ha ido a proposito: el relevo empieza ya, pero escalonado por orden de mesa
       // (si todos lo tomaran a la vez habria varios anfitriones peleando)
       if (msg.from === currentHostId()) {
+        // Se ha ido a proposito: quien tome el relevo le elimina de la partida
+        const old = appState.room.players.find((p) => p.id === msg.from);
+        if (old && appState.room.phase === 'playing') old.quit = true;
         netState.lastHostMsgAt = Date.now() - HOST_SILENCE_MS;
         netState.hostDroppedAt = 0;
       }

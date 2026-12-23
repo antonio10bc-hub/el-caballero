@@ -2,7 +2,7 @@
 import * as rules from '../rules.js';
 import { sound } from '../audio.js';
 import { getAnimalLabel } from '../lowpoly3d.js';
-import { buildTrack, ROOM_OPTIONS } from '../rules.js';
+import { buildTrack, MIN_PLAYERS, ROOM_OPTIONS } from '../rules.js';
 import { PLAYER_COLORS } from '../ui/colors.js';
 import { wakeLock } from '../wakeLock.js';
 import { applyGameSpeed, GAME_SPEEDS } from '../core/speed.js';
@@ -13,13 +13,10 @@ import { runOpeningSequence } from './opening.js';
 import { renderLobby } from '../ui/lobby.js';
 import { closeSettingsMenu, renderCurrentView, showToast, switchView, tryLockLandscape } from '../ui/shell.js';
 
+// La velocidad solo la decide el anfitrion
 export function setGameSpeed(speed) {
+  if (!appState.room || !appState.isHost) return;
   const next = GAME_SPEEDS.includes(Number(speed)) ? Number(speed) : 1;
-  if (!appState.room) return;
-  if (!appState.isHost) {
-    network.sendToHost({ type: 'SET_SPEED', speed: next });
-    return;
-  }
   appState.room.gameSpeed = next;
   applyGameSpeed(next);
   broadcastState();
@@ -121,6 +118,13 @@ export function normalizeBoardIndices() {
 
 export function startNewRoundAsHost(resolveVotes = false, { briefing = false } = {}) {
   if (!appState.isHost) return;
+  // Quien se fue de la partida anterior no vuelve a salir en esta
+  appState.room.players = appState.room.players.filter((p) => !(p.quit && p.connected === false));
+  if (appState.room.players.length < MIN_PLAYERS) {
+    showToast(`Hacen falta ${MIN_PLAYERS} jugadores`);
+    if (appState.room.phase === 'playing') returnToLobby();
+    return;
+  }
   stopTurnTimers();
   clearPendingSteps();
 
@@ -141,6 +145,7 @@ export function startNewRoundAsHost(resolveVotes = false, { briefing = false } =
     p.lives = maxLives();
     p.spectator = false;
     p.out = false;
+    delete p.quit;
     p.outAnnounced = false;
     p.tileColors = [idx % 2 === 0 ? 'sand' : 'terracotta'];
     p.tileKinds = ['normal'];
@@ -186,6 +191,10 @@ export function startNewRoundAsHost(resolveVotes = false, { briefing = false } =
 export function startGameFromLobby() {
   if (!appState.isHost) return;
   sound.unlock();
+  if (appState.room.players.length < MIN_PLAYERS) {
+    showToast(`Hacen falta ${MIN_PLAYERS} jugadores`);
+    return;
+  }
   sound.playGameStart();
   tryLockLandscape();
   wakeLock.enable();
@@ -201,6 +210,8 @@ export function returnToLobby() {
   stopTurnTimers();
   clearPendingSteps();
   ui.boardPeanaCanvas = null;
+  appState.room.players = appState.room.players.filter((p) => !(p.quit && p.connected === false));
+  appState.room.players.forEach((p) => delete p.quit);
   appState.room.phase = 'lobby';
   appState.room.animalVotes = {};
   appState.room.turnState = 'waiting_roll';

@@ -8,6 +8,7 @@ import {
   applyLivesChange,
   buildTrack,
   consumeTile,
+  eliminateQuitters,
   ensureTileColors,
   gameResult,
   hopFlipsDirection,
@@ -26,7 +27,7 @@ import {
   myClientId,
   network,
 } from '../core/state.js';
-import { turnTimeout } from '../core/timers.js';
+import { stopTurnTimers, turnTimeout } from '../core/timers.js';
 import { runRoulette } from './opening.js';
 import { addTileToPlayer, broadcastState } from './room.js';
 import { renderBoard } from '../ui/board.js';
@@ -307,7 +308,23 @@ function stompThen(landed, apply) {
   }, STOMP_IMPACT_MS);
 }
 
+// Alguien se ha ido de la partida: en cuanto la mesa espera un toque (nada se esta moviendo) se le
+// elimina y sigue quien tenia el turno, o el siguiente si era el suyo.
+const WAITING_STATES = ['waiting_draw', 'drawing', 'choosing_target', 'placing_received', 'waiting_roll'];
+export function hostRemoveQuitters() {
+  const room = appState.room;
+  if (!appState.isHost || room?.phase !== 'playing' || !WAITING_STATES.includes(room.turnState)) return;
+  if (!room.players.some((p) => p.quit && p.lives > 0)) return;
+  stopTurnTimers();
+  room.drawnTile = null;
+  room.pendingTiles = null;
+  room.turnState = 'moving_knight';
+  room.turnIndex = (room.turnIndex - 1 + room.players.length) % room.players.length;
+  finishTurnAfterLanding();
+}
+
 export function finishTurnAfterLanding() {
+  eliminateQuitters(appState.room);
   const result = gameResult(appState.room);
   if (result.over) {
     broadcastState();

@@ -21,6 +21,7 @@ import {
   currentTurnPlayer,
   finishTurnAfterLanding,
   hostHandlePlaceReceived,
+  hostRemoveQuitters,
   hostSync,
   triggerHostStep,
 } from '../host/turn.js';
@@ -37,6 +38,8 @@ export const PRESENCE_TICK_MS = 2000;
 const OFFLINE_AFTER_MS = 10000;
 const LOBBY_REMOVE_AFTER_MS = 30000;
 const SKIP_TURN_GRACE_MS = 6000;
+// En partida, quien lleva este tiempo fuera queda eliminado (la mesa no juega contra un fantasma)
+const QUIT_AFTER_MS = 120000;
 export const HOST_SILENCE_MS = 10000;
 const HOST_DROPPED_GRACE_MS = 6000;
 const MIGRATION_STEP_MS = 2500;
@@ -62,6 +65,7 @@ export function markPlayerSeen(id) {
   if (p && p.connected === false) {
     p.connected = true;
     p.offSince = null;
+    if (p.lives > 0) delete p.quit;
     sound.playPlayerJoin();
     noticeAll(`${p.name} ha vuelto a la mesa`);
     broadcastState();
@@ -118,6 +122,12 @@ function hostPresenceTick() {
     maybeFinishBriefing();
     return;
   }
+  room.players.forEach((p) => {
+    if (p.quit || p.lives <= 0 || p.connected !== false || now - (p.offSince || now) < QUIT_AFTER_MS) return;
+    p.quit = true;
+    noticeAll(`${p.name} lleva mucho fuera: sale de la partida`);
+  });
+  hostRemoveQuitters();
   // Turno de alguien desconectado: tras un margen se salta
   const cur = currentTurnPlayer();
   const waitingOnTurnPlayer = ['waiting_draw', 'drawing', 'choosing_target', 'waiting_roll'].includes(room.turnState);
