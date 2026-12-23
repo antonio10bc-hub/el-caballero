@@ -100,6 +100,8 @@ export function handleNetworkMessage(msg) {
   // Lo que yo mismo publico tambien me llega: no hay nada que hacer con ello
   if (msg.from === myClientId) return;
   if (!isValidPlayerId(msg.from)) return;
+  // Un bot vive en el anfitrion y no manda nada por la red: seria alguien haciendose pasar por el
+  if (appState.room?.players?.some((p) => p.id === msg.from && p.bot)) return;
 
   if (appState.isHost) {
     if (overRateLimit(msg.from)) return;

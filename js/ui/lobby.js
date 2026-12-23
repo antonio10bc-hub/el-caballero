@@ -2,11 +2,12 @@
 import { reportToSim } from '../core/sim.js';
 import { sound } from '../audio.js';
 import { getAnimalLabel } from '../lowpoly3d.js';
-import { MIN_PLAYERS, ROOM_OPTIONS } from '../rules.js';
+import { MAX_PLAYERS, MIN_PLAYERS, ROOM_OPTIONS } from '../rules.js';
 import { applyPlayerColor, ensurePlayerColors, PLAYER_COLORS } from './colors.js';
 import { ARROW_DOWN_SVG, ARROW_UP_SVG, CROWN_SVG, EDIT_PENCIL_SVG } from './icons.js';
 import { clearTimeout, setTimeout } from '../core/speed.js';
 import { appState, els, myClientId, network, roomSettings, tallyAnimalVotes, ui } from '../core/state.js';
+import { addBot, removeBot } from '../host/bots.js';
 import { broadcastState, reorderPlayer, setRoomOption } from '../host/room.js';
 import { ensureLobbyPeanaGridBuilt, lobbyPeanaSlots, updateLobbyPeanaSizing } from './peana3d.js';
 import { showToast } from './shell.js';
@@ -201,7 +202,9 @@ export function renderLobby() {
         ? `${p.isHost ? 'Anfitrión' : 'Jugador'} · ${getAnimalLabel(voteForPlayer)}`
         : p.isHost
           ? 'Anfitrión'
-          : 'Jugador';
+          : p.bot
+            ? 'Bot'
+            : 'Jugador';
       if (p.connected === false) {
         li.classList.add('player-row-offline');
         tagsEl.textContent = 'Desconectado…';
@@ -235,6 +238,17 @@ export function renderLobby() {
         });
 
         right.append(upBtn, downBtn);
+      }
+
+      if (appState.isHost && p.bot) {
+        const rmBtn = document.createElement('button');
+        rmBtn.className = 'reorder-btn bot-remove-btn';
+        rmBtn.type = 'button';
+        rmBtn.setAttribute('aria-label', `Quitar a ${p.name}`);
+        rmBtn.title = 'Quitar bot';
+        rmBtn.textContent = '✕';
+        rmBtn.addEventListener('click', () => removeBot(p.id));
+        right.append(rmBtn);
       }
 
       if (isMe) {
@@ -290,6 +304,22 @@ export function renderLobby() {
       li.append(left, right);
       els.lobbyPlayerList.appendChild(li);
     });
+    // Sitio libre: el anfitrion puede sentar un bot
+    if (appState.isHost && players.length < MAX_PLAYERS) {
+      const li = document.createElement('li');
+      li.className = 'player-row-ghost';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-add-bot';
+      btn.className = 'add-bot-btn';
+      btn.textContent = '＋ Añadir bot';
+      btn.addEventListener('click', () => {
+        addBot();
+        document.getElementById('btn-add-bot')?.scrollIntoView({ block: 'nearest' });
+      });
+      li.append(btn);
+      els.lobbyPlayerList.appendChild(li);
+    }
     animateLobbyRowMoves(prevRowTops);
   }
 }
@@ -320,7 +350,7 @@ function lobbyRowPointerDown(e, li) {
   if (!appState.isHost || ui.isEditingMyName || lobbyDrag) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target.closest('button, input, form')) return;
-  if (els.lobbyPlayerList.children.length < 2) return;
+  if (appState.room.players.length < 2) return;
   lobbyDrag = { li, pid: li.dataset.pid, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false };
   lobbyDrag.timer = setTimeout(startLobbyDrag, LOBBY_HOLD_MS);
   li.classList.add('player-row-pressing');
@@ -333,7 +363,7 @@ function startLobbyDrag() {
   const d = lobbyDrag;
   if (!d || !d.li.isConnected) { stopLobbyDrag(); return; }
   const listEl = els.lobbyPlayerList;
-  const rows = [...listEl.children];
+  const rows = [...listEl.querySelectorAll(':scope > .player-row[data-pid]')];
   rows.forEach((r) => r.getAnimations().forEach((a) => a.finish()));
   // Coordenadas de contenido (sumando el scroll) para que la lista pueda desplazarse durante el arrastre
   d.scroll0 = listEl.scrollTop;

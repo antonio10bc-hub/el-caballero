@@ -29,6 +29,8 @@ Las especiales se quedan en la mesa (salvo escudo y curación, que se gastan) y 
 
 En **Ajustes** hay sonido, vibración y cómo se juega. La velocidad x1/x3 es una herramienta del simulador y solo la cambia el anfitrión. Hacen falta al menos 2 jugadores para empezar.
 
+**Bots:** el anfitrión puede llenar sitios libres con **＋ Añadir bot** en la lista de la mesa (y quitarlos con la ✕). Juegan solos desde el móvil del anfitrión; como no tienen pantalla, sus fichas aparecen en el móvil de la persona anterior de la mesa cuando reciben una ficha o tienen encima el caballo.
+
 ### Conexión
 
 - Si alguien se desconecta, su sitio y sus fichas se quedan en la mesa y **se salta su turno**; al volver sigue jugando. Si pasa 2 minutos fuera, queda eliminado.
@@ -84,6 +86,7 @@ Es una web estática. El build de Vercel (`tools/build.mjs`) escribe `version.js
 - `index.html` y `styles.css`: interfaz mobile-first en horizontal (Inicio, Lobby y Tablero).
 - `js/app.js`: estado de la sala, flujo de turnos del anfitrión, presencia y relevo del anfitrión, sincronización de reloj y pantallas.
 - `js/rules.js`: reglas puras sin DOM ni red (tipos de ficha, opciones de sala, carril, colocación de fichas, muelle, recorrido del dado, turnos, bolsa y votos). Es lo que cubren los tests.
+- `js/bots.js`: qué decide un bot (reglas puras, con tests). `js/host/bots.js` los sienta y juega sus turnos; `js/ui/botBoard.js` elige en qué móvil se ven sus fichas.
 - `js/effects.js`: efectos visuales sueltos (destellos, corazón roto, explosión, fichas volando).
 - `js/network.js`: capa de red aislada (MQTT sobre WSS con brokers públicos, o `?net=local` entre pestañas). Se puede cambiar a Supabase Realtime o Ably tocando solo este archivo.
 - `js/lowpoly3d.js`: peanas y objetos voxel low poly.

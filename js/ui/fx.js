@@ -18,12 +18,13 @@ import { appState, els, myClientId, tileKind, tileKindIcon, ui } from '../core/s
 import { pendingStepTimers } from '../core/timers.js';
 import { LANDING_PAUSE_MS } from '../host/turn.js';
 import { reachBorderEl, renderBoard, renderTurnDock } from './board.js';
+import { boardPlayerId, shownPlayerId } from './botBoard.js';
 import { mountPeanaOnCard, startPeanaStomp } from './peana3d.js';
 import { setKnightHere, showToast } from './shell.js';
 import { playBagRevealAnimation } from './turnStage.js';
 
 export function handleKnightStomp(msg) {
-  const isMine = msg.playerId === myClientId;
+  const isMine = msg.playerId === shownPlayerId();
   if (isMine || appState.isHost) sound.playStompUp();
   if (!isMine || !ui.boardPeanaCanvas) return;
   startPeanaStomp();
@@ -158,7 +159,7 @@ export let damagedTile = null;
 
 export function handleKnightImpactEvent(impactMsg) {
   const effect = impactMsg.effect || 'normal';
-  const isMine = impactMsg.victimId === myClientId;
+  const isMine = impactMsg.victimId === shownPlayerId();
   const card = isMine
     ? els.tilesRow.querySelector(`.tile-card[data-tile-index="${impactMsg.tileIndex}"]`)
     : null;
@@ -285,11 +286,13 @@ function applyKnightLandingVisuals(stepMsg = null) {
   document.querySelectorAll('.reach-dice').forEach((d) => d.remove());
   reachBorderEl?.classList.remove('reach-border-on', 'reach-border-chosen');
 
-  const isOnMyPhone = knight.playerId === myClientId;
+  // El caballo entra o sale de las fichas de un bot que ensena este movil: se cambia de tablero
+  if (boardPlayerId() !== shownPlayerId()) renderBoard();
+  const isOnMyPhone = knight.playerId === shownPlayerId();
 
   els.tilesStage.classList.toggle('tiles-stage-reverse', appState.room.direction === -1);
   els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
-    setKnightHere(isOnMyPhone);
+  setKnightHere(isOnMyPhone);
 
   const medallions = els.tableRadar.querySelectorAll('.radar-medallion');
   medallions.forEach((node) => {

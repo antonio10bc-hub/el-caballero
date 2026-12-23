@@ -14,6 +14,7 @@ import {
   startPresenceLoop,
 } from './connection.js';
 import { requestStateSync } from './protocol.js';
+import { scheduleBots } from '../host/bots.js';
 import { maybeFinishBriefing, runOpeningSequence } from '../host/opening.js';
 import { broadcastState, normalizeBoardIndices } from '../host/room.js';
 import {
@@ -96,7 +97,7 @@ function hostPresenceTick() {
   network.broadcast({ type: 'HOST_BEAT', epoch: room.hostEpoch || 0, rev: room.rev || 0 });
 
   room.players.forEach((p) => {
-    if (p.id === myClientId) return;
+    if (p.id === myClientId || p.bot) return;
     if (!lastSeen.has(p.id)) lastSeen.set(p.id, now);
     if (p.connected !== false && now - lastSeen.get(p.id) > OFFLINE_AFTER_MS) markPlayerOffline(p.id);
   });
@@ -128,6 +129,7 @@ function hostPresenceTick() {
     noticeAll(`${p.name} lleva mucho fuera: sale de la partida`);
   });
   hostRemoveQuitters();
+  scheduleBots();
   // Turno de alguien desconectado: tras un margen se salta
   const cur = currentTurnPlayer();
   const waitingOnTurnPlayer = ['waiting_draw', 'drawing', 'choosing_target', 'waiting_roll'].includes(room.turnState);
@@ -168,8 +170,8 @@ function clientPresenceTick() {
   if (silence < HOST_SILENCE_MS) return;
   // Relevo por orden de mesa entre los conectados: el primero espera menos
   const hostId = currentHostId();
-  const candidates = appState.room.players.filter((p) => p.id !== hostId && p.connected !== false && !p.spectator);
-  const spectators = appState.room.players.filter((p) => p.id !== hostId && p.connected !== false && p.spectator);
+  const candidates = appState.room.players.filter((p) => p.id !== hostId && !p.bot && p.connected !== false && !p.spectator);
+  const spectators = appState.room.players.filter((p) => p.id !== hostId && !p.bot && p.connected !== false && p.spectator);
   const rank = [...candidates, ...spectators].findIndex((p) => p.id === myClientId);
   if (rank < 0) return;
   if (silence >= HOST_SILENCE_MS + rank * MIGRATION_STEP_MS) becomeHost();

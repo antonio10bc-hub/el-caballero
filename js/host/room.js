@@ -9,6 +9,7 @@ import { applyGameSpeed, GAME_SPEEDS } from '../core/speed.js';
 import { appState, maxLives, myClientId, network, roomSettings, tallyAnimalVotes, ui } from '../core/state.js';
 import { clearPendingSteps, stopTurnTimers } from '../core/timers.js';
 import { leaveRoom, saveRoomSnapshot } from '../net/connection.js';
+import { scheduleBots } from './bots.js';
 import { runOpeningSequence } from './opening.js';
 import { renderLobby } from '../ui/lobby.js';
 import { closeSettingsMenu, renderCurrentView, showToast, switchView, tryLockLandscape } from '../ui/shell.js';
@@ -88,6 +89,7 @@ export function broadcastState() {
   });
   if (!sent) appState.room.rev = prevRev;
   saveRoomSnapshot();
+  scheduleBots();
 }
 
 export function normalizeBoardIndices() {
@@ -165,7 +167,8 @@ export function startNewRoundAsHost(resolveVotes = false, { briefing = false } =
   appState.room.turnIndex = 0;
   // Desde el lobby: primero la pantalla de "¿listos?" con las reglas; luego la ruleta de quien empieza
   appState.room.turnState = briefing ? 'briefing' : 'opening';
-  appState.room.readyIds = [];
+  // Los bots siempre estan listos
+  appState.room.readyIds = appState.room.players.filter((p) => p.bot).map((p) => p.id);
   appState.room.drawnTile = null;
   appState.room.turnNo = (appState.room.turnNo || 0) + 1;
   appState.room.lastRoll = null;

@@ -302,7 +302,7 @@ const FRESH_ROOM_PROBE_MS = 8000;
 let freshRoomAt = 0;
 export function roomCodeLooksTaken() {
   const room = appState.room;
-  return room.phase === 'lobby' && room.players.length === 1 && Date.now() - freshRoomAt < FRESH_ROOM_PROBE_MS;
+  return room.phase === 'lobby' && room.players.filter((p) => !p.bot).length === 1 && Date.now() - freshRoomAt < FRESH_ROOM_PROBE_MS;
 }
 export function moveToNewRoomCode() {
   appState.roomCode = generateRoomCode();

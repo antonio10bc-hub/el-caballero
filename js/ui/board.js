@@ -8,6 +8,7 @@ import { applyPlayerColor, getPlayerColor } from './colors.js';
 import { DIE_ANIMAL_SVG, miniDie, SHIELD_SVG } from './icons.js';
 import { appState, els, maxDieValue, maxLives, myClientId, network, tileKind, tileKindIcon, ui } from '../core/state.js';
 import { currentTurnPlayer, hostHandlePlaceReceived } from '../host/turn.js';
+import { boardPlayerId, shownPlayerId } from './botBoard.js';
 import { damagedTile, playReceiveAnimation, receiveReadyAt } from './fx.js';
 import { renderGameOver } from './gameOver.js';
 import { mountPeanaOnCard } from './peana3d.js';
@@ -71,7 +72,10 @@ export function placeReceivedTile(side) {
 
 export function renderBoard() {
   const players = appState.room.players;
-  const myIndex = players.findIndex((p) => p.id === myClientId);
+  // Casi siempre soy yo; a ratos, un bot al que este movil le ensena las fichas (ver botBoard.js)
+  const shownId = boardPlayerId();
+  const prevShown = { id: els.tilesRow.dataset.playerId, colors: els.tilesRow.dataset.colors };
+  const myIndex = players.findIndex((p) => p.id === shownId);
   const me =
     myIndex >= 0
       ? players[myIndex]
@@ -84,7 +88,7 @@ export function renderBoard() {
 
   els.boardSeatPill.textContent = myIndex >= 0 ? `#${myIndex + 1}` : '#';
   applyPlayerColor(els.boardSeatPill, me.color);
-  els.boardPlayerName.textContent = me.name;
+  els.boardPlayerName.textContent = me.bot ? `${me.name} (bot)` : me.name;
   // Tarjeta de mi color (como en el lobby) con numero, nombre y vidas
   const myPc = me.color ? getPlayerColor(me) : null;
   els.boardIdentity.classList.toggle('board-identity-colored', Boolean(myPc));
@@ -97,7 +101,7 @@ export function renderBoard() {
 
   els.boardLives.innerHTML = '';
   const currentLives = typeof me.lives === 'number' ? me.lives : maxLives();
-  const prevLives = seenLives.has(myClientId) ? seenLives.get(myClientId) : currentLives;
+  const prevLives = seenLives.has(shownId) ? seenLives.get(shownId) : currentLives;
   for (let i = 0; i < maxLives(); i++) {
     const wrap = document.createElement('span');
     wrap.innerHTML = SHIELD_SVG;
@@ -148,7 +152,7 @@ export function renderBoard() {
     node.append(num, sub, knightMark);
     // Vidas perdidas de los demas: "-1" con corazon saliendo de su medallon
     const prev = seenLives.has(p.id) ? seenLives.get(p.id) : p.lives;
-    if (p.id !== myClientId && p.lives < prev) {
+    if (p.id !== shownId && p.lives < prev) {
       const hit = document.createElement('span');
       hit.className = 'radar-hit';
       hit.innerHTML = `-${prev - p.lives}${SHIELD_SVG}`;
@@ -166,6 +170,8 @@ export function renderBoard() {
 
   ui.boardPeanaCanvas = null;
   els.tilesRow.innerHTML = '';
+  els.tilesRow.dataset.playerId = shownId;
+  els.tilesRow.dataset.colors = myColors.join();
   myColors.forEach((color, t) => {
     const globalPos = myGlobalStart + t;
     const card = document.createElement('div');
@@ -193,7 +199,8 @@ export function renderBoard() {
   const pending = appState.room.pendingTiles;
   const placingMine =
     appState.room.turnState === 'placing_received' && pending && pending.targetId === myClientId && pending.count > 0;
-  els.incomingPile.hidden = !placingMine;
+  const placingBot = pending && shownId !== myClientId && pending.targetId === shownId;
+  els.incomingPile.hidden = !placingMine && !placingBot;
   els.btnPlaceLeft.hidden = !placingMine;
   els.btnPlaceRight.hidden = !placingMine;
   if (placingMine) {
@@ -212,6 +219,14 @@ export function renderBoard() {
       els.btnPlaceLeft.disabled = false;
       els.btnPlaceRight.disabled = false;
     }
+  }
+  if (placingBot) {
+    els.incomingText.textContent = `${tileKind(pending.kind).label} de ${pending.fromId === shownId ? 'la bolsa' : pending.fromName}`;
+    els.incomingPile.querySelector('.incoming-stack').innerHTML = tileKindIcon(pending.kind);
+  }
+  // Ficha recien colocada por el bot: los colores se alternan, asi que dicen a que lado ha ido
+  if (shownId !== myClientId && prevShown.id === shownId && prevShown.colors.split(',').length === myColors.length - 1) {
+    lastPlacedSide = myColors.slice(1).join() === prevShown.colors ? 'left' : 'right';
   }
   if (lastPlacedSide) {
     const cards = els.tilesRow.querySelectorAll('.tile-card');
@@ -233,7 +248,7 @@ export function renderBoard() {
   lastSpotlightKey = spotlightKey;
 
   if (appState.activeKnight) {
-    const isOnMyPhone = appState.activeKnight.playerId === myClientId;
+    const isOnMyPhone = appState.activeKnight.playerId === shownId;
     els.tilesStage.classList.toggle('tiles-stage-has-knight', isOnMyPhone);
     setKnightHere(isOnMyPhone);
     if (playSpotlightHop && (isOnMyPhone || appState.isHost)) {
@@ -247,7 +262,7 @@ export function renderBoard() {
         targetCard.classList.add('tile-active');
         if (
           damagedTile &&
-          damagedTile.playerId === myClientId &&
+          damagedTile.playerId === shownId &&
           damagedTile.tileIndex === appState.activeKnight.tileIndex &&
           Date.now() < damagedTile.until
         ) {
@@ -289,7 +304,7 @@ function reachDiceHtml(steps, cls = '') {
 export let reachBorderEl = null;
 function renderRollPreview() {
   const reach = getRollReach();
-  const mine = reach.filter((r) => r.slot.playerId === myClientId);
+  const mine = reach.filter((r) => r.slot.playerId === shownPlayerId());
   // Borde discontinuo de toda la pantalla si el caballo puede llegar a este movil
   if (!reachBorderEl || !reachBorderEl.isConnected) {
     reachBorderEl = document.createElement('div');
