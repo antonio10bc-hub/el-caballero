@@ -26,6 +26,8 @@ export function precacheList() {
     ...walk('css').filter((f) => f.endsWith('.css')).sort(),
     ...walk('js').filter((f) => f.endsWith('.js')).sort(),
     ...walk('assets').filter((f) => /\.(png|svg|webp)$/.test(f)).sort(),
+    // La musica no: pesa y se guarda sola la primera vez que suena
+    ...walk('assets').filter((f) => /sfx\.m4a$/.test(f)).sort(),
     ...walk('vendor').filter((f) => f.endsWith('.js')).sort(),
     ...walk('fonts').filter((f) => f.endsWith('.woff2')).sort(),
   ];

@@ -87,7 +87,8 @@ Es una web estática. El build de Vercel (`tools/build.mjs`) escribe `version.js
 - `js/effects.js`: efectos visuales sueltos (destellos, corazón roto, explosión, fichas volando).
 - `js/network.js`: capa de red aislada (MQTT sobre WSS con brokers públicos, o `?net=local` entre pestañas). Se puede cambiar a Supabase Realtime o Ably tocando solo este archivo.
 - `js/lowpoly3d.js`: peanas y objetos voxel low poly.
-- `js/audio.js`: síntesis de sonidos con Web Audio API y vibración.
+- `js/audio.js`: qué suena en cada momento, y vibración. `js/audio-player.js` es el motor (bucles de música, archivo de efectos, ajustes y toque por defecto de los botones) y es el mismo archivo que en Cubilete.
+- `tools/audio/`: el estudio donde se componen la música (`music.mjs`) y los efectos (`sfx.mjs`, `ui-kit.mjs`). Tras cambiar algo, `node tools/audio/render.mjs` genera `assets/audio/` y `js/audio-data.js` (solo en macOS).
 - `js/wakeLock.js`: mantiene las pantallas encendidas en la mesa.
 - `js/peanaMotion.js`: movimiento de la peana en la partida (quieta, salto al avanzar y pisotón).
 - `js/howto.js`: "Cómo se juega" (3 páginas) y la ayuda de la bolsa.
