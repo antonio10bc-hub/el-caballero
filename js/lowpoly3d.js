@@ -525,8 +525,9 @@ uniform vec4 uHop;   // scaleX, scaleY, offsetY, -
 uniform vec2 uRotY;  // cos, sin
 uniform vec2 uRotX;  // cos, sin
 uniform vec2 uView;  // zoom, desplazamiento vertical (lienzo con aire para saltos)
-varying vec3 vColor;
+varying vec3 vColor, vP;
 void main() {
+  vP = aPos;
   vec3 p = vec3(aPos.x * uHop.x, (aPos.y + 0.84) * uHop.y - 0.84 + uHop.z, aPos.z * uHop.x);
   float rx = p.x * uRotY.x - p.z * uRotY.y;
   float rz = p.x * uRotY.y + p.z * uRotY.x;
@@ -550,8 +551,14 @@ void main() {
 
 const FS = `
 precision mediump float;
-varying vec3 vColor;
-void main() { gl_FragColor = vec4(vColor, 1.0); }`;
+varying vec3 vColor, vP;
+void main() {
+  // cartón: tono de cartulina y grano de papel por cubo
+  float g = fract(sin(dot(floor(vP * 14.0), vec3(12.9, 78.2, 37.7))) * 43758.5);
+  float lum = dot(vColor, vec3(0.3, 0.59, 0.11));
+  vec3 c = mix(vec3(lum), vColor, 1.1) * vec3(1.0, 0.94, 0.82);
+  gl_FragColor = vec4(c * (0.95 + 0.06 * g), 1.0);
+}`;
 
 // Si el movil pierde el contexto WebGL (memoria, cambio de app), se vuelve a probar al rato
 // con un lienzo nuevo en vez de quedarse para siempre en el dibujo 2D, que es mas caro
