@@ -242,20 +242,24 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 .track-lane {
   position: absolute; left: 0; right: 0; top: 50%; height: 34%; translate: 0 -50%;
   z-index: 0; pointer-events: none; overflow: hidden;
-  background: rgba(217, 168, 104, 0.09);
-  border-top: 2px dashed rgba(196, 150, 92, 0.32); border-bottom: 2px dashed rgba(196, 150, 92, 0.32);
+  /* plancha de carton: papel arena, bordes crema y el canto ondulado por debajo */
+  background: var(--fibra), linear-gradient(#fff6e2 0 5px, transparent 5px calc(100% - 17px), #fff6e2 calc(100% - 17px) calc(100% - 12px), transparent 0), var(--onda) 0 100% / 16px 12px repeat-x, #f3dcae;
 }
 .track-lane-arrows {
   position: absolute; inset: 0 -40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M15 5l6 5-6 5' fill='none' stroke='%23c4965c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' opacity='.5'/%3E%3C/svg%3E");
-  background-repeat: repeat-x; background-position: 0 50%; background-size: 40px 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M15 5l6 5-6 5' fill='none' stroke='%23a8713c' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' opacity='.5'/%3E%3C/svg%3E");
+  background-repeat: repeat-x; background-position: 0 calc(50% - 4px); background-size: 40px 20px;
   animation: lane-flow 1.6s linear infinite;
 }
 .tiles-stage-reverse .track-lane-arrows { transform: scaleX(-1); animation-name: lane-flow-rev; }
 @keyframes lane-flow-rev { from { translate: 0 0; } to { translate: -40px 0; } }
 @keyframes lane-flow { from { translate: 0 0; } to { translate: 40px 0; } }
 
-/* Casilla: recortable de papel algo torcido (crema o melocoton) */
+/* Casilla: taco de carton algo torcido, con la tapa de cartulina (crema o melocoton) y el canto ondulado a la vista */
+:root {
+  --onda: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath fill='%23b67a45' d='M0 0h16v12H0z'/%3E%3Cpath d='M-4 14L4 3l8 9 8-9' fill='none' stroke='%2386552c' stroke-width='2.4'/%3E%3Cpath d='M-4 12L4 1.5l8 9 8-9' fill='none' stroke='%23f3cf9c' stroke-width='1.8'/%3E%3C/svg%3E");
+  --fibra: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5 .16' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4  0 0 0 0 .24  0 0 0 0 .1  0 0 0 -1.2 .62'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23f)' opacity='.3'/%3E%3C/svg%3E");
+}
 .tile-card {
   position: relative;
   width: var(--tile-size);
@@ -263,7 +267,7 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
   flex: 0 0 auto;
   border: none;
   border-radius: var(--radius-paper);
-  box-shadow: 0 0 0 5px #fff, 4px 6px 0 5px rgba(110, 80, 40, 0.22);
+  box-shadow: 0 0 0 5px #fff8e8, 5px 18px 0 4px rgba(90, 58, 26, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -274,8 +278,13 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 .tile-card:nth-child(odd) { transform: rotate(-2deg); }
 .tile-card:nth-child(even) { transform: rotate(1.6deg); }
 
-.tile-sand { background: var(--c-tile-sand); }
-.tile-terracotta { background: var(--c-tile-terracotta); }
+.tile-card:not(.tile-damage)::before {
+  content: ''; position: absolute; z-index: -1; left: -5px; right: -5px; top: calc(100% + 4px); height: 13px; border-radius: 0 0 6px 6px; pointer-events: none;
+  background: linear-gradient(rgba(80, 42, 14, 0.4), transparent 5px), var(--onda) 0 0 / 16px 12px; border-bottom: 2px solid #f6dbb0;
+}
+.tile-active:not(.tile-damage)::before { left: -8px; right: -8px; top: calc(100% + 7px); }
+.tile-sand { background: var(--fibra), var(--c-tile-sand); }
+.tile-terracotta { background: var(--fibra), var(--c-tile-terracotta); }
 
 .tile-card::after {
   content: '';
@@ -304,7 +313,7 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 
 /* Casilla con el caballo */
 .tile-active {
-  box-shadow: 0 0 0 5px #fff, 0 0 0 8px var(--c-gold), 6px 9px 0 8px rgba(110, 80, 40, 0.25);
+  box-shadow: 0 0 0 5px #fff8e8, 0 0 0 8px var(--c-gold), 6px 20px 0 7px rgba(90, 58, 26, 0.26);
   z-index: 6;
 }
 

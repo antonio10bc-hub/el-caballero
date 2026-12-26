@@ -72,6 +72,7 @@ const CORE = [
   'js/ui/shell.js',
   'js/ui/turnStage.js',
   'js/version.js',
+  'js/voxelModels.js',
   'js/wakeLock.js',
   'assets/bag.png',
   'assets/howto/bag.webp',
