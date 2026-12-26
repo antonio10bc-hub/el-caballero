@@ -16,8 +16,8 @@ Esta carpeta tiene **un icono por tipo de ficha**. El juego los usa en todas par
 
 ## Requisitos
 
-- **Formato:** `normal.svg` para la casilla base y **PNG 256×256 con fondo transparente** para las fichas especiales.
-- **Estilo:** vóxel de cartulina, con los mismos cubos que las figuras: canto claro de papel y cartón ondulado detrás. Se dibujan en `tools/iconos-voxel/modelos.js` y se generan con `NODE_PATH=$(npm root -g) node tools/iconos-voxel/genera.cjs` (también la bolsa, `assets/bag.png`).
+- **Formato:** `normal.svg` para la casilla base y **PNG 256×256 con fondo transparente** para las fichas especiales (estilo *Sticker Papercraft*: 2D cartoon plano con contorno marrón oscuro `#4a2d18` y borde troquelado blanco).
+- **Estilo:** todos iguales entre sí, **2D plano**, sin 3D, sin degradados complejos ni sombras realistas. Mismo grosor de contorno en todos (contorno oscuro de unos 2/24 del tamaño) y esquinas redondeadas, a juego con el estilo papel/cartulina del juego (fondo crema `#fffdf7`, marrones `#4a2d18`).
 - **Fondo transparente.** No dibujes la casilla de fondo: el juego ya pone la ficha debajo.
 - **Sin texto** dentro del icono.
 - **Legible de 16 px a 120 px**: formas simples y reconocibles, el dibujo ocupando ~80% del cuadrado con algo de margen.

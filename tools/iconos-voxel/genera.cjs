@@ -1,4 +1,4 @@
-// Pinta los iconos de tools/iconos-voxel/modelos.js y los guarda en assets/. Necesita Playwright:
+// Pinta la bolsa de tools/iconos-voxel/modelos.js y la guarda en assets/bag.png. Necesita Playwright:
 //   NODE_PATH=$(npm root -g) node tools/iconos-voxel/genera.cjs && python3 tools/optimize_images.py
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const RAIZ = path.resolve(__dirname, '../..');
@@ -19,6 +19,6 @@ const RAIZ = path.resolve(__dirname, '../..');
     }
     return out;
   });
-  for (const [n, [b64, nota]] of Object.entries(res)) { fs.writeFileSync(path.join(RAIZ, n === 'bag' ? 'assets/bag.png' : `assets/tiles/${n}.png`), Buffer.from(b64, 'base64')); console.log(nota); }
+  for (const [n, [b64, nota]] of Object.entries(res)) { fs.writeFileSync(path.join(RAIZ, `assets/${n}.png`), Buffer.from(b64, 'base64')); console.log(nota); }
   await b.close(); srv.close();
 })();
