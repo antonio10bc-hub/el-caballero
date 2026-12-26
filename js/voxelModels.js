@@ -182,4 +182,3 @@ export function getModelFaces(id) {
   return caras;
 }
 
-export { Rejilla, OBJETOS, luz, azar }; // para tools/iconos-voxel
