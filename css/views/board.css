@@ -1045,3 +1045,7 @@ html.knight-here .view-board.is-over, html.knight-here body:has(.view-board.is-o
 /* Probabilidad ("47 %"): marron oscuro (contraste >= 4.5:1 sobre el papel), cifras de ancho fijo alineadas a la derecha */
 .bag-info-odds { color: var(--c-amber-dark); font-size: 0.7rem; font-variant-numeric: tabular-nums; text-align: right; min-width: 3.4em; white-space: nowrap; }
 .bag-info-max { color: #9a7b5c; font-size: 0.72rem; text-align: right; }
+
+/* Con mas de 10 en la mesa, el radar va en dos filas */
+.table-radar:has(> :nth-child(11)) { flex-wrap: wrap; gap: 6px; }
+.table-radar:has(> :nth-child(11)) .radar-medallion { width: 27px; height: 27px; font-size: 0.68rem; }

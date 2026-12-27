@@ -11,7 +11,8 @@ import {
   nextKnightIndex,
 } from './rules.js';
 
-export const BOT_NAMES = ['Rocinante', 'Babieca', 'Bucéfalo', 'Pegaso', 'Sancho', 'Dulcinea', 'Lanzarote', 'Ginebra', 'Merlín', 'Morgana', 'Perceval', 'Quijano'];
+export const BOT_NAMES = ['Rocinante', 'Babieca', 'Bucéfalo', 'Pegaso', 'Sancho', 'Dulcinea', 'Lanzarote', 'Ginebra', 'Merlín', 'Morgana', 'Perceval', 'Quijano',
+  'Arturo', 'Galahad', 'Isolda', 'Tristán', 'Jimena', 'Urraca', 'Amadís', 'Melibea', 'Gaiferos', 'Angélica'];
 
 export function pickBotName(players, rand = Math.random) {
   const taken = new Set(players.map((p) => p.name.toLowerCase()));

@@ -129,7 +129,7 @@ export function updateLobbyPeanaSizing() {
 // Fotogramas por segundo del 3D: lo justo para que se vea fluido sin quemar bateria.
 // Los movimientos rapidos (salto, pisoton, particulas) van a tope; el giro y la respiracion, a menos.
 const FPS_MOTION = LOW_END ? 30 : 60;
-// En reposo: la peana de inicio gira a 30 (20); en el lobby hay hasta 10 peanas girando y en el
+// En reposo: la peana de inicio gira a 30 (20); en el lobby hay hasta 20 peanas girando y en el
 // tablero la peana solo "respira", asi que van a menos fotogramas
 const FPS_IDLE = { home: LOW_END ? 20 : 30, lobby: LOW_END ? 10 : 15, board: LOW_END ? 12 : 15 };
 // Mismo criterio que el aviso de girar el movil (css/components/dialogs.css)

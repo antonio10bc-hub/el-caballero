@@ -5,7 +5,7 @@
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 5;
 // Tope de moviles en una sala (jugadores y espectadores)
-export const MAX_PLAYERS = 10;
+export const MAX_PLAYERS = 20;
 // Con uno solo no hay partida: al perder no quedaria nadie
 export const MIN_PLAYERS = 2;
 export const INITIAL_LIVES = 3;
