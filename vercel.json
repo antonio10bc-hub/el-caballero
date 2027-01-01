@@ -1,4 +1,8 @@
 {
+  "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "el-caballero.vercel.app" }], "destination": "https://caballero.quest/", "permanent": false },
+    { "source": "/index.html", "has": [{ "type": "host", "value": "el-caballero.vercel.app" }], "destination": "https://caballero.quest/", "permanent": false }
+  ],
   "buildCommand": "node tools/build.mjs",
   "outputDirectory": ".",
   "headers": [
